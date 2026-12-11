@@ -347,3 +347,13 @@ Reapply the hel entries with `ops/install-hel-model.py` using Python with PyYAML
 Catalog loading and token limits were validated. Authenticated inference has
 not been verified: no gateway key was available in this session, and connection
 attempts to both supplied gateway addresses timed out.
+
+## Qwen4 on an RTX 3090 Ti with QEngine
+
+A second machine serves Qwen4-35B-A3B through club-3090's QEngine stack on one
+RTX 3090 Ti shared with a desktop at a 250 W cap: ~319/501 tok/s decode
+(narrative/code, thinking off), ~323/463 at effort low, TTFT under 40 ms,
+~10–11k tok/s prefill. Pi drives it with thinking pinned to low and passed a
+source-fix task end to end. The launch script, bench script, pi-setup patch,
+raw logs, and fixture are in `qwen4-3090ti/`; the write-up is
+[reports/Qwen4 RTX 3090 Ti QEngine serving.md](reports/Qwen4%20RTX%203090%20Ti%20QEngine%20serving.md).
