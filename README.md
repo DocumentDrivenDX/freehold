@@ -9,8 +9,9 @@ Qwen3.8-Flash-Next Q4K is the default coding model. It passed 3/3 tasks in
 
 ## Bootstrap another machine
 
-Weights, the DS4 checkout, virtual environments, and prefix caches are not in
-git. From a fresh clone of this repository:
+macOS and Linux setup, including the Metal, CUDA, and ROCm choices, is in
+[SETUP.md](SETUP.md). Weights, the DS4 checkout, virtual environments, and
+prefix caches are not in git. From a fresh clone of this repository:
 
 ```sh
 ./bootstrap.sh
@@ -19,7 +20,7 @@ git. From a fresh clone of this repository:
 
 `bootstrap.sh` clones [antirez/ds4](https://github.com/antirez/ds4) at the
 commit in `benchmarks/m5-comparison.json`, applies
-`benchmarks/dwarfstar-glm-tool-types.patch`, builds the binaries, and creates
+`benchmarks/dwarfstar-glm-tool-types.patch`, builds the host backend, and creates
 `.venv` from `requirements.txt`. `--with-qwen` downloads the 177 GB
 Qwen3.8-Flash-Next Q4K file into `ds4/gguf/` and checks its published SHA-256.
 `--with-glm` does the same for the GLM baseline. Run `./bootstrap.sh --help`

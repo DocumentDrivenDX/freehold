@@ -1,0 +1,182 @@
+# Set up model serving on macOS and Linux
+
+This repository serves one local OpenAI-compatible model on `127.0.0.1:18000`.
+The engine is DwarfStar4 at the commit in `benchmarks/m5-comparison.json`.
+The default weights are Qwen3.8-Flash-Next Q4K. GLM-5.3-Flash Q2 is the
+baseline server, not the default.
+
+The same commands run on macOS and Linux. `ops/backend.sh` selects the build
+and the runtime flag:
+
+| Host | Build | Server flag |
+| --- | --- | --- |
+| macOS | `make` (Metal) | `--metal` |
+| Linux, NVIDIA GPU visible to `nvidia-smi` | `make cuda-generic` | `--cuda` |
+| Linux, `hipcc` or `rocminfo` and no visible NVIDIA GPU | `make rocm` | `--rocm` |
+
+Set `MODEL_SERVING_BACKEND` to `metal`, `cuda`, or `rocm` when the automatic
+choice is wrong. A machine with both NVIDIA and AMD toolchains uses CUDA when
+`nvidia-smi -L` succeeds.
+
+Weights, the `ds4/` checkout, `.venv/`, and `.cache/` are not in git. Clone
+this repository, then build on the host that will serve.
+
+## Every host
+
+Install git, python3, make, and a C compiler. From the clone:
+
+```sh
+./bootstrap.sh
+./bootstrap.sh --with-qwen
+./serve.sh
+```
+
+`./bootstrap.sh` clones DS4, applies `benchmarks/dwarfstar-glm-tool-types.patch`,
+builds the host backend, and installs `requirements.txt` into `.venv`.
+`--with-qwen` downloads about 177 GB into `ds4/gguf/` and checks the SHA-256
+in `benchmarks/qwen-model.json`. `--with-glm` does the same for the GLM
+baseline in `benchmarks/model.json` (about 97 GB). A re-run leaves a checkout
+that is already on the pinned commit and already patched. It refuses to check
+out over a dirty `ds4/` tree at a different commit.
+
+The server listens on `127.0.0.1:18000` only. Do not publish that port.
+Tailscale Serve, or another tailnet forward, is configured on each machine
+separately. The chat name is `qwen3.8-flash-next-chat`. The reasoning name is
+`qwen3.8-flash-next-reasoner`.
+
+```sh
+curl http://127.0.0.1:18000/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"qwen3.8-flash-next-chat","messages":[{"role":"user","content":"Write a Python binary search."}],"max_tokens":512}'
+```
+
+Stop any other model process first. One resident session, 131072 context,
+8192 output tokens, and an 8 GiB disk prefix cache are the Qwen defaults in
+`serve-qwen.sh`. `./serve.sh` is that server. `./local-code` runs the agent
+against a repository with the same backend, context, and model.
+
+```sh
+python3 ops/qwen-service.py start
+python3 ops/qwen-service.py status
+python3 ops/qwen-service.py stop
+```
+
+The process is detached from the shell and is not installed as a login
+service. On the M2 Ultra, launchd could not reach this workspace on an
+external volume, so the service script is the start path there too. Logs go
+to `logs/qwen-service.log`.
+
+After the server answers, register it with the current user's clients:
+
+```sh
+.venv/bin/python ops/install-local-model.py
+.venv/bin/python ops/install-hel-model.py
+```
+
+Those rewrite Pi, OpenCode, and Omnigent config in the home directory and
+back up the files they replace. The hel catalog reads `HEL_GATEWAY_API_KEY`
+from the environment. No gateway key is written into the config files.
+
+## Fit
+
+Qwen3.8-Flash-Next Q4K keeps about 69.74 GiB of weights resident and leaves
+its 95.37 GiB n-gram table on SSD. The measured plan on the 192 GiB M2 Ultra
+was about 83 GiB at 131072 context. GLM-5.3-Flash Q2 is about 90 GiB before
+runtime allocations. A GPU or unified-memory machine that cannot hold the
+resident set cannot serve these files. The download flags do not pick a
+smaller quant.
+
+`./serve-glm.sh` uses the same backend flag, context 32768, and its own
+prefix cache. The upstream ROCm note for this GLM file starts at
+`--ssd-streaming --ctx 4096` on a 128 GB Strix Halo. Pass those extra
+arguments on a host that cannot hold the resident model:
+
+```sh
+./serve-glm.sh --ssd-streaming --ctx 4096
+```
+
+Arguments after the script name are forwarded to `ds4-server`. The backend
+flag is already supplied. Do not pass a second `--metal`, `--cuda`, or
+`--rocm`.
+
+## macOS
+
+Install the Xcode command-line tools (`git`, `make`, `clang`). Bootstrap
+then runs the Metal `make` target and the launchers pass `--metal`.
+
+On a 192 GiB Mac that also runs browsers and compiles, set the GPU wired
+limit to 96 GiB before the server starts. Runtimes read it at launch. It
+is system-wide and clears at reboot.
+
+```sh
+ops/mac-wire-limit.sh
+ops/mac-wire-limit.sh --apply
+```
+
+`--apply` runs `sudo sysctl iogpu.wired_limit_mb=98304`. A different size
+is `ops/mac-wire-limit.sh --apply 65536` (mebibytes). `0` restores the
+system default until the next change. The October M2 measurements were
+taken at the default, not at this fence.
+
+## Linux with NVIDIA
+
+Install the NVIDIA driver and the CUDA toolkit for that machine. `nvidia-smi`
+must list the GPU, and `nvcc` plus cuBLAS must be on the build. The DS4
+Spark guide is the checklist in the pinned tree: `ds4/docs/DGX_SPARK.md`
+after bootstrap.
+
+Bootstrap runs `make cuda-generic`, which builds for `CUDA_ARCH=native`.
+Name the architecture when native detection is wrong:
+
+```sh
+CUDA_ARCH=sm_90 ./bootstrap.sh
+```
+
+A DGX Spark / GB10 uses the Spark target (`sm_121`) instead:
+
+```sh
+MODEL_SERVING_CUDA_TARGET=spark ./bootstrap.sh
+```
+
+`cuda-generic`, `cuda`, and `cuda-spark` force a rebuild. A second bootstrap
+on an NVIDIA host compiles again. Launchers pass `--cuda`. Do not pass
+`--cuda-tensor-parallel` on one GPU. Stop other GPU processes before load.
+
+## Linux with AMD ROCm
+
+The pinned tree's ROCm target is the Strix Halo guide,
+`ds4/docs/STRIX_HALO.md`. Its Ubuntu 26.04 package set is:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y hipcc rocminfo rocm-smi \
+  libamdhip64-dev libhipblas-dev libhipblaslt-dev librocblas-dev \
+  librocwmma-dev libhipcub-dev
+sudo usermod -aG render,video "$USER"
+```
+
+Log out and back in after the group change. `rocminfo` must open `/dev/kfd`
+before the server runs. Other distributions need the same tools: HIP,
+hipBLAS, hipBLASLt, rocBLAS, rocWMMA, and hipCUB.
+
+`make rocm` is an alias of `make strix-halo` and offloads for `gfx1151`
+unless `ROCM_ARCH` is set:
+
+```sh
+ROCM_ARCH=gfx942 ./bootstrap.sh
+```
+
+Launchers pass `--rocm`. Some 128 GB Strix Halo machines expose only about
+62 GB to the GPU. The upstream guide's GTT/TTM kernel parameters are
+host-specific; read that guide before changing boot options. Confirm the
+pool with `rocminfo` before downloading a 70 GiB resident model.
+
+## What this setup leaves alone
+
+`reports/M2 Ultra local serving.md` describes a later plan: Unsloth's
+Qwen4 GGUF on llama.cpp, inside the 96 GiB fence. The scripts in this
+repository do not build or launch llama.cpp. They rebuild the DS4 commit
+the Qwen3.8 launchers were measured with.
+
+The repository-pilot trees under `benchmarks/repo-eval/repos/` are not in
+git. Their commits are in `benchmarks/repo-eval/tasks.json`.
