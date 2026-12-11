@@ -1,7 +1,8 @@
 #!/bin/sh
-# Rebuild the local serving workspace on a new machine.
+# Rebuild the local serving workspace on macOS or Linux.
 # Weights and the DS4 tree are not in git. This script clones the pinned
-# engine, applies the local GLM tool-type patch, builds it, and creates .venv.
+# engine, applies the local GLM tool-type patch, builds the host backend,
+# and creates .venv. See SETUP.md.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -15,8 +16,14 @@ usage() {
 Usage: ./bootstrap.sh [--with-qwen] [--with-glm]
 
 Clone antirez/ds4 at the commit in benchmarks/m5-comparison.json, apply
-benchmarks/dwarfstar-glm-tool-types.patch, build the binaries, and install
-requirements.txt into .venv.
+benchmarks/dwarfstar-glm-tool-types.patch, build the host backend, and
+install requirements.txt into .venv. Host details are in SETUP.md.
+
+The build follows ops/backend.sh: Metal on macOS, cuda-generic when
+nvidia-smi sees a GPU, and rocm when hipcc or rocminfo is present instead.
+MODEL_SERVING_BACKEND=metal|cuda|rocm overrides that. CUDA_ARCH=sm_90 selects
+an explicit CUDA architecture. MODEL_SERVING_CUDA_TARGET=spark builds for
+DGX Spark. ROCM_ARCH=gfx942 overrides the gfx1151 ROCm default.
 
   --with-qwen   Download Qwen3.8-Flash-Next Q4K (about 177 GB) into ds4/gguf/
                 and verify its published SHA-256.
@@ -29,7 +36,8 @@ expected size are not downloaded again; their checksum is still verified
 when the matching flag is set.
 
 Needs git, python3, make, and a C compiler. On macOS that is the Xcode
-command-line tools. Client catalogs are separate:
+command-line tools. On Linux it also needs the CUDA toolkit or ROCm.
+Client catalogs are separate:
 
   .venv/bin/python ops/install-local-model.py
   .venv/bin/python ops/install-hel-model.py
@@ -86,12 +94,9 @@ else
     exit 1
 fi
 
-if [ "$(uname -s)" = Darwin ]; then
-    jobs=$(sysctl -n hw.ncpu)
-else
-    jobs=$(nproc)
-fi
-make -C ds4 -j "$jobs"
+. "$ROOT/ops/backend.sh"
+ds4_detect_backend
+ds4_make
 
 if [ ! -x .venv/bin/python ]; then
     python3 -m venv .venv
