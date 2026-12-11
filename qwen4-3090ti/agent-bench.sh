@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Canonical club-3090 bench of the running Qwen4 server, thinking off first,
-# then thinking on at effort low (the agent setting). Full output stays in the
-# log next to this script's directory. Requires a running server from
-# start-qwen4.sh and the club-3090 checkout named by CLUB_ROOT.
+# Canonical club-3090 bench of the running Qwen4 server: thinking off first,
+# then thinking on at effort low (the agent setting). Requires a server started
+# by serve.sh; resolves the same pinned checkout automatically. Full output
+# stays in logs/agent-bench.log next to this script.
 set -uo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-CLUB_ROOT="${CLUB_ROOT:?set CLUB_ROOT to your club-3090 checkout}"
+. "$HERE/lib.sh"
 LOG="${LOG:-$HERE/logs/agent-bench.log}"
-cd "$CLUB_ROOT"
+ensure_checkout
+cd "$QWEN4_ROOT"
 export URL=http://127.0.0.1:8232
 export MODEL=qwen4-35b-a3b
 export CONTAINER=qengine-qwen4-35b-a3b-single

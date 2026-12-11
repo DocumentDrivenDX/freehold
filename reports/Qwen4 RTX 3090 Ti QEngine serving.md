@@ -15,10 +15,15 @@ produced them.
 
 ## Stack
 
-- Checkout: `noonghunna/club-3090` at commit
-  `597045d768d12486cd30bf63d94b0c8ca07dde1e`, switched to slug
-  `qengine/qwen4-35b-a3b-single` with `--max-ctx 458752` (the 16-slot window
-  this card fits beside the compositor), LiteLLM gateway synced on top.
+- Checkout: [noonghunna/club-3090](https://github.com/noonghunna/club-3090)
+  (Apache-2.0) at pinned commit
+  `597045d768d12486cd30bf63d94b0c8ca07dde1e`, cloned by `serve.sh` into
+  `$FREEHOLD_QWEN4_HOME` (default `~/.local/share/freehold/qwen4-3090ti`),
+  switched to slug `qengine/qwen4-35b-a3b-single` with `--max-ctx 458752`
+  (the 16-slot window this card fits beside the compositor), LiteLLM gateway
+  synced on top. A freehold user runs `./serve-qwen4.sh` and never interacts
+  with that checkout directly; `lib.sh` pins, clones, patches, and fetches it.
+  Weights (~45 GB) and the Docker image are machine-local caches.
 - Engine endpoint `http://127.0.0.1:8232` inside container
   `qengine-qwen4-35b-a3b-single`; OpenAI gateway on `http://127.0.0.1:4000`.
 - The served model reports 458,752 max context, 16 slots, and both text and
@@ -28,10 +33,11 @@ produced them.
   and cached variants `qwen4-35b-a3b-qengine-int4-denseint8` and
   `qwen4-35b-a3b-dflash2`.
 
-Start with `start-qwen4.sh` (needs `CLUB_ROOT` pointing at the club-3090
-checkout). Server default effort is high; `REASONING_EFFORT` overrides it, but
-this compose accepts only low | high | xhigh, and QEngine folds medium onto
-high anyway.
+Start with `../serve-qwen4.sh` (or `qwen4-3090ti/serve.sh`) from anywhere;
+it resolves the checkout, applies the pi-setup patch, fetches missing weights
+with SHA verification, and launches. Server default effort is high;
+`REASONING_EFFORT` overrides it, but this compose accepts only low | high |
+xhigh, and QEngine folds medium onto high anyway.
 
 ## Measured throughput
 
@@ -67,8 +73,9 @@ The chosen configuration for agentic work:
   minimal→low, low→low, medium→high, high→high, xhigh→xhigh, max→xhigh. That
   change plus live-route-only listing lives in
   `patches/pi-setup-qwen4.patch`, a diff of club-3090's `scripts/pi-setup.sh`
-  against upstream commit `597045d7`. Apply it in the checkout with
-  `git apply patches/pi-setup-qwen4.patch` before re-running pi-setup.
+  against upstream commit `597045d7`. `serve.sh` (via `lib.sh`) clones the
+  pinned tree into `$FREEHOLD_QWEN4_HOME` and applies the patch idempotently,
+  so no manual step remains.
 - Server stays at default effort high; per-request effort comes from pi.
 
 End-to-end check: a temp fixture under `task/` reproduces the failing cart bug
