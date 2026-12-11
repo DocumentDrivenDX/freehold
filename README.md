@@ -350,10 +350,18 @@ attempts to both supplied gateway addresses timed out.
 
 ## Qwen4 on an RTX 3090 Ti with QEngine
 
-A second machine serves Qwen4-35B-A3B through club-3090's QEngine stack on one
+A second machine serves Qwen4-35B-A3B through a pinned serving stack on one
 RTX 3090 Ti shared with a desktop at a 250 W cap: ~319/501 tok/s decode
 (narrative/code, thinking off), ~323/463 at effort low, TTFT under 40 ms,
 ~10–11k tok/s prefill. Pi drives it with thinking pinned to low and passed a
-source-fix task end to end. The launch script, bench script, pi-setup patch,
-raw logs, and fixture are in `qwen4-3090ti/`; the write-up is
+source-fix task end to end. From the repository root, one command fetches
+everything it needs (a pinned upstream checkout in
+`~/.local/share/freehold/qwen4-3090ti`, SHA-verified weights) and launches:
+
+```sh
+./serve-qwen4.sh          # then drive it with ./qwen4-3090ti/pi-local.sh
+```
+
+The internal scripts, bench harness, integration patch, raw logs, and fixture
+are in `qwen4-3090ti/`; the write-up is
 [reports/Qwen4 RTX 3090 Ti QEngine serving.md](reports/Qwen4%20RTX%203090%20Ti%20QEngine%20serving.md).
