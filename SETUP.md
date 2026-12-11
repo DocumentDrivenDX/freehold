@@ -1,6 +1,6 @@
-# Set up model serving on macOS and Linux
+# Set up Freehold on macOS and Linux
 
-This repository serves one local OpenAI-compatible model on `127.0.0.1:18000`.
+Freehold serves one local OpenAI-compatible model on `127.0.0.1:18000`.
 The engine is DwarfStar4 at the commit in `benchmarks/m5-comparison.json`.
 The default weights are Qwen3.8-Flash-Next Q4K. GLM-5.3-Flash Q2 is the
 baseline server, not the default.

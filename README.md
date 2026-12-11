@@ -1,7 +1,12 @@
-# Local coding setup and M2 Ultra benchmark baseline
+# Freehold
+
+Serve an open-weight model on a machine you operate. The setup is public. The
+weights stay on that machine, and the server binds to localhost.
 
 This workspace contains DwarfStar4 in `ds4/`, a workspace-local Hugging Face CLI
-in `.venv/`, and reproducible benchmarks in `benchmarks/`.
+in `.venv/`, and reproducible benchmarks in `benchmarks/`. The scripts and docs
+are MIT, copyright DocumentDrivenDX. DwarfStar4, the model files, and the
+upstream task sources keep their own licenses.
 
 Qwen3.8-Flash-Next Q4K is the default coding model. It passed 3/3 tasks in
 19.0 active minutes in our matched pilot, compared with GLM Q2's 1/3 in
