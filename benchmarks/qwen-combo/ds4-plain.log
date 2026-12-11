@@ -1,0 +1,54 @@
+START plain 2026-12-11T21:19:46Z
+ds4: Qwen BF16 n-grams: 95.37 GiB, disk reads only
+ds4: Metal device Apple M2 Ultra, 192.00 GiB RAM
+ds4: Metal 4 tensor API disabled for pre-M5/pre-A19 devices
+ds4: drift-patch flags hc_stable=on norm_unify=on kv_raw_f32=off rope_exp2_log2=off math_safe=off tensor_matmul=off
+ds4: Metal model views created in 2.903 ms, residency requested in 68614.401 ms, warmup 8.505 ms (mapped 71400.44 MiB from offset 10.51 MiB)
+ds4: Metal mapped mmaped model as 1 overlapping shared buffers
+ds4: metal backend initialized for graph diagnostics
+ds4: memory: KV 0.26 GiB (raw 0.20 + compressed 0.06) + buffers 7.37 GiB + resident model 69.73 GiB = 77.36 GiB planned
+ds4: memory detail: ctx=8192 prefill_cap=8192 raw_kv_rows=8192 compressed_kv_rows=2049 backend=metal
+ds4: memory: KV 0.26 GiB (raw 0.20 + compressed 0.06) + buffers 7.37 GiB = 7.63 GiB context
+ds4: memory detail: ctx=8192 prefill_cap=8192 raw_kv_rows=8192 compressed_kv_rows=2049 backend=metal
+ds4: using GPU graph generation with graph prefill
+processing 149 input tokens: 149/149 (100.0%)
+```python
+import collections
+import unittest
+
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        if not isinstance(capacity, int) or capacity <= 0:
+            raise ValueError("Capacity must be a positive integer")
+        self.capacity = capacity
+        self._cache = collections.OrderedDict()
+
+    def get(self, key, default=None):
+        if key in self._cache:
+            self._cache.move_to_end(key)
+            return self._cache[key]
+        return default
+
+    def put(self, key, value):
+        if key in
+ds4: Qwen3.8 prefill: 103.45 t/s, generation: 34.40 t/s
+       81.36 real         0.48 user        15.06 sys
+          5944410112  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              289220  page reclaims
+               77568  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                7035  voluntary context switches
+              216116  involuntary context switches
+         95599143529  instructions retired
+         50351014478  cycles elapsed
+          6220371368  peak memory footprint
+END plain exit=0 2026-12-11T21:21:07Z

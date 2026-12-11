@@ -1,0 +1,50 @@
+[
+  {
+    "context": 2048,
+    "runs": 3,
+    "median_prefill_tps": 187.38,
+    "median_generation_tps": 20.44,
+    "generation_min": 19.88,
+    "generation_max": 20.46
+  },
+  {
+    "context": 4096,
+    "runs": 3,
+    "median_prefill_tps": 178.89,
+    "median_generation_tps": 20.39,
+    "generation_min": 19.74,
+    "generation_max": 20.41
+  },
+  {
+    "context": 8192,
+    "runs": 3,
+    "median_prefill_tps": 178.86,
+    "median_generation_tps": 20.29,
+    "generation_min": 19.81,
+    "generation_max": 20.3
+  },
+  {
+    "context": 16384,
+    "runs": 3,
+    "median_prefill_tps": 177.6,
+    "median_generation_tps": 20.17,
+    "generation_min": 19.52,
+    "generation_max": 20.18
+  },
+  {
+    "context": 32768,
+    "runs": 3,
+    "median_prefill_tps": 175.1,
+    "median_generation_tps": 19.88,
+    "generation_min": 19.43,
+    "generation_max": 19.92
+  },
+  {
+    "context": 65536,
+    "runs": 3,
+    "median_prefill_tps": 170.37,
+    "median_generation_tps": 19.5,
+    "generation_min": 19.4,
+    "generation_max": 19.51
+  }
+]

@@ -1,0 +1,63 @@
+{
+  "model": "qwen",
+  "instance_id": "pytest-dev__pytest-11143",
+  "seconds_including_load": 344.02332591696177,
+  "agent_returncode": 0,
+  "stop_reason": "completed",
+  "command": [
+    "/Volumes/Samsung/Projects/model-serving/ds4/ds4-agent",
+    "-m",
+    "/Volumes/Samsung/Projects/model-serving/ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf",
+    "--metal",
+    "--ctx",
+    "32768",
+    "--think",
+    "--temp",
+    "1",
+    "--top-p",
+    "0.95",
+    "--min-p",
+    "0",
+    "--seed",
+    "42",
+    "--tokens",
+    "8192",
+    "--non-interactive",
+    "--chdir",
+    "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143",
+    "--prompt-file",
+    "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pytest-dev__pytest-11143/prompt.txt",
+    "--trace",
+    "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pytest-dev__pytest-11143/trace.log"
+  ],
+  "source_files": [
+    "src/_pytest/assertion/rewrite.py"
+  ],
+  "all_modified_files": [
+    "changelog/11103.bugfix.rst",
+    "src/_pytest/assertion/rewrite.py",
+    "testing/test_assertrewrite.py"
+  ],
+  "completed_round_tokens": 9004,
+  "tool_rounds": 23,
+  "grading": {
+    "returncode": 0,
+    "seconds": 2.5033853750210255,
+    "tests": 116,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "command": [
+      "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pytest-dev__pytest-11143/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "--tb=short",
+      "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pytest-dev__pytest-11143/acceptance.xml",
+      "testing/test_assertrewrite.py"
+    ]
+  },
+  "model_initialization_seconds": 2.994018077850342,
+  "agent_seconds_excluding_initialization": 341.0293078391114,
+  "resolved": true
+}

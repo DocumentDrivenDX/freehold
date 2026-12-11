@@ -1,0 +1,65 @@
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903f..9bf79f1 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -676,6 +676,7 @@ class AssertionRewriter(ast.NodeVisitor):
+                 expect_docstring
+                 and isinstance(item, ast.Expr)
+                 and isinstance(item.value, ast.Constant)
++                and isinstance(item.value.value, str)
+             ):
+                 doc = item.value.value
+                 if self.is_rewrite_disabled(doc):
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d018032..8b3568f 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -151,6 +151,48 @@ class TestAssertionRewrite:
+         result = pytester.runpytest_subprocess()
+         assert "warning" not in "".join(result.outlines)
+ 
++    def test_module_startswith_number(self) -> None:
++        m = rewrite("1\n")
++        # We should not treat the number as a docstring, but we still add the
++        # special imports (and the module body is kept intact).
++        assert len(m.body) == 3
++        assert isinstance(m.body[0], ast.Import)
++        assert isinstance(m.body[1], ast.Import)
++        assert isinstance(m.body[2], ast.Expr)
++
++    def test_module_startswith_number_functional(self, pytester: Pytester) -> None:
++        pytester.makepyfile(
++            """\
++            1
++            def test_foo():
++                assert 1 == 1
++        """
++        )
++        result = pytester.runpytest()
++        assert result.ret == 0
++
++    def test_docstring_after_number_is_handled_properly(self) -> None:
++        # A string literal in a non-docstring position should not be mistaken
++        # for a docstring, the module is still rewritten.
++        m = rewrite("""1\n'DOCSTRING'\nassert 14""")
++        assert len(m.body) == 7
++        assert isinstance(m.body[0], ast.Import)
++        assert isinstance(m.body[1], ast.Import)
++        assert isinstance(m.body[2], ast.Expr)
++        assert isinstance(m.body[3], ast.Expr)
++        assert isinstance(m.body[4], ast.Assign)
++        assert isinstance(m.body[5], ast.If)
++        assert isinstance(m.body[6], ast.Assign)
++
++    def test_dont_rewrite_after_number(self) -> None:
++        # A "PYTEST_DONT_REWRITE" string literal in a non-docstring position
++        # should not disable rewriting, the module is still rewritten.
++        m = rewrite("""1\n'PYTEST_DONT_REWRITE'\nassert 14""")
++        assert len(m.body) == 7
++        assert isinstance(m.body[4], ast.Assign)
++        assert isinstance(m.body[4].targets[0], ast.Name)
++        assert m.body[4].targets[0].id.startswith("@py_assert")
++
+     def test_rewrites_plugin_as_a_package(self, pytester: Pytester) -> None:
+         pkgdir = pytester.mkpydir("plugin")
+         pkgdir.joinpath("__init__.py").write_text(

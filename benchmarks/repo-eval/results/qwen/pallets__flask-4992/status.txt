@@ -1,0 +1,4 @@
+ M CHANGES.rst
+ M docs/config.rst
+ M src/flask/config.py
+ A tests/test_config_file_mode.py

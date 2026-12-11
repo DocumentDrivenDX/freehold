@@ -1,0 +1,8 @@
+{
+  "command": [
+    "/Volumes/Samsung/Projects/model-serving/.venv/bin/python",
+    "/Volumes/Samsung/Projects/model-serving/benchmarks/check_server.py"
+  ],
+  "exit_code": 0,
+  "wall_seconds": 7.348494582984131
+}

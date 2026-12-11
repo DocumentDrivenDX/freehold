@@ -1,0 +1,23 @@
+{
+  "command": [
+    "./ds4-bench",
+    "-m",
+    "/Volumes/Samsung/Projects/model-serving/ds4/gguf/GLM-5.3-Flash-Q2.gguf",
+    "--metal",
+    "--prompt-file",
+    "speed-bench/promessi_sposi.txt",
+    "--ctx-start",
+    "2048",
+    "--ctx-max",
+    "65536",
+    "--step-mul",
+    "2",
+    "--gen-tokens",
+    "128",
+    "--warm-weights",
+    "--csv",
+    "/Volumes/Samsung/Projects/model-serving/benchmarks/results/sweep-3.csv"
+  ],
+  "exit_code": 0,
+  "wall_seconds": 432.45399579100194
+}

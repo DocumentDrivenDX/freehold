@@ -1,0 +1,19 @@
+{
+  "command": [
+    "./ds4",
+    "-m",
+    "/Volumes/Samsung/Projects/model-serving/ds4/gguf/GLM-5.3-Flash-Q2.gguf",
+    "--metal",
+    "--ctx",
+    "4096",
+    "--temp",
+    "0",
+    "--nothink",
+    "-n",
+    "32",
+    "-p",
+    "Reply with exactly: LOCAL_MODEL_READY"
+  ],
+  "exit_code": 0,
+  "wall_seconds": 46.51721766698756
+}

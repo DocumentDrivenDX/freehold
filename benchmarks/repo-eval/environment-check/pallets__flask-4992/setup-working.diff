@@ -1,0 +1,103 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 88bfbc6..0ba30c4 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -33,6 +33,9 @@ Unreleased
+ -   Use modern packaging metadata with ``pyproject.toml`` instead of ``setup.cfg``.
+     :pr:`4947`
+ -   Ensure subdomains are applied with nested blueprints. :issue:`4834`
++-   ``Config.from_file`` accepts a ``mode`` parameter, used to open the file. For
++    example, ``"b"`` or ``"rb"`` opens the file in binary mode, required by
++    ``tomllib.load`` on Python 3.11.
+ 
+ 
+ Version 2.2.3
+diff --git a/docs/config.rst b/docs/config.rst
+index d71f032..bb01b17 100644
+--- a/docs/config.rst
++++ b/docs/config.rst
+@@ -410,8 +410,8 @@ from a TOML file:
+ 
+ .. code-block:: python
+ 
+-    import toml
+-    app.config.from_file("config.toml", load=toml.load)
++    import tomllib
++    app.config.from_file("config.toml", load=tomllib.load, mode="b")
+ 
+ Or from a JSON file:
+ 
+diff --git a/src/flask/config.py b/src/flask/config.py
+index d4fc310..3c15d4b 100644
+--- a/src/flask/config.py
++++ b/src/flask/config.py
+@@ -233,6 +233,7 @@ class Config(dict):
+         self,
+         filename: str,
+         load: t.Callable[[t.IO[t.Any]], t.Mapping],
++        mode: str = "r",
+         silent: bool = False,
+     ) -> bool:
+         """Update the values in the config from a file that is loaded
+@@ -253,15 +254,26 @@ class Config(dict):
+             mapping of loaded data from the file.
+         :type load: ``Callable[[Reader], Mapping]`` where ``Reader``
+             implements a ``read`` method.
++        :param mode: The mode to open the file with. Defaults to ``"r"``,
++            text mode. Pass ``"rb"`` or ``"b"`` to read a file in binary
++            mode, for example when loading TOML with Python 3.11's
++            ``tomllib``.
+         :param silent: Ignore the file if it doesn't exist.
+         :return: ``True`` if the file was loaded successfully.
+ 
+         .. versionadded:: 2.0
++
++        .. versionadded:: 2.3.0
++           The ``mode`` parameter.
+         """
+         filename = os.path.join(self.root_path, filename)
+ 
+         try:
+-            with open(filename) as f:
++            if not {"r", "w", "a"} & set(mode):
++                # open() requires one of r/w/a; "b" alone means read binary.
++                mode = f"r{mode}"
++
++            with open(filename, mode=mode) as f:
+                 obj = load(f)
+         except OSError as e:
+             if silent and e.errno in (errno.ENOENT, errno.EISDIR):
+diff --git a/tests/test_config.py b/tests/test_config.py
+index 76c5d27..768fe71 100644
+--- a/tests/test_config.py
++++ b/tests/test_config.py
+@@ -37,6 +37,29 @@ def test_config_from_file():
+     common_object_test(app)
+ 
+ 
++def test_config_from_file_mode():
++    app = flask.Flask(__name__)
++    current_dir = os.path.dirname(os.path.abspath(__file__))
++    app.config.from_file(
++        os.path.join(current_dir, "static", "config.json"), json.load, mode="rb"
++    )
++    common_object_test(app)
++
++
++def test_config_from_file_tomllib():
++    try:
++        import tomllib
++    except ImportError:
++        pytest.skip("tomllib is not available")
++
++    app = flask.Flask(__name__)
++    current_dir = os.path.dirname(os.path.abspath(__file__))
++    app.config.from_file(
++        os.path.join(current_dir, "static", "config.toml"), tomllib.load, mode="b"
++    )
++    common_object_test(app)
++
++
+ def test_from_prefixed_env(monkeypatch):
+     monkeypatch.setenv("FLASK_STRING", "value")
+     monkeypatch.setenv("FLASK_BOOL", "true")

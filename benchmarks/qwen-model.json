@@ -1,0 +1,11 @@
+{
+  "repo": "antirez/qwen3.8-flash-next-gguf",
+  "revision": "d600fe1a43d2e1cdcadb85144ce3142f66f9eefe",
+  "file": "Qwen3.8-Flash-Next-Q4.gguf",
+  "size": 177280286720,
+  "lfs": {
+    "sha256": "680944460a8cbe93ba8b6d7b6107213ffb7e22320bd913000e563ca0a0f25a8a",
+    "size": 177280286720,
+    "pointerSize": 137
+  }
+}

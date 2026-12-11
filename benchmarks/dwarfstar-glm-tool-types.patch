@@ -1,0 +1,140 @@
+diff --git a/ds4_server.c b/ds4_server.c
+index b88aa44..c2afbce 100644
+--- a/ds4_server.c
++++ b/ds4_server.c
+@@ -6528,6 +6528,72 @@ static bool qwen_param_declared_string(const tool_schema_orders *orders,
+     return false;
+ }
+ 
++/* GLM's native argument tags contain text without a JSON type marker. Only
++ * recover a non-string value when the caller's explicit property type agrees;
++ * filenames, source text, and undeclared arguments must remain untouched. */
++static bool glm_param_matches_json_schema(const tool_schema_orders *orders,
++                                          const char *name, const char *key,
++                                          const char *value) {
++    if (!qwen_param_value_is_json(value)) return false;
++    const tool_schema_order *order = tool_schema_orders_find(orders, name);
++    if (!order) return false;
++    const char *p = skip_ascii_ws(value);
++    for (int i = 0; i < order->len; i++) {
++        if (strcmp(order->prop[i], key)) continue;
++        json_args schema = {0};
++        bool matches = false;
++        if (json_args_parse(order->prop_schema[i], &schema)) {
++            for (int j = 0; j < schema.len; j++) {
++                const json_arg *type = &schema.v[j];
++                if (strcmp(type->key, "type") || !type->is_string) continue;
++                if (!strcmp(type->value, "number"))
++                    matches = *p == '-' || isdigit((unsigned char)*p);
++                else if (!strcmp(type->value, "integer"))
++                    matches = (*p == '-' || isdigit((unsigned char)*p)) &&
++                              !strpbrk(p, ".eE");
++                else if (!strcmp(type->value, "boolean"))
++                    matches = *p == 't' || *p == 'f';
++                else if (!strcmp(type->value, "object")) matches = *p == '{';
++                else if (!strcmp(type->value, "array")) matches = *p == '[';
++                else if (!strcmp(type->value, "null")) matches = *p == 'n';
++            }
++        }
++        json_args_free(&schema);
++        return matches;
++    }
++    return false;
++}
++
++static void glm_tool_arguments_apply_schema(tool_calls *calls,
++                                            const tool_schema_orders *orders) {
++    for (int i = 0; i < calls->len; i++) {
++        tool_call *tc = &calls->v[i];
++        json_args args = {0};
++        if (!json_args_parse(tc->arguments, &args)) continue;
++        bool changed = false;
++        for (int j = 0; j < args.len; j++) {
++            json_arg *arg = &args.v[j];
++            if (arg->is_string && glm_param_matches_json_schema(
++                    orders, tc->name, arg->key, arg->value)) {
++                arg->is_string = false;
++                changed = true;
++            }
++        }
++        if (changed) {
++            buf out = {0};
++            buf_putc(&out, '{');
++            for (int j = 0; j < args.len; j++) {
++                if (j) buf_putc(&out, ',');
++                append_json_arg_pair(&out, &args.v[j]);
++            }
++            buf_putc(&out, '}');
++            free(tc->arguments);
++            tc->arguments = buf_take(&out);
++        }
++        json_args_free(&args);
++    }
++}
++
+ static bool parse_qwen_generated_message_ex(const char *text,
+                                             bool require_thinking_closed,
+                                             char **content_out,
+@@ -6807,7 +6873,11 @@ static bool parse_generated_message_for_response_for_syntax(server_model_syntax
+                                                            content_out,
+                                                            reasoning_out,
+                                                            calls);
+-    if (parsed_ok) return true;
++    if (parsed_ok) {
++        if (syntax == SERVER_MODEL_SYNTAX_GLM)
++            glm_tool_arguments_apply_schema(calls, orders);
++        return true;
++    }
+ 
+     free(*content_out);
+     free(*reasoning_out);
+@@ -19288,6 +19358,41 @@ static void test_parse_glm_tool_call_message(void) {
+     tool_calls_free(&calls);
+ }
+ 
++static void test_glm_tool_argument_schema_types(void) {
++    tool_schema_orders orders = {0};
++    tool_schema_orders_add_json(&orders,
++        "{\"name\":\"typed\",\"parameters\":{\"type\":\"object\",\"properties\":{"
++        "\"count\":{\"type\":\"integer\"},\"ratio\":{\"type\":\"number\"},"
++        "\"enabled\":{\"type\":\"boolean\"},\"items\":{\"type\":\"array\"},"
++        "\"options\":{\"type\":\"object\"},\"empty\":{\"type\":\"null\"},"
++        "\"text\":{\"type\":\"string\"},\"invalid\":{\"type\":\"integer\"}}}}");
++    tool_calls calls = {0};
++    char *content = NULL, *reasoning = NULL;
++    const char *finish = "tool_calls";
++    TEST_ASSERT(parse_generated_message_for_response_for_syntax(
++        SERVER_MODEL_SYNTAX_GLM,
++        "<tool_call>typed"
++        "<arg_key>count</arg_key><arg_value>19</arg_value>"
++        "<arg_key>ratio</arg_key><arg_value>0.25</arg_value>"
++        "<arg_key>enabled</arg_key><arg_value>false</arg_value>"
++        "<arg_key>items</arg_key><arg_value>[1,2]</arg_value>"
++        "<arg_key>options</arg_key><arg_value>{\"a\":true}</arg_value>"
++        "<arg_key>empty</arg_key><arg_value>null</arg_value>"
++        "<arg_key>text</arg_key><arg_value>123</arg_value>"
++        "<arg_key>invalid</arg_key><arg_value>false</arg_value>"
++        "<arg_key>unknown</arg_key><arg_value>123</arg_value></tool_call>",
++        true, true, false, &finish, NULL, 0, &content, &reasoning, &calls, NULL, &orders));
++    TEST_ASSERT(calls.len == 1);
++    TEST_ASSERT(!strcmp(calls.v[0].arguments,
++        "{\"count\":19,\"ratio\":0.25,\"enabled\":false,\"items\":[1,2],"
++        "\"options\":{\"a\":true},\"empty\":null,\"text\":\"123\","
++        "\"invalid\":\"false\",\"unknown\":\"123\"}"));
++    free(content);
++    free(reasoning);
++    tool_calls_free(&calls);
++    tool_schema_orders_free(&orders);
++}
++
+ static void test_dsml_parser_recovers_loose_nested_parameters(void) {
+     const char *generated =
+         "review done\n\n"
+@@ -23013,6 +23118,7 @@ static void ds4_server_unit_tests_run(void) {
+     test_streaming_holds_partial_utf8();
+     test_parse_short_dsml_and_canonical_suffix();
+     test_parse_glm_tool_call_message();
++    test_glm_tool_argument_schema_types();
+     test_dsml_parser_recovers_loose_nested_parameters();
+     test_dsml_repair_produces_parseable_calls();
+     test_tool_parse_failure_returns_recoverable_finish();

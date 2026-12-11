@@ -1,0 +1,199 @@
+[
+  {
+    "id": "5254448103b6254fc646dacbca1cbbf20e9216c1",
+    "title": "gitignore",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-10-12T09:45:54.000Z"
+  },
+  {
+    "id": "12b5c3a462cdaf73dfced279a50adc7c2bb4a9c1",
+    "title": "Delete files inference/__pycache__/ with huggingface_hub",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-10-12T09:44:54.000Z"
+  },
+  {
+    "id": "4dd75a8b448d95ae8e284d5c5a1e4b8808bd583b",
+    "title": "update",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-10-12T09:38:09.000Z"
+  },
+  {
+    "id": "8b3cec70c307624fb098c3a04bdbfc118e7abda9",
+    "title": "Restore each indexer's K cache on incomplete compression steps (#12)",
+    "message": "\n\n\n- Restore each indexer's K cache on incomplete compression steps (f5c8883826464ec59d2483e8cb18ae580123f5e9)\n\n\nCo-authored-by: Ziming Wang <ZenAlexa@users.noreply.huggingface.co>\n",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      },
+      {
+        "user": "ZenAlexa",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/661bbb99e9de988c87a4825d/ZqC088rsKrLnyhAbNVmpL.jpeg"
+      }
+    ],
+    "date": "2026-10-12T08:37:23.000Z"
+  },
+  {
+    "id": "2cba9e42aa026125f3ed06c6d98c1db82f7ca027",
+    "title": "Adding chat template (#68)",
+    "message": "\n\n\n- Adding chat template (dd6b53ab516288e69a5f24c1f0aa7d6111cb5cc2)\n- Accept enable_thinking, reasoning_effort=\"medium\" and thinking as aliases (5a5d74a784200e6586266fff2ecef0dd89c540a1)\n\n\nCo-authored-by: Matthew Carrigan <Rocketknight1@users.noreply.huggingface.co>\n",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      },
+      {
+        "user": "Rocketknight1",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/1660312628256-60ba519750effef3a58beac3.png"
+      }
+    ],
+    "date": "2026-10-01T05:56:24.000Z"
+  },
+  {
+    "id": "dba1be0a40aa45a94ad051997016db3960a90277",
+    "title": "fix(encoding): preserve tool namespaces in prompts and completions",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "Qizhou Guo"
+      }
+    ],
+    "date": "2026-09-10T08:18:10.000Z"
+  },
+  {
+    "id": "df42c109f1defefcbfcedbe7d905718a12266e40",
+    "title": "Update README.md & encoding/README.md",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "\u9a6c \u4ed5\u9555"
+      }
+    ],
+    "date": "2026-09-10T07:17:09.000Z"
+  },
+  {
+    "id": "fb2764a5cf321eaa5070ca8f9e892818f477c16d",
+    "title": "Update README.md & encoding/README.md",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "\u9a6c \u4ed5\u9555"
+      }
+    ],
+    "date": "2026-09-10T06:25:21.000Z"
+  },
+  {
+    "id": "2bc89ac599031fa673cab993f1df02fc4a98c673",
+    "title": "Update inference/README.md",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-09-10T06:00:38.000Z"
+  },
+  {
+    "id": "cae409b46167298ddf1c4d5898977ef9e638855b",
+    "title": "Update inference/README.md",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-09-10T05:58:31.000Z"
+  },
+  {
+    "id": "53e70b17d9acb8e0c423f0e4fe5702f25562b63d",
+    "title": "Upload DeepSeek_V41_Tech_Report.pdf",
+    "message": "",
+    "authors": [
+      {
+        "user": "zdaxie",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/6539f6ea26df26ecd1393c37/9VJusLLAiLhUxfBAFggpF.jpeg"
+      }
+    ],
+    "date": "2026-09-10T05:51:21.000Z"
+  },
+  {
+    "id": "957484033815655df4c75f9c173317b1ea4b058c",
+    "title": "Upload DeepSeek_V41_Tech_Report.pdf",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-09-10T05:34:20.000Z"
+  },
+  {
+    "id": "97fcff464d0daf011178cd857397845aaf5f88fb",
+    "title": "Upload DeepSeek_V41_Tech_Report.pdf",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-09-10T05:33:07.000Z"
+  },
+  {
+    "id": "517ef625df97ec57aadc91b67506a57c20fdc5bb",
+    "title": "init",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-09-10T04:07:43.000Z"
+  },
+  {
+    "id": "678ae2a2b0cd49e2441d737512f143b3e8d75663",
+    "title": "Add files using upload-large-folder tool",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-09-10T03:11:52.000Z"
+  },
+  {
+    "id": "3fb9e068ecccc269ec94182be261cc9e4fa34048",
+    "title": "initial commit",
+    "message": "",
+    "authors": [
+      {
+        "user": "GeeeekExplorer",
+        "avatar": "/avatars/92c18f20d6cdbce66cd475706b1a5ceb.svg"
+      }
+    ],
+    "date": "2026-09-10T02:17:58.000Z"
+  }
+]

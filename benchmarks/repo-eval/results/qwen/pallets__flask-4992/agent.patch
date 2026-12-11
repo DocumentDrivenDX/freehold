@@ -1,0 +1,179 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 88bfbc6..7d15fb9 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -33,6 +33,9 @@ Unreleased
+ -   Use modern packaging metadata with ``pyproject.toml`` instead of ``setup.cfg``.
+     :pr:`4947`
+ -   Ensure subdomains are applied with nested blueprints. :issue:`4834`
++-   ``Config.from_file`` has a ``text`` parameter (and ``mode`` alias) to
++    control whether the file is opened in text or binary mode, so that
++    loaders like ``tomllib.load`` can be used. :issue:`4992`
+ 
+ 
+ Version 2.2.3
+diff --git a/docs/config.rst b/docs/config.rst
+index d71f032..0356062 100644
+--- a/docs/config.rst
++++ b/docs/config.rst
+@@ -410,8 +410,8 @@ from a TOML file:
+ 
+ .. code-block:: python
+ 
+-    import toml
+-    app.config.from_file("config.toml", load=toml.load)
++    import tomllib
++    app.config.from_file("config.toml", load=tomllib.load, text=False)
+ 
+ Or from a JSON file:
+ 
+diff --git a/src/flask/config.py b/src/flask/config.py
+index d4fc310..2f7f8f5 100644
+--- a/src/flask/config.py
++++ b/src/flask/config.py
+@@ -234,6 +234,9 @@ class Config(dict):
+         filename: str,
+         load: t.Callable[[t.IO[t.Any]], t.Mapping],
+         silent: bool = False,
++        text: bool = True,
++        *,
++        mode: t.Optional[str] = None,
+     ) -> bool:
+         """Update the values in the config from a file that is loaded
+         using the ``load`` parameter. The loaded data is passed to the
+@@ -244,8 +247,8 @@ class Config(dict):
+             import json
+             app.config.from_file("config.json", load=json.load)
+ 
+-            import toml
+-            app.config.from_file("config.toml", load=toml.load)
++            import tomllib
++            app.config.from_file("config.toml", load=tomllib.load, text=False)
+ 
+         :param filename: The path to the data file. This can be an
+             absolute path or relative to the config root path.
+@@ -254,14 +257,27 @@ class Config(dict):
+         :type load: ``Callable[[Reader], Mapping]`` where ``Reader``
+             implements a ``read`` method.
+         :param silent: Ignore the file if it doesn't exist.
++        :param text: Open the file in text or binary mode. Loaders like
++            :func:`tomllib.load` require binary mode.
++        :param mode: Alternative to ``text``, an :func:`open` mode string
++            such as ``"b"`` or ``"rb"`` for binary mode, and ``"t"`` or
++            ``"r"`` for text mode. Takes precedence over ``text``.
+         :return: ``True`` if the file was loaded successfully.
+ 
++        .. versionchanged:: 2.3
++            The ``text`` and ``mode`` parameters were added, allowing
++            loaders that require binary mode, such as
++            :func:`tomllib.load`.
++
+         .. versionadded:: 2.0
+         """
+         filename = os.path.join(self.root_path, filename)
+ 
++        if mode is not None:
++            text = "b" not in mode
++
+         try:
+-            with open(filename) as f:
++            with open(filename, mode="r" if text else "rb") as f:
+                 obj = load(f)
+         except OSError as e:
+             if silent and e.errno in (errno.ENOENT, errno.EISDIR):
+diff --git a/tests/test_config_file_mode.py b/tests/test_config_file_mode.py
+new file mode 100644
+index 0000000..f3ab849
+--- /dev/null
++++ b/tests/test_config_file_mode.py
+@@ -0,0 +1,90 @@
++"""Tests for the file mode (text/binary) parameter of ``Config.from_file``."""
++import json
++import tomllib
++
++import pytest
++
++import flask
++
++
++def _write_toml(path):
++    path.write_text(
++        'TEST_KEY = "foo"\nSECRET_KEY = "config"\nlower_key = "ignored"\n',
++        encoding="utf8",
++    )
++
++
++def _write_json(path):
++    path.write_text('{"TEST_KEY": "foo", "lower_key": "ignored"}', encoding="utf8")
++
++
++def test_from_file_default_is_text_mode(tmp_path):
++    _write_json(tmp_path / "config.json")
++    app = flask.Flask(__name__, root_path=tmp_path.as_posix())
++    assert app.config.from_file("config.json", load=json.load)
++    assert app.config["TEST_KEY"] == "foo"
++    assert "lower_key" not in app.config
++
++
++def test_from_file_text_mode_explicit(tmp_path):
++    _write_json(tmp_path / "config.json")
++    app = flask.Flask(__name__, root_path=tmp_path.as_posix())
++    assert app.config.from_file("config.json", load=json.load, text=True)
++    assert app.config["TEST_KEY"] == "foo"
++
++
++def test_from_file_binary_mode_text_false(tmp_path):
++    _write_toml(tmp_path / "config.toml")
++    app = flask.Flask(__name__, root_path=tmp_path.as_posix())
++    assert app.config.from_file("config.toml", load=tomllib.load, text=False)
++    assert app.config["TEST_KEY"] == "foo"
++    assert app.config["SECRET_KEY"] == "config"
++    assert "lower_key" not in app.config
++
++
++def test_from_file_binary_mode_mode_alias(tmp_path):
++    _write_toml(tmp_path / "config.toml")
++    app = flask.Flask(__name__, root_path=tmp_path.as_posix())
++    assert app.config.from_file("config.toml", tomllib.load, mode="b")
++    assert app.config["TEST_KEY"] == "foo"
++
++
++def test_from_file_mode_text_alias(tmp_path):
++    _write_json(tmp_path / "config.json")
++    app = flask.Flask(__name__, root_path=tmp_path.as_posix())
++    assert app.config.from_file("config.json", load=json.load, mode="t")
++    assert app.config["TEST_KEY"] == "foo"
++
++
++def test_from_file_binary_mode_silent(tmp_path):
++    app = flask.Flask(__name__, root_path=tmp_path.as_posix())
++    assert not app.config.from_file(
++        "missing.toml", load=tomllib.load, silent=True, text=False
++    )
++
++    with pytest.raises(IOError) as e:
++        app.config.from_file("missing.toml", load=tomllib.load, text=False)
++
++    msg = str(e.value)
++    assert msg.startswith(
++        "[Errno 2] Unable to load configuration file (No such file or directory):"
++    )
++    assert msg.endswith("missing.toml'")
++
++
++def test_from_file_binary_mode_used_by_loader(tmp_path):
++    """The file is really opened in binary mode, the loader sees bytes."""
++    _write_toml(tmp_path / "config.toml")
++    seen = {}
++
++    def load(f):
++        seen["data"] = f.read()
++        return {}
++
++    app = flask.Flask(__name__, root_path=tmp_path.as_posix())
++    app.config.from_file("config.toml", load=load, text=False)
++    assert isinstance(seen["data"], bytes)
++
++    app = flask.Flask(__name__, root_path=tmp_path.as_posix())
++    app.config.from_file("config.toml", load=load, text=True)
++    assert isinstance(seen["data"], str)

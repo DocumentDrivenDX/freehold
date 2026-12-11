@@ -1,0 +1,5 @@
+{
+  "agent_binary_matches": true,
+  "task_data_matches": true,
+  "task_prompt_and_model_mapping_unchanged_across_capture_fix": true
+}

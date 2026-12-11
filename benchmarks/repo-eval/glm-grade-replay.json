@@ -1,0 +1,65 @@
+[
+  {
+    "task": "pallets__flask-4992",
+    "unchanged": true,
+    "grading": {
+      "returncode": 1,
+      "seconds": 0.5484349170001224,
+      "tests": 19,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "command": [
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pallets__flask-4992/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/glm-grade-replay/pallets__flask-4992/acceptance.xml",
+        "tests/test_config.py"
+      ]
+    }
+  },
+  {
+    "task": "pallets__flask-5063",
+    "unchanged": true,
+    "grading": {
+      "returncode": 1,
+      "seconds": 0.6527118330122903,
+      "tests": 57,
+      "failed": 2,
+      "errors": 0,
+      "skipped": 0,
+      "command": [
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pallets__flask-5063/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/glm-grade-replay/pallets__flask-5063/acceptance.xml",
+        "tests/test_cli.py"
+      ]
+    }
+  },
+  {
+    "task": "pytest-dev__pytest-11143",
+    "unchanged": true,
+    "grading": {
+      "returncode": 0,
+      "seconds": 2.522840666992124,
+      "tests": 116,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "command": [
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pytest-dev__pytest-11143/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/glm-grade-replay/pytest-dev__pytest-11143/acceptance.xml",
+        "testing/test_assertrewrite.py"
+      ]
+    }
+  }
+]

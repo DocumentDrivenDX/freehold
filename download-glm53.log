@@ -1,0 +1,7 @@
+Downloading GLM-5.3-Flash-Q2.gguf
+from https://huggingface.co/antirez/glm-5.3-flash-gguf
+using hf download
+If the download stops, run the same command again to resume it.
+Warning: `--token <value>` leaves your token in your shell history and in process listings. Run `hf auth login` once, or export `HF_TOKEN`, and drop the flag.
+
+Aborted!

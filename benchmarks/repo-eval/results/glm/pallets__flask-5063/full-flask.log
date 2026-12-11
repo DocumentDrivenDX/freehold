@@ -1,0 +1,23 @@
+........................................................................ [ 14%]
+........................................................................ [ 29%]
+........................................................................ [ 44%]
+.....................................FF................................. [ 59%]
+........................................................................ [ 74%]
+...........................ss........................................... [ 89%]
+..................................................                       [100%]
+=================================== FAILURES ===================================
+__________________________ TestRoutes.test_subdomain ___________________________
+tests/test_cli.py:495: in test_subdomain
+    assert "Subdomain" in result.output
+E   AssertionError: assert 'Subdomain' in 'Endpoint  Methods  Rule\n--------  -------  ----\na         GET      /a\nb         GET      /b\n'
+E    +  where 'Endpoint  Methods  Rule\n--------  -------  ----\na         GET      /a\nb         GET      /b\n' = <Result okay>.output
+_____________________________ TestRoutes.test_host _____________________________
+tests/test_cli.py:504: in test_host
+    assert "Host" in result.output
+E   AssertionError: assert 'Host' in 'Endpoint  Methods  Rule\n--------  -------  ----\na         GET      /a\nb         GET      /b\n'
+E    +  where 'Endpoint  Methods  Rule\n--------  -------  ----\na         GET      /a\nb         GET      /b\n' = <Result okay>.output
+- generated xml file: /Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pallets__flask-5063/full-flask.xml -
+=========================== short test summary info ============================
+FAILED tests/test_cli.py::TestRoutes::test_subdomain - AssertionError: assert...
+FAILED tests/test_cli.py::TestRoutes::test_host - AssertionError: assert 'Hos...
+2 failed, 478 passed, 2 skipped in 1.32s

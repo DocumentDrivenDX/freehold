@@ -1,0 +1,22 @@
+ds4: Metal device Apple M2 Ultra, 192.00 GiB RAM
+ds4: Metal 4 tensor API disabled for pre-M5/pre-A19 devices
+ds4: drift-patch flags hc_stable=on norm_unify=on kv_raw_f32=off rope_exp2_log2=off math_safe=off tensor_matmul=off
+ds4: Metal model views created in 3.579 ms, residency requested in 2366.660 ms, warmup 4.292 ms (mapped 92026.06 MiB from offset 9.07 MiB)
+ds4: Metal mapped mmaped model as 1 overlapping shared buffers
+ds4: metal backend initialized for graph diagnostics
+ds4: memory: KV 0.37 GiB (raw 0.00 + compressed 0.37) + buffers 2.98 GiB + resident model 89.87 GiB = 93.21 GiB planned
+ds4: memory detail: ctx=32768 prefill_cap=2048 raw_kv_rows=0 compressed_kv_rows=32768 backend=metal
+1016 01:11:58 ds4-server: context buffers 3422.43 MiB (ctx=32768, backend=metal, prefill_chunk=2048, raw_kv_rows=0, compressed_kv_rows=32768)
+ds4: GLM session ctx=32768 (model max=1048576); prefill/work cap=4096; dense attention limit=2051
+ds4: GLM graph using compact DSA KV only; expanded full-attention KV cache is skipped
+ds4: GLM graph allocating compact DSA cache: rows=32768 logical_ctx=32768 kv_layers=45 indexer_layers=11 f16 0.37 GiB
+ds4: GLM compact indexed prefill chunk=2048 score_rows=2048 score_scratch=64.00 MiB
+1016 01:11:58 ds4-server: KV disk cache /Volumes/Samsung/Projects/model-serving/.cache/kv-glm53-benchmark (budget=1024 MiB, cross-quant=accept, min=512, cold_max=30000, continued=10000, trim=32, align=2048, hit_half_life=21600s)
+1016 01:11:58 ds4-server: listening on http://127.0.0.1:18080
+1016 01:11:59 ds4-server: chat ctx=0..165:165 TOOLS prompt start
+1016 01:12:01 ds4-server: chat ctx=0..165:165 TOOLS prefill chunk 165/165 (100.0%) chunk=0.00 t/s avg=92.71 t/s 1.780s
+1016 01:12:01 ds4-server: chat ctx=0..165:165 TOOLS prompt done 1.780s
+1016 01:12:01 ds4-server: chat ctx=165..181:16 gen=16 TOOLS DSML_START DSML_END decoding chunk=25.74 t/s avg=25.74 t/s 0.622s
+1016 01:12:01 ds4-server: tool calls ctx=0..165:165 n=1 raw_tool_text=1 ids=[call_dd00915d29ffaabeb1953bbe6cf94b0e] names=[add_numbers]
+1016 01:12:01 ds4-server: chat ctx=0..165:165 gen=16 TOOLS DSML_START DSML_END finish=tool_calls 2.403s
+1016 01:12:01 ds4-server: shutdown requested, draining requests

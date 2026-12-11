@@ -1,0 +1,17 @@
+{
+  "returncode": 1,
+  "seconds": 0.6527118330122903,
+  "tests": 57,
+  "failed": 2,
+  "errors": 0,
+  "skipped": 0,
+  "command": [
+    "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pallets__flask-5063/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "--tb=short",
+    "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/glm-grade-replay/pallets__flask-5063/acceptance.xml",
+    "tests/test_cli.py"
+  ]
+}

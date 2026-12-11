@@ -1,0 +1,202 @@
+{
+  "models": {
+    "seconds": 0.002662499959114939,
+    "response": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.8-flash-next",
+          "object": "model",
+          "created": 1767225600,
+          "owned_by": "ds4.c",
+          "name": "Qwen3.8 Flash Next",
+          "context_length": 32768,
+          "top_provider": {
+            "context_length": 32768,
+            "max_completion_tokens": 32768,
+            "is_moderated": false
+          },
+          "supported_parameters": [
+            "tools",
+            "tool_choice",
+            "max_tokens",
+            "temperature",
+            "top_p",
+            "top_k",
+            "min_p",
+            "ignore_eos",
+            "stop",
+            "seed",
+            "stream",
+            "reasoning_effort"
+          ]
+        },
+        {
+          "id": "qwen3.8-flash-next-chat",
+          "object": "model",
+          "created": 1767225600,
+          "owned_by": "ds4.c",
+          "name": "Qwen3.8 Flash Next",
+          "context_length": 32768,
+          "top_provider": {
+            "context_length": 32768,
+            "max_completion_tokens": 32768,
+            "is_moderated": false
+          },
+          "supported_parameters": [
+            "tools",
+            "tool_choice",
+            "max_tokens",
+            "temperature",
+            "top_p",
+            "top_k",
+            "min_p",
+            "ignore_eos",
+            "stop",
+            "seed",
+            "stream",
+            "reasoning_effort"
+          ]
+        },
+        {
+          "id": "qwen3.8-flash-next-reasoner",
+          "object": "model",
+          "created": 1767225600,
+          "owned_by": "ds4.c",
+          "name": "Qwen3.8 Flash Next",
+          "context_length": 32768,
+          "top_provider": {
+            "context_length": 32768,
+            "max_completion_tokens": 32768,
+            "is_moderated": false
+          },
+          "supported_parameters": [
+            "tools",
+            "tool_choice",
+            "max_tokens",
+            "temperature",
+            "top_p",
+            "top_k",
+            "min_p",
+            "ignore_eos",
+            "stop",
+            "seed",
+            "stream",
+            "reasoning_effort"
+          ]
+        }
+      ]
+    }
+  },
+  "tool_call": {
+    "seconds": 2.1758192920242436,
+    "response": {
+      "id": "chatcmpl-c0f301df6120da9971ec65d4",
+      "object": "chat.completion",
+      "created": 1792164686,
+      "model": "qwen3.8-flash-next-chat",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_a52a0b82cfce8c4c11526834d0613a7d",
+                "type": "function",
+                "function": {
+                  "name": "add_numbers",
+                  "arguments": "{\"a\":19,\"b\":23}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 288,
+        "completion_tokens": 37,
+        "total_tokens": 325,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 288
+        }
+      }
+    }
+  },
+  "tool_result": {
+    "seconds": 0.5845892500365153,
+    "response": {
+      "id": "chatcmpl-182cd7a30f4334bc6444836f",
+      "object": "chat.completion",
+      "created": 1792164686,
+      "model": "qwen3.8-flash-next-chat",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "The sum of 19 and 23 is **42**."
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 345,
+        "completion_tokens": 15,
+        "total_tokens": 360,
+        "prompt_tokens_details": {
+          "cached_tokens": 325,
+          "cache_write_tokens": 20
+        }
+      }
+    }
+  },
+  "passed": true,
+  "streaming_benchmarks": [
+    {
+      "ttft_seconds": 0.6699402090162039,
+      "total_seconds": 14.707452750008088,
+      "usage": {
+        "prompt_tokens": 138,
+        "completion_tokens": 512,
+        "total_tokens": 650,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 138
+        }
+      },
+      "observed_decode_tps": 36.40246079978875
+    },
+    {
+      "ttft_seconds": 0.9322106250328943,
+      "total_seconds": 15.128346499986947,
+      "usage": {
+        "prompt_tokens": 138,
+        "completion_tokens": 512,
+        "total_tokens": 650,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 138
+        }
+      },
+      "observed_decode_tps": 35.99571069910275
+    },
+    {
+      "ttft_seconds": 0.677193959010765,
+      "total_seconds": 14.707839875016361,
+      "usage": {
+        "prompt_tokens": 138,
+        "completion_tokens": 512,
+        "total_tokens": 650,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 138
+        }
+      },
+      "observed_decode_tps": 36.42027623383124
+    }
+  ]
+}

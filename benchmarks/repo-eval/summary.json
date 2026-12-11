@@ -1,0 +1,413 @@
+{
+  "complete": true,
+  "records": [
+    {
+      "model": "glm",
+      "instance_id": "pallets__flask-4992",
+      "seconds_including_load": 854.9580405000015,
+      "agent_returncode": -15,
+      "stop_reason": "generation_budget_between_rounds",
+      "command": [
+        "/Volumes/Samsung/Projects/model-serving/ds4/ds4-agent",
+        "-m",
+        "/Volumes/Samsung/Projects/model-serving/ds4/gguf/GLM-5.3-Flash-Q2.gguf",
+        "--metal",
+        "--ctx",
+        "32768",
+        "--think",
+        "--temp",
+        "1",
+        "--top-p",
+        "0.95",
+        "--min-p",
+        "0",
+        "--seed",
+        "42",
+        "--tokens",
+        "8192",
+        "--non-interactive",
+        "--chdir",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pallets__flask-4992",
+        "--prompt-file",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pallets__flask-4992/prompt.txt",
+        "--trace",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pallets__flask-4992/trace.log"
+      ],
+      "source_files": [
+        "src/flask/config.py"
+      ],
+      "all_modified_files": [
+        "CHANGES.rst",
+        "src/flask/config.py",
+        "tests/test_config.py"
+      ],
+      "completed_round_tokens": 14406,
+      "tool_rounds": 19,
+      "grading": {
+        "returncode": 1,
+        "seconds": 0.7229839580249973,
+        "tests": 19,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "command": [
+          "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pallets__flask-4992/bin/python",
+          "-m",
+          "pytest",
+          "-q",
+          "--tb=short",
+          "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pallets__flask-4992/acceptance.xml",
+          "tests/test_config.py"
+        ]
+      },
+      "model_initialization_seconds": 2.2332468032836914,
+      "agent_seconds_excluding_initialization": 852.7247936967178,
+      "resolved": false,
+      "observed_generation_tps": 18.64424766849839,
+      "generation_seconds": 772.678,
+      "final_continuation_cap_reached": true,
+      "acceptance_failures": [
+        {
+          "name": "tests.test_config::test_config_from_file_toml",
+          "message": "TypeError: Config.from_file() got an unexpected keyword argument 'text'"
+        }
+      ]
+    },
+    {
+      "model": "glm",
+      "instance_id": "pallets__flask-5063",
+      "seconds_including_load": 859.2563514580252,
+      "agent_returncode": -15,
+      "stop_reason": "generation_budget_between_rounds",
+      "command": [
+        "/Volumes/Samsung/Projects/model-serving/ds4/ds4-agent",
+        "-m",
+        "/Volumes/Samsung/Projects/model-serving/ds4/gguf/GLM-5.3-Flash-Q2.gguf",
+        "--metal",
+        "--ctx",
+        "32768",
+        "--think",
+        "--temp",
+        "1",
+        "--top-p",
+        "0.95",
+        "--min-p",
+        "0",
+        "--seed",
+        "42",
+        "--tokens",
+        "8192",
+        "--non-interactive",
+        "--chdir",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pallets__flask-5063",
+        "--prompt-file",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pallets__flask-5063/prompt.txt",
+        "--trace",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pallets__flask-5063/trace.log"
+      ],
+      "source_files": [],
+      "all_modified_files": [],
+      "completed_round_tokens": 14022,
+      "tool_rounds": 24,
+      "grading": {
+        "returncode": 1,
+        "seconds": 0.7184776249923743,
+        "tests": 57,
+        "failed": 2,
+        "errors": 0,
+        "skipped": 0,
+        "command": [
+          "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pallets__flask-5063/bin/python",
+          "-m",
+          "pytest",
+          "-q",
+          "--tb=short",
+          "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pallets__flask-5063/acceptance.xml",
+          "tests/test_cli.py"
+        ]
+      },
+      "model_initialization_seconds": 2.075704336166382,
+      "agent_seconds_excluding_initialization": 857.1806471218588,
+      "resolved": false,
+      "observed_generation_tps": 18.6999643924512,
+      "generation_seconds": 749.841,
+      "final_continuation_cap_reached": false,
+      "acceptance_failures": [
+        {
+          "name": "tests.test_cli.TestRoutes::test_subdomain",
+          "message": "AssertionError: assert 'Subdomain' in 'Endpoint  Methods  Rule\\n--------  -------  ----\\na         GET      /a\\nb         GET      /b\\n'\n +  where 'Endpoint  Methods  Rule\\n--------  -------  ----\\na         GET      /a\\nb         GET      /b\\n' = <Result okay>.output"
+        },
+        {
+          "name": "tests.test_cli.TestRoutes::test_host",
+          "message": "AssertionError: assert 'Host' in 'Endpoint  Methods  Rule\\n--------  -------  ----\\na         GET      /a\\nb         GET      /b\\n'\n +  where 'Endpoint  Methods  Rule\\n--------  -------  ----\\na         GET      /a\\nb         GET      /b\\n' = <Result okay>.output"
+        }
+      ]
+    },
+    {
+      "model": "glm",
+      "instance_id": "pytest-dev__pytest-11143",
+      "seconds_including_load": 714.8322339580045,
+      "agent_returncode": -15,
+      "stop_reason": "generation_budget_between_rounds",
+      "command": [
+        "/Volumes/Samsung/Projects/model-serving/ds4/ds4-agent",
+        "-m",
+        "/Volumes/Samsung/Projects/model-serving/ds4/gguf/GLM-5.3-Flash-Q2.gguf",
+        "--metal",
+        "--ctx",
+        "32768",
+        "--think",
+        "--temp",
+        "1",
+        "--top-p",
+        "0.95",
+        "--min-p",
+        "0",
+        "--seed",
+        "42",
+        "--tokens",
+        "8192",
+        "--non-interactive",
+        "--chdir",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143",
+        "--prompt-file",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pytest-dev__pytest-11143/prompt.txt",
+        "--trace",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pytest-dev__pytest-11143/trace.log"
+      ],
+      "source_files": [
+        "src/_pytest/assertion/rewrite.py"
+      ],
+      "all_modified_files": [
+        "src/_pytest/assertion/rewrite.py",
+        "testing/test_assertrewrite.py"
+      ],
+      "completed_round_tokens": 12211,
+      "tool_rounds": 23,
+      "grading": {
+        "returncode": 0,
+        "seconds": 2.4557117910007946,
+        "tests": 116,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "command": [
+          "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pytest-dev__pytest-11143/bin/python",
+          "-m",
+          "pytest",
+          "-q",
+          "--tb=short",
+          "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pytest-dev__pytest-11143/acceptance.xml",
+          "testing/test_assertrewrite.py"
+        ]
+      },
+      "model_initialization_seconds": 2.5441391468048096,
+      "agent_seconds_excluding_initialization": 712.2880948111997,
+      "resolved": true,
+      "observed_generation_tps": 19.180746055781402,
+      "generation_seconds": 636.6279999999999,
+      "final_continuation_cap_reached": false,
+      "acceptance_failures": []
+    },
+    {
+      "model": "qwen",
+      "instance_id": "pallets__flask-4992",
+      "seconds_including_load": 316.7864887919859,
+      "agent_returncode": 0,
+      "stop_reason": "completed",
+      "command": [
+        "/Volumes/Samsung/Projects/model-serving/ds4/ds4-agent",
+        "-m",
+        "/Volumes/Samsung/Projects/model-serving/ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf",
+        "--metal",
+        "--ctx",
+        "32768",
+        "--think",
+        "--temp",
+        "1",
+        "--top-p",
+        "0.95",
+        "--min-p",
+        "0",
+        "--seed",
+        "42",
+        "--tokens",
+        "8192",
+        "--non-interactive",
+        "--chdir",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pallets__flask-4992",
+        "--prompt-file",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pallets__flask-4992/prompt.txt",
+        "--trace",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pallets__flask-4992/trace.log"
+      ],
+      "source_files": [
+        "src/flask/config.py"
+      ],
+      "all_modified_files": [
+        "CHANGES.rst",
+        "docs/config.rst",
+        "src/flask/config.py",
+        "tests/test_config_file_mode.py"
+      ],
+      "completed_round_tokens": 8557,
+      "tool_rounds": 20,
+      "grading": {
+        "returncode": 0,
+        "seconds": 0.5596860839868896,
+        "tests": 19,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "command": [
+          "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pallets__flask-4992/bin/python",
+          "-m",
+          "pytest",
+          "-q",
+          "--tb=short",
+          "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pallets__flask-4992/acceptance.xml",
+          "tests/test_config.py"
+        ]
+      },
+      "model_initialization_seconds": 3.208059787750244,
+      "agent_seconds_excluding_initialization": 313.57842900423566,
+      "resolved": true,
+      "observed_generation_tps": 31.0868593807332,
+      "generation_seconds": 275.26099999999997,
+      "final_continuation_cap_reached": false,
+      "acceptance_failures": []
+    },
+    {
+      "model": "qwen",
+      "instance_id": "pallets__flask-5063",
+      "seconds_including_load": 487.0233997090254,
+      "agent_returncode": -15,
+      "stop_reason": "generation_budget_between_rounds",
+      "command": [
+        "/Volumes/Samsung/Projects/model-serving/ds4/ds4-agent",
+        "-m",
+        "/Volumes/Samsung/Projects/model-serving/ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf",
+        "--metal",
+        "--ctx",
+        "32768",
+        "--think",
+        "--temp",
+        "1",
+        "--top-p",
+        "0.95",
+        "--min-p",
+        "0",
+        "--seed",
+        "42",
+        "--tokens",
+        "8192",
+        "--non-interactive",
+        "--chdir",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pallets__flask-5063",
+        "--prompt-file",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pallets__flask-5063/prompt.txt",
+        "--trace",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pallets__flask-5063/trace.log"
+      ],
+      "source_files": [
+        "src/flask/cli.py"
+      ],
+      "all_modified_files": [
+        "src/flask/cli.py"
+      ],
+      "completed_round_tokens": 13917,
+      "tool_rounds": 22,
+      "grading": {
+        "returncode": 0,
+        "seconds": 0.6701478330069222,
+        "tests": 57,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "command": [
+          "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pallets__flask-5063/bin/python",
+          "-m",
+          "pytest",
+          "-q",
+          "--tb=short",
+          "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pallets__flask-5063/acceptance.xml",
+          "tests/test_cli.py"
+        ]
+      },
+      "model_initialization_seconds": 2.508117437362671,
+      "agent_seconds_excluding_initialization": 484.5152822716627,
+      "resolved": true,
+      "observed_generation_tps": 31.30898415090944,
+      "generation_seconds": 444.505,
+      "final_continuation_cap_reached": false,
+      "acceptance_failures": []
+    },
+    {
+      "model": "qwen",
+      "instance_id": "pytest-dev__pytest-11143",
+      "seconds_including_load": 344.02332591696177,
+      "agent_returncode": 0,
+      "stop_reason": "completed",
+      "command": [
+        "/Volumes/Samsung/Projects/model-serving/ds4/ds4-agent",
+        "-m",
+        "/Volumes/Samsung/Projects/model-serving/ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf",
+        "--metal",
+        "--ctx",
+        "32768",
+        "--think",
+        "--temp",
+        "1",
+        "--top-p",
+        "0.95",
+        "--min-p",
+        "0",
+        "--seed",
+        "42",
+        "--tokens",
+        "8192",
+        "--non-interactive",
+        "--chdir",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143",
+        "--prompt-file",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pytest-dev__pytest-11143/prompt.txt",
+        "--trace",
+        "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pytest-dev__pytest-11143/trace.log"
+      ],
+      "source_files": [
+        "src/_pytest/assertion/rewrite.py"
+      ],
+      "all_modified_files": [
+        "changelog/11103.bugfix.rst",
+        "src/_pytest/assertion/rewrite.py",
+        "testing/test_assertrewrite.py"
+      ],
+      "completed_round_tokens": 9004,
+      "tool_rounds": 23,
+      "grading": {
+        "returncode": 0,
+        "seconds": 2.5033853750210255,
+        "tests": 116,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "command": [
+          "/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/envs/pytest-dev__pytest-11143/bin/python",
+          "-m",
+          "pytest",
+          "-q",
+          "--tb=short",
+          "--junitxml=/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/qwen/pytest-dev__pytest-11143/acceptance.xml",
+          "testing/test_assertrewrite.py"
+        ]
+      },
+      "model_initialization_seconds": 2.994018077850342,
+      "agent_seconds_excluding_initialization": 341.0293078391114,
+      "resolved": true,
+      "observed_generation_tps": 30.763764085252934,
+      "generation_seconds": 292.682,
+      "final_continuation_cap_reached": false,
+      "acceptance_failures": []
+    }
+  ]
+}

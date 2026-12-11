@@ -1,0 +1,16 @@
+........................................................................ [ 14%]
+........................................................................ [ 29%]
+........................................................................ [ 44%]
+.....................................................F.................. [ 59%]
+........................................................................ [ 74%]
+.............................ss......................................... [ 89%]
+....................................................                     [100%]
+=================================== FAILURES ===================================
+__________________________ test_config_from_file_toml __________________________
+tests/test_config.py:43: in test_config_from_file_toml
+    app.config.from_file(
+E   TypeError: Config.from_file() got an unexpected keyword argument 'text'
+- generated xml file: /Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/results/glm/pallets__flask-4992/full-flask.xml -
+=========================== short test summary info ============================
+FAILED tests/test_config.py::test_config_from_file_toml - TypeError: Config.f...
+1 failed, 481 passed, 2 skipped in 1.30s

@@ -1,0 +1,9 @@
+{
+  "utc": "2026-10-16T04:47:00.450228+00:00",
+  "commit": "fc80bd695da76ee14bcb86820bf900a5cdfda806",
+  "hardware": "Mac Studio, Apple M2 Ultra, 24 CPU cores, 60 GPU cores, 192 GiB unified memory",
+  "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434\n",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "memory_before": "vm.swapusage: total = 1024.00M  used = 0.25M  free = 1023.75M  (encrypted)\n",
+  "mode": "Metal, resident weights, single session, default kernels and prefill chunk"
+}

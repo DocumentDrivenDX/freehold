@@ -1,0 +1,20 @@
+{
+  "command": [
+    "./ds4",
+    "-m",
+    "/Volumes/Samsung/Projects/model-serving/ds4/gguf/GLM-5.3-Flash-Q2.gguf",
+    "--metal",
+    "--ctx",
+    "32768",
+    "--temp",
+    "0",
+    "--nothink",
+    "-n",
+    "1024",
+    "--prompt-file",
+    "/Volumes/Samsung/Projects/model-serving/benchmarks/coding-prompt.txt",
+    "--mtp-timing"
+  ],
+  "exit_code": 0,
+  "wall_seconds": 33.65515166698606
+}

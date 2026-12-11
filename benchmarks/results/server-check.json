@@ -1,0 +1,202 @@
+{
+  "models": {
+    "seconds": 0.0018187909736298025,
+    "response": {
+      "object": "list",
+      "data": [
+        {
+          "id": "glm-5.3-flash",
+          "object": "model",
+          "created": 1767225600,
+          "owned_by": "ds4.c",
+          "name": "GLM 5.3 Flash",
+          "context_length": 32768,
+          "top_provider": {
+            "context_length": 32768,
+            "max_completion_tokens": 32768,
+            "is_moderated": false
+          },
+          "supported_parameters": [
+            "tools",
+            "tool_choice",
+            "max_tokens",
+            "temperature",
+            "top_p",
+            "top_k",
+            "min_p",
+            "ignore_eos",
+            "stop",
+            "seed",
+            "stream",
+            "reasoning_effort"
+          ]
+        },
+        {
+          "id": "glm-5.3-flash-chat",
+          "object": "model",
+          "created": 1767225600,
+          "owned_by": "ds4.c",
+          "name": "GLM 5.3 Flash",
+          "context_length": 32768,
+          "top_provider": {
+            "context_length": 32768,
+            "max_completion_tokens": 32768,
+            "is_moderated": false
+          },
+          "supported_parameters": [
+            "tools",
+            "tool_choice",
+            "max_tokens",
+            "temperature",
+            "top_p",
+            "top_k",
+            "min_p",
+            "ignore_eos",
+            "stop",
+            "seed",
+            "stream",
+            "reasoning_effort"
+          ]
+        },
+        {
+          "id": "glm-5.3-flash-reasoner",
+          "object": "model",
+          "created": 1767225600,
+          "owned_by": "ds4.c",
+          "name": "GLM 5.3 Flash",
+          "context_length": 32768,
+          "top_provider": {
+            "context_length": 32768,
+            "max_completion_tokens": 32768,
+            "is_moderated": false
+          },
+          "supported_parameters": [
+            "tools",
+            "tool_choice",
+            "max_tokens",
+            "temperature",
+            "top_p",
+            "top_k",
+            "min_p",
+            "ignore_eos",
+            "stop",
+            "seed",
+            "stream",
+            "reasoning_effort"
+          ]
+        }
+      ]
+    }
+  },
+  "tool_call": {
+    "seconds": 2.606673292000778,
+    "response": {
+      "id": "chatcmpl-9952c1424f357924d39a095c",
+      "object": "chat.completion",
+      "created": 1792127732,
+      "model": "glm-5.3-flash-chat",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_2f8566b24fda5b87e4401495013ce81b",
+                "type": "function",
+                "function": {
+                  "name": "add_numbers",
+                  "arguments": "{\"a\":19,\"b\":23}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 165,
+        "completion_tokens": 16,
+        "total_tokens": 181,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 165
+        }
+      }
+    }
+  },
+  "tool_result": {
+    "seconds": 0.7906130000192206,
+    "response": {
+      "id": "chatcmpl-c9256cef1973101aed12bad1",
+      "object": "chat.completion",
+      "created": 1792127733,
+      "model": "glm-5.3-flash-chat",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "The result of adding 19 and 23 is **42**."
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 188,
+        "completion_tokens": 14,
+        "total_tokens": 202,
+        "prompt_tokens_details": {
+          "cached_tokens": 181,
+          "cache_write_tokens": 7
+        }
+      }
+    }
+  },
+  "passed": true,
+  "streaming_benchmarks": [
+    {
+      "ttft_seconds": 1.5506576249899808,
+      "total_seconds": 22.017723583994666,
+      "usage": {
+        "prompt_tokens": 132,
+        "completion_tokens": 512,
+        "total_tokens": 644,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 132
+        }
+      },
+      "observed_decode_tps": 24.96693962014524
+    },
+    {
+      "ttft_seconds": 1.5853262919990811,
+      "total_seconds": 22.03151991701452,
+      "usage": {
+        "prompt_tokens": 132,
+        "completion_tokens": 512,
+        "total_tokens": 644,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 132
+        }
+      },
+      "observed_decode_tps": 24.9924269216938
+    },
+    {
+      "ttft_seconds": 1.5861771670170128,
+      "total_seconds": 22.03234187499038,
+      "usage": {
+        "prompt_tokens": 132,
+        "completion_tokens": 512,
+        "total_tokens": 644,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 132
+        }
+      },
+      "observed_decode_tps": 24.992462268521486
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "glm": {
+    "context_tokens": 32768,
+    "resident_weights_gib": 89.87,
+    "planned_total_gib": 93.21,
+    "source": "benchmarks/repo-eval/results/glm/pallets__flask-4992/agent.log",
+    "kind": "engine allocation plan, not measured system/process peak"
+  },
+  "qwen": {
+    "context_tokens": 32768,
+    "resident_weights_gib": 69.73,
+    "planned_total_gib": 78.51,
+    "source": "benchmarks/repo-eval/results/qwen/pallets__flask-4992/agent.log",
+    "kind": "engine allocation plan, not measured system/process peak"
+  }
+}

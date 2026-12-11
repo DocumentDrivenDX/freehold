@@ -1,0 +1,61 @@
+........................................................................ [ 62%]
+..................................F.........                             [100%]
+=================================== FAILURES ===================================
+_________ TestIssue11140.test_constant_not_picked_as_module_docstring __________
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/testing/test_assertrewrite.py:2058: in test_constant_not_picked_as_module_docstring
+    assert result.ret == 0
+E   assert <ExitCode.INTERRUPTED: 2> == 0
+E    +  where <ExitCode.INTERRUPTED: 2> = <RunResult ret=2 len(stdout.lines)=48 len(stderr.lines)=0 duration=0.10s>.ret
+----------------------------- Captured stdout call -----------------------------
+============================= test session starts ==============================
+platform darwin -- Python 3.11.17, pytest-8.0.0.dev0, pluggy-1.2.0
+rootdir: /private/var/folders/nc/jt5rrmkn24b1zgw5xvg3_j800000gn/T/pytest-of-erik/pytest-16/test_constant_not_picked_as_module_docstring0
+collected 0 items / 1 error
+
+==================================== ERRORS ====================================
+_______ ERROR collecting test_constant_not_picked_as_module_docstring.py _______
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/runner.py:341: in from_call
+    result: Optional[TResult] = func()
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/runner.py:372: in <lambda>
+    call = CallInfo.from_call(lambda: list(collector.collect()), "collect")
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/python.py:531: in collect
+    self._inject_setup_module_fixture()
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/python.py:545: in _inject_setup_module_fixture
+    self.obj, ("setUpModule", "setup_module")
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/python.py:310: in obj
+    self._obj = obj = self._getobj()
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/python.py:528: in _getobj
+    return self._importtestmodule()
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/python.py:617: in _importtestmodule
+    mod = import_path(self.path, mode=importmode, root=self.config.rootpath)
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/pathlib.py:567: in import_path
+    importlib.import_module(module_name)
+/Users/erik/.local/share/uv/python/cpython-3.11.17-macos-aarch64-none/lib/python3.11/importlib/__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+<frozen importlib._bootstrap>:1204: in _gcd_import
+    ???
+<frozen importlib._bootstrap>:1176: in _find_and_load
+    ???
+<frozen importlib._bootstrap>:1147: in _find_and_load_unlocked
+    ???
+<frozen importlib._bootstrap>:690: in _load_unlocked
+    ???
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/assertion/rewrite.py:158: in exec_module
+    source_stat, co = _rewrite_test(fn, self.config)
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/assertion/rewrite.py:341: in _rewrite_test
+    rewrite_asserts(tree, source, strfn, config)
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/assertion/rewrite.py:402: in rewrite_asserts
+    AssertionRewriter(module_path, config, source).run(mod)
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/assertion/rewrite.py:681: in run
+    if self.is_rewrite_disabled(doc):
+/Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/assertion/rewrite.py:746: in is_rewrite_disabled
+    return "PYTEST_DONT_REWRITE" in docstring
+E   TypeError: argument of type 'int' is not iterable
+=========================== short test summary info ============================
+ERROR test_constant_not_picked_as_module_docstring.py - TypeError: argument o...
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+=============================== 1 error in 0.09s ===============================
+- generated xml file: /Volumes/Samsung/Projects/model-serving/benchmarks/repo-eval/preflight/pytest-dev__pytest-11143/base.xml -
+=========================== short test summary info ============================
+FAILED testing/test_assertrewrite.py::TestIssue11140::test_constant_not_picked_as_module_docstring
+1 failed, 115 passed in 2.54s

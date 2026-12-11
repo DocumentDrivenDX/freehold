@@ -1,0 +1,23 @@
+[
+  {
+    "task": "pallets__flask-4992",
+    "same_agent_arguments_except_model_and_output_paths": true,
+    "same_prompt": true,
+    "same_case_count": 19,
+    "snapshot_restored": true
+  },
+  {
+    "task": "pallets__flask-5063",
+    "same_agent_arguments_except_model_and_output_paths": true,
+    "same_prompt": true,
+    "same_case_count": 57,
+    "snapshot_restored": true
+  },
+  {
+    "task": "pytest-dev__pytest-11143",
+    "same_agent_arguments_except_model_and_output_paths": true,
+    "same_prompt": true,
+    "same_case_count": 116,
+    "snapshot_restored": true
+  }
+]
