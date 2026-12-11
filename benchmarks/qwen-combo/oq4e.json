@@ -1,0 +1,41 @@
+[
+  {
+    "ttft_s": 9.991,
+    "total_s": 12.427,
+    "prompt_tokens": 150,
+    "completion_tokens": 128,
+    "decode_tps": 52.14,
+    "chars": 534,
+    "preview": "```python\nfrom collections import OrderedDict\nimport unittest\n\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        if not isinstance(capacity, int) or capacity <= 0:\n            raise ValueError(\"capacity must be a positive inte",
+    "label": "warmup",
+    "model": "Qwen4-35B-A3B-oQ4e-mtp",
+    "memory_after": null,
+    "memory_before": null
+  },
+  {
+    "ttft_s": 0.244,
+    "total_s": 1.14,
+    "prompt_tokens": 150,
+    "completion_tokens": 128,
+    "decode_tps": 141.8,
+    "chars": 534,
+    "preview": "```python\nfrom collections import OrderedDict\nimport unittest\n\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        if not isinstance(capacity, int) or capacity <= 0:\n            raise ValueError(\"capacity must be a positive inte",
+    "label": "run1",
+    "model": "Qwen4-35B-A3B-oQ4e-mtp",
+    "memory_after": null,
+    "memory_before": null
+  },
+  {
+    "ttft_s": 0.233,
+    "total_s": 1.066,
+    "prompt_tokens": 150,
+    "completion_tokens": 128,
+    "decode_tps": 152.32,
+    "chars": 534,
+    "preview": "```python\nfrom collections import OrderedDict\nimport unittest\n\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        if not isinstance(capacity, int) or capacity <= 0:\n            raise ValueError(\"capacity must be a positive inte",
+    "label": "run2",
+    "model": "Qwen4-35B-A3B-oQ4e-mtp",
+    "memory_after": null,
+    "memory_before": null
+  }
+]
