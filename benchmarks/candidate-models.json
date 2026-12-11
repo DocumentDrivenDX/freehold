@@ -1,0 +1,45 @@
+{
+  "checked_at_utc": "2026-10-16T05:25:14.907793+00:00",
+  "upstream_tip": "fc80bd695da76ee14bcb86820bf900a5cdfda806",
+  "ahead_behind": "0\t0",
+  "local_changes": [
+    "GLM API schema-aware argument typing patch"
+  ],
+  "recommended_metal_working_set_bytes": 173173080064,
+  "best_model_established": false,
+  "models": [
+    {
+      "model": "zai-org/GLM-5.3-Flash",
+      "official_revision_at_audit": "46a050bec13002ad29ee795c16e61cf4fa3c4a9c",
+      "repository_created_at": "2026-08-25T06:43:14.000Z",
+      "ds4_download_target": "glm53-q2",
+      "status": "throughput_and_repository_pilot_tested"
+    },
+    {
+      "model": "Qwen/Qwen3.8-Flash-Next",
+      "official_revision_at_audit": "de4b8e4d43b917e7706784d8bb445c9af86a3540",
+      "repository_created_at": "2026-08-24T08:24:59.000Z",
+      "ds4_download_target": "qwen38-q4k",
+      "status": "checksum_verified_api_and_repository_pilot_tested",
+      "artifact_revision": "d600fe1a43d2e1cdcadb85144ce3142f66f9eefe"
+    },
+    {
+      "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+      "official_revision_at_audit": "5254448103b6254fc646dacbca1cbbf20e9216c1",
+      "repository_created_at": "2026-09-10T02:17:58.000Z",
+      "ds4_download_target": "ds41f-q2",
+      "status": "requires_memory_admission_and_reference_check"
+    }
+  ],
+  "repository_pilot_report": "benchmarks/repo-eval/REPORT.md",
+  "benchmark_completed_at_utc": "2026-10-16T15:35:41.170463+00:00",
+  "repository_pilot": {
+    "preferred_tested_configuration": "qwen38-q4k",
+    "tasks": 3,
+    "qwen_accepted_fixes": 3,
+    "glm_accepted_fixes": 1,
+    "qwen_normal_finishes": 2,
+    "glm_normal_finishes": 0,
+    "overall_best_established": false
+  }
+}

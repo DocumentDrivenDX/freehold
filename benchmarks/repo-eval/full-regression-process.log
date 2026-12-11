@@ -1,0 +1,4 @@
+{'model': 'glm', 'task': 'pallets__flask-4992', 'returncode': 1, 'tests': 484, 'failed': 1, 'errors': 0, 'skipped': 2}
+{'model': 'glm', 'task': 'pallets__flask-5063', 'returncode': 1, 'tests': 482, 'failed': 2, 'errors': 0, 'skipped': 2}
+{'model': 'qwen', 'task': 'pallets__flask-4992', 'returncode': 0, 'tests': 484, 'failed': 0, 'errors': 0, 'skipped': 2}
+{'model': 'qwen', 'task': 'pallets__flask-5063', 'returncode': 0, 'tests': 482, 'failed': 0, 'errors': 0, 'skipped': 2}

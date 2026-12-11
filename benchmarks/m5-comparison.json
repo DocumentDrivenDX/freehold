@@ -1,0 +1,28 @@
+{
+  "model": {
+    "repo": "antirez/qwen3.8-flash-next-gguf",
+    "revision": "d600fe1a43d2e1cdcadb85144ce3142f66f9eefe",
+    "file": "Qwen3.8-Flash-Next-Q4.gguf",
+    "size": 177280286720,
+    "lfs": {
+      "sha256": "680944460a8cbe93ba8b6d7b6107213ffb7e22320bd913000e563ca0a0f25a8a",
+      "size": 177280286720,
+      "pointerSize": 137
+    }
+  },
+  "ds4_commit": "fc80bd695da76ee14bcb86820bf900a5cdfda806",
+  "context_scripts": {
+    "benchmarks/context-64k/check.py": "3cef18d8d84a952a5e55e4c5861d5e4bb7f41717532c4239ebf68533d068d17f",
+    "benchmarks/context-128k/check.py": "6edc07310f32b965a8b08bbe19e7361fb9d9b801152b846572cb7ef05f27b6fe"
+  },
+  "repository_protocol": "benchmarks/repo-eval/PROTOCOL.md",
+  "repository_config": "benchmarks/repo-eval/config.json",
+  "repository_tasks": [
+    "pallets__flask-4992",
+    "pallets__flask-5063",
+    "pytest-dev__pytest-11143"
+  ],
+  "repository_context": 32768,
+  "interactive_default_context": 131072,
+  "m5_results_collected": false
+}

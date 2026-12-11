@@ -1,0 +1,33 @@
+{
+  "agent": "ds4-agent (native, non-interactive)",
+  "ds4_commit": "fc80bd695da76ee14bcb86820bf900a5cdfda806",
+  "agent_sha256": "2d421518ff88923f68935210803e2788ae23adf097a4d1a4f9bcdd691aadd858",
+  "server_patch": "benchmarks/dwarfstar-glm-tool-types.patch; does not affect native agent",
+  "context": 32768,
+  "reasoning": true,
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "min_p": 0,
+  "seed": 42,
+  "mtp": false,
+  "max_generated_per_round": 8192,
+  "generated_budget_checked_between_rounds": 12000,
+  "max_tool_rounds": 40,
+  "wall_seconds_including_model_load": 900,
+  "repetitions": 1,
+  "order": "GLM batch then Qwen batch, each in tasks.json order",
+  "grading": "source changes relative to immutable base, including staged/committed/new files; restore tests/config; apply SWE-bench test_patch; run whole affected modules; require all pass, no skips",
+  "test_count": 192,
+  "scope": "3 task pilot, not an official full SWE-bench score",
+  "tasks_sha256": "356bcd3262da07f1c794404d567545cfdb267ab105b2a8be33744320866b67ba",
+  "initialization_timing": "process launch to trace file creation after engine open",
+  "setup_attempt_excluded": "glm-setup-diagnostic",
+  "evaluator_sha256": "e4cd3fb6c319edad9a0a97d2b791e928b42d1a2d8d355da2f500816c9122a694",
+  "evaluator_versions": {
+    "glm_original": "69e7012c3c61c4fecb7674f45b2664d2ff74c777002a72232525ed4b7709c6b9",
+    "qwen_and_replay": "e4cd3fb6c319edad9a0a97d2b791e928b42d1a2d8d355da2f500816c9122a694",
+    "change": "Capture all changes relative to immutable base, including staged/committed/new files; remove pytest cache between attempts. Agent binary, task prompts, sampling, budgets, and acceptance tests unchanged. GLM snapshots remained at original base and its stored patches are replay-validated."
+  },
+  "hardware": "Mac Studio, Apple M2 Ultra, 24 CPU cores, 60 GPU cores, 192 GiB unified memory",
+  "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434\n"
+}

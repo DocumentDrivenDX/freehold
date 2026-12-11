@@ -1,0 +1,12 @@
+Starting full-regression
+Starting qwen-api
+Starting qwen-api-mtp
+{
+  "complete": true,
+  "records": 6,
+  "resolved": {
+    "glm": 1,
+    "qwen": 3
+  }
+}
+Final checks and reports complete.

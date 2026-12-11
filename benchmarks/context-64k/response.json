@@ -1,0 +1,25 @@
+{
+  "id": "chatcmpl-f81a0d0c3a26841e88015974",
+  "object": "chat.completion",
+  "created": 1792166480,
+  "model": "qwen3.8-flash-next-chat",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"markers\": [\n    \"cedar-4829\",\n    \"quartz-7316\",\n    \"harbor-9052\"\n  ],\n  \"code\": \"class LRUCache:\\n    def __init__(self, capacity: int):\\n        self.capacity = capacity\\n        self.cache = {}\\n\\n    def get(self, key: int) -> int:\\n        if key not in self.cache:\\n            return -1\\n        # Move to end to mark as recently used\\n        self.cache[key] = self.cache.pop(key)\\n        return self.cache[key]\\n\\n    def put(self, key: int, value: int) -> None:\\n        if self.capacity <= 0:\\n            return\\n        if key in self.cache:\\n            # Remove existing key to update its position\\n            self.cache.pop(key)\\n        elif len(self.cache) >= self.capacity:\\n            # Evict least recently used (first item in dict)\\n            self.cache.pop(next(iter(self.cache)))\\n        # Insert new key-value pair at the end\\n        self.cache[key] = value\\n\"\n}"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 50147,
+    "completion_tokens": 250,
+    "total_tokens": 50397,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 50147
+    }
+  }
+}

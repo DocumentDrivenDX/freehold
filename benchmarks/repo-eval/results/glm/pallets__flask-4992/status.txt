@@ -1,0 +1,4 @@
+ M CHANGES.rst
+ M src/flask/config.py
+ M tests/test_config.py
+?? tests/static/config.toml

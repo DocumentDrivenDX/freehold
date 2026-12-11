@@ -1,0 +1,219 @@
+[
+  {
+    "id": "46a050bec13002ad29ee795c16e61cf4fa3c4a9c",
+    "title": "chat template: speed up tool-result validation and reordering (GLM-5.3-Flash) (#63)",
+    "message": "\n\n\n- chat template: speed up tool-result validation and reordering via sort-merge (port of GLM-5.3 #31) (ed3a43a2a910a131eb56a2dcbaccc563db9d5a0c)\n\n",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      }
+    ],
+    "date": "2026-10-15T06:32:52.000Z"
+  },
+  {
+    "id": "91b69215804f2d2036a8867f6ce44848e278dcda",
+    "title": "Add Agents' Last Exam result (26.3, overall-pass-rate, read from card benchmark chart) (#62)",
+    "message": "\n\n\n- Add Agents' Last Exam result (26.3, overall-pass-rate, read from card benchmark chart) (b98f72538870b0dbf6b796581c19b99527eb6089)\n- Correct to ale-cli-pass-rate (ALE-CLI protocol, Claude Code harness) (637459554e24134cc53f4d437aea7fa692e553bb)\n\n\nCo-authored-by: Nathan Habib <SaylorTwift@users.noreply.huggingface.co>\n",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      },
+      {
+        "user": "SaylorTwift",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/1678663263366-63e0eea7af523c37e5a77966.jpeg"
+      }
+    ],
+    "date": "2026-10-12T12:59:41.000Z"
+  },
+  {
+    "id": "eb9eb208eb0d988989d07a6a12d0fdeb5f52574a",
+    "title": "Add evaluation results (#12)",
+    "message": "\n\n\n- Add evaluation results (2d894c61fc2ea7708ae8e1395ea009fa616ea577)\n\n\nCo-authored-by: Nathan Habib <SaylorTwift@users.noreply.huggingface.co>\n",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      },
+      {
+        "user": "SaylorTwift",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/1678663263366-63e0eea7af523c37e5a77966.jpeg"
+      }
+    ],
+    "date": "2026-09-07T12:13:47.000Z"
+  },
+  {
+    "id": "690b705278a3a58e538fcb37c2ca8b5f9511213c",
+    "title": "chat template: early break in tool result reordering check",
+    "message": "\n\nFollowing the optimization in [this SGLang PR](https://github.com/sgl-project/sglang/pull/36957), added four `break` statements so the loop stops early once it detects that the results can't be reordered.",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      }
+    ],
+    "date": "2026-09-04T06:45:04.000Z"
+  },
+  {
+    "id": "03eb5366286afd40d2221b1d9c63a6dd1ba4832e",
+    "title": "update pipeline_tag",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "zRzRzRzRzRzRzR"
+      }
+    ],
+    "date": "2026-08-31T11:33:06.000Z"
+  },
+  {
+    "id": "04c4e9e95c5da8862dced7e5056455116f83a7e0",
+    "title": "update",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "zRzRzRzRzRzRzR"
+      }
+    ],
+    "date": "2026-08-27T10:33:43.000Z"
+  },
+  {
+    "id": "3f1971b7b5f7a528c9c4ef6212c8785298a8c24a",
+    "title": "update",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "zRzRzRzRzRzRzR"
+      }
+    ],
+    "date": "2026-08-26T16:31:15.000Z"
+  },
+  {
+    "id": "84c6a6aa9497188e15a635ba793b0f95a79b1033",
+    "title": "update",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "zRzRzRzRzRzRzR"
+      }
+    ],
+    "date": "2026-08-26T13:50:10.000Z"
+  },
+  {
+    "id": "9a7ae5f8bff71b45278974089aa88d3235dcf13c",
+    "title": "update",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "zRzRzRzRzRzRzR"
+      }
+    ],
+    "date": "2026-08-26T13:43:23.000Z"
+  },
+  {
+    "id": "c5b82b63e37b10546e7ac2eae571fd8d099ae898",
+    "title": "update template",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "zRzRzRzRzRzRzR"
+      }
+    ],
+    "date": "2026-08-26T13:11:27.000Z"
+  },
+  {
+    "id": "dbc994b51d397ed58a57878f520434ec4292d0d3",
+    "title": "Add files using upload-large-folder tool",
+    "message": "",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      }
+    ],
+    "date": "2026-08-26T13:07:52.000Z"
+  },
+  {
+    "id": "9855d738e57d6986551dbf837c9782beb29d5279",
+    "title": "Add files using upload-large-folder tool",
+    "message": "",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      }
+    ],
+    "date": "2026-08-26T13:06:54.000Z"
+  },
+  {
+    "id": "c54b8d14c81437589ce7db2bece34f157bd90203",
+    "title": "update",
+    "message": "\n",
+    "authors": [
+      {
+        "user": "zRzRzRzRzRzRzR"
+      }
+    ],
+    "date": "2026-08-26T12:13:59.000Z"
+  },
+  {
+    "id": "edfc283d8d88412060bfe7df6d00c009feeb866c",
+    "title": "Add files using upload-large-folder tool",
+    "message": "",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      }
+    ],
+    "date": "2026-08-26T12:00:12.000Z"
+  },
+  {
+    "id": "545670dd4e8cd077d5d6020f68f809b19415d994",
+    "title": "Add files using upload-large-folder tool",
+    "message": "",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      }
+    ],
+    "date": "2026-08-26T11:58:45.000Z"
+  },
+  {
+    "id": "5d626e94538bfb4381ed3193e4319302b6ec20a5",
+    "title": "Update README.md",
+    "message": "",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      }
+    ],
+    "date": "2026-08-26T09:01:53.000Z"
+  },
+  {
+    "id": "69032ad82c923115314db825ee12a9b55a8d267b",
+    "title": "Update README.md",
+    "message": "",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      }
+    ],
+    "date": "2026-08-26T06:38:47.000Z"
+  },
+  {
+    "id": "3c7f1b4d38ec8f6eda3b1ca5536b987443e77a72",
+    "title": "initial commit",
+    "message": "",
+    "authors": [
+      {
+        "user": "ZHANGYUXUAN-zR",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/643507d1ce04fdb57e9d7e05/QuCFAO3v7G3LrVGusqFj1.png"
+      }
+    ],
+    "date": "2026-08-25T06:43:14.000Z"
+  }
+]

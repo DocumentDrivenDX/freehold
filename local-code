@@ -1,0 +1,35 @@
+#!/bin/sh
+# Launch the default local coding agent in the current directory or a given repo.
+set -eu
+TASK_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+case "${1-}" in
+    -h|--help)
+        if [ "$#" -eq 1 ]; then
+        cat <<'EOF'
+Usage: local-code [REPO_DIRECTORY] [DS4_AGENT_OPTIONS...]
+
+Run Qwen3.8-Flash-Next Q4K in the current directory, or in REPO_DIRECTORY.
+
+  local-code
+  local-code /path/to/repo
+  local-code /path/to/repo -p "Investigate the failing tests"
+  local-code --non-interactive -p "Explain this repository"
+
+Uses Metal, 128K context, thinking, and ordinary decoding (MTP off).
+Stop any other local model process before launching. Exit with /quit.
+Pass --help runtime to see the underlying DS4 runtime options.
+EOF
+        exit 0
+        fi
+        ;;
+    ''|-*) ;;
+    *)
+        if [ ! -d "$1" ]; then
+            printf 'local-code: directory does not exist: %s\n' "$1" >&2
+            exit 2
+        fi
+        cd -- "$1"
+        shift
+        ;;
+esac
+exec "$TASK_ROOT/agent-qwen.sh" "$@"

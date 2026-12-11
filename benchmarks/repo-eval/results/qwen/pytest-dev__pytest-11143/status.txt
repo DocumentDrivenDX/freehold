@@ -1,0 +1,3 @@
+ A changelog/11103.bugfix.rst
+ M src/_pytest/assertion/rewrite.py
+ M testing/test_assertrewrite.py

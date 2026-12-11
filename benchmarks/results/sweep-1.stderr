@@ -1,0 +1,33 @@
+ds4: warming mapped tensor pages: 89.87 GiB
+ds4: warmed tensor pages in 11.635s (checksum=729076047)
+ds4: Metal device Apple M2 Ultra, 192.00 GiB RAM
+ds4: Metal 4 tensor API disabled for pre-M5/pre-A19 devices
+ds4: drift-patch flags hc_stable=on norm_unify=on kv_raw_f32=off rope_exp2_log2=off math_safe=off tensor_matmul=off
+ds4: Metal model views created in 4.475 ms, residency requested in 2543.085 ms, warmup 5.010 ms (mapped 92026.06 MiB from offset 9.07 MiB)
+ds4: Metal mapped mmaped model as 1 overlapping shared buffers
+ds4: metal backend initialized for graph diagnostics
+ds4: memory: KV 0.73 GiB (raw 0.00 + compressed 0.73) + buffers 3.04 GiB + resident model 89.87 GiB = 93.64 GiB planned
+ds4: memory detail: ctx=65665 prefill_cap=2048 raw_kv_rows=0 compressed_kv_rows=65665 backend=metal
+ds4-bench: context buffers 3862.20 MiB (ctx=65665, backend=metal, prefill_chunk=2048, raw_kv_rows=0, compressed_kv_rows=65665)
+ds4: GLM session ctx=65665 (model max=1048576); prefill/work cap=4096; dense attention limit=2051
+ds4: GLM graph using compact DSA KV only; expanded full-attention KV cache is skipped
+ds4: GLM graph allocating compact DSA cache: rows=65665 logical_ctx=65665 kv_layers=45 indexer_layers=11 f16 0.73 GiB
+ds4: GLM compact indexed prefill chunk=2048 score_rows=2048 score_scratch=128.26 MiB
+      441.12 real         3.92 user        16.73 sys
+         98087780352  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             6038429  page reclaims
+                 111  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  33  voluntary context switches
+               59032  involuntary context switches
+        122559795464  instructions retired
+         67310296218  cycles elapsed
+          5344302776  peak memory footprint

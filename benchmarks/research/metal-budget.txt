@@ -1,0 +1,3 @@
+device=Apple M2 Ultra
+recommended_working_set_bytes=173173080064
+max_buffer_bytes=129879801856

@@ -1,0 +1,42 @@
+======================================================================
+ds4-server [50707]: 64-bit    Footprint: 7882939016 B (16384 bytes per page)
+======================================================================
+
+      Dirty         Clean   Reclaimable    Regions    Category
+        ---           ---           ---        ---    ---
+7824900096 B           0 B           0 B        187    IOAccelerator (graphics)
+ 34652160 B           0 B           0 B          7    Malloc Large
+ 10747904 B           0 B           0 B         17    Malloc Small
+  4990941 B           0 B           0 B        338    __DATA
+  4659848 B           0 B           0 B          1    page table
+  1097728 B           0 B           0 B          9    Malloc Metadata
+   479292 B           0 B           0 B        287    __DATA_DIRTY
+   262144 B           0 B           0 B          1    Malloc Tiny
+   212992 B           0 B           0 B         15    Untagged
+   212992 B           0 B           0 B         12    Stack
+   196608 B           0 B           0 B          2    Dispatch Continuations
+   144927 B           0 B           0 B        980    unused dyld shared cache area
+    71312 B           0 B           0 B        170    __AUTH
+    65536 B           0 B           0 B          2    IOAccelerator
+    65536 B           0 B           0 B          4    IOKit
+    49080 B           0 B           0 B          4    __TPRO_CONST
+    48000 B           0 B           0 B          1    __OBJC_RW
+    32768 B           0 B           0 B          1    Activity Tracing
+    16384 B           0 B           0 B          1    Deferred Reclaim
+    16384 B           0 B           0 B          1    Owned physical footprint (unmapped) (graphics)
+    16384 B           0 B           0 B          1    OS Alloc Once
+        0 B    18513920 B           0 B          9    mapped file
+        0 B      933888 B           0 B        392    __TEXT
+        0 B      311296 B           0 B          2    __LINKEDIT
+        0 B       16384 B           0 B        327    __DATA_CONST
+        0 B           0 B           0 B          1    __CTF
+        0 B           0 B           0 B        329    __AUTH_CONST
+        0 B           0 B           0 B          1    __FONT_DATA
+        0 B           0 B           0 B          1    __OBJC_RO
+        ---           ---           ---        ---    ---
+7882939016 B    19775488 B           0 B       3105    TOTAL
+
+Auxiliary data:
+    phys_footprint: 7882939016 B
+    phys_footprint_peak: 7882971784 B
+

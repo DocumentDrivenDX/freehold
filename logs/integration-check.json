@@ -1,0 +1,12 @@
+{
+  "pi_default_read_tool": "passed",
+  "opencode_default_read_tool": "passed",
+  "omnigent_cli_and_daemon_provider_resolution": "passed",
+  "local_and_tailscale_ip_dns_discovery": "passed",
+  "tailscale_generation": "passed",
+  "context": 131072,
+  "model": "qwen3.8-flash-next-reasoner",
+  "local_base_url": "http://127.0.0.1:18000/v1",
+  "tailnet_base_url": "http://vidar.zubron-orfe.ts.net:18000/v1",
+  "background_mode": "detached process; no login restart due macOS external-volume restrictions"
+}

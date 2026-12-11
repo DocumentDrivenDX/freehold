@@ -1,0 +1,71 @@
+diff --git a/changelog/11103.bugfix.rst b/changelog/11103.bugfix.rst
+new file mode 100644
+index 0000000..7f4b430
+--- /dev/null
++++ b/changelog/11103.bugfix.rst
+@@ -0,0 +1 @@
++Fixed a crash (`TypeError: argument of type 'int' is not iterable`) during assertion rewriting when the first statement of a module is a non-string expression (for example a number), which was mistakenly treated as a module docstring.
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903f..0944a14 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -678,7 +678,9 @@ class AssertionRewriter(ast.NodeVisitor):
+                 and isinstance(item.value, ast.Constant)
+             ):
+                 doc = item.value.value
+-                if self.is_rewrite_disabled(doc):
++                if not isinstance(doc, str):
++                    break
++                elif self.is_rewrite_disabled(doc):
+                     return
+                 expect_docstring = False
+             elif (
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d018032..265622d 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -141,6 +141,44 @@ class TestAssertionRewrite:
+         assert isinstance(m.body[1], ast.Assert)
+         assert m.body[1].msg is None
+ 
++    @pytest.mark.parametrize("expression", ["123", "1.5", "b'bytes'", "None", "True"])
++    def test_non_string_first_expression_is_not_a_docstring(
++        self, expression: str
++    ) -> None:
++        """A non-string first expression statement is not a docstring (#11103).
++
++        It used to crash the rewriter with
++        `TypeError: argument of type 'int' is not iterable`.
++        """
++        s = f"{expression}\nassert 1 == 2\n"
++        m = rewrite(s)
++        # The special imports are inserted at the very top, before the
++        # (non-docstring) expression statement.
++        assert isinstance(m.body[0], ast.Import)
++        assert isinstance(m.body[1], ast.Import)
++        assert m.body[0].lineno == 1
++        assert m.body[1].lineno == 1
++        assert isinstance(m.body[2], ast.Expr)
++        assert isinstance(m.body[2].value, ast.Constant)
++        assert m.body[2].value.value == ast.literal_eval(expression)
++
++    def test_non_string_first_expression_is_still_rewritten(
++        self, pytester: Pytester
++    ) -> None:
++        """Modules starting with a non-string expression can be collected and
++        their assertions are rewritten (#11103)."""
++        pytester.makepyfile(
++            """
++            123
++
++            def test_fail():
++                assert 1 == 2
++            """
++        )
++        result = pytester.runpytest()
++        assert result.ret == 1
++        result.stdout.fnmatch_lines(["*E*assert 1 == 2*"])
++
+     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+         contents = {
+             "conftest.py": "pytest_plugins = 'plugin'; import plugin",

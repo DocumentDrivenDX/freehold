@@ -1,0 +1,20 @@
+# Recreated by ./bootstrap.sh on each machine.
+.venv/
+.cache/
+/ds4/
+
+# Repository-pilot checkouts and their environments. Commits are pinned in
+# benchmarks/repo-eval/tasks.json. These trees have their own git history.
+benchmarks/repo-eval/repos/
+benchmarks/repo-eval/envs/
+
+# Agent prefix caches from measured runs.
+*.kv
+**/.ds4/
+
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Local image, not part of the serving workspace.
+/Deschutes River Birthday Techscape.png

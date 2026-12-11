@@ -1,0 +1,5 @@
+vm.swapusage: total = 1024.00M  used = 0.25M  free = 1023.75M  (encrypted)
+Pageins: 56981870 
+Pageouts: 12426 
+
+System-wide memory free percentage: 32%

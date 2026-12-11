@@ -1,0 +1,285 @@
+{
+  "local": {
+    "object": "list",
+    "data": [
+      {
+        "id": "qwen3.8-flash-next",
+        "object": "model",
+        "created": 1767225600,
+        "owned_by": "ds4.c",
+        "name": "Qwen3.8 Flash Next",
+        "context_length": 131072,
+        "top_provider": {
+          "context_length": 131072,
+          "max_completion_tokens": 8192,
+          "is_moderated": false
+        },
+        "supported_parameters": [
+          "tools",
+          "tool_choice",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "ignore_eos",
+          "stop",
+          "seed",
+          "stream",
+          "reasoning_effort"
+        ]
+      },
+      {
+        "id": "qwen3.8-flash-next-chat",
+        "object": "model",
+        "created": 1767225600,
+        "owned_by": "ds4.c",
+        "name": "Qwen3.8 Flash Next",
+        "context_length": 131072,
+        "top_provider": {
+          "context_length": 131072,
+          "max_completion_tokens": 8192,
+          "is_moderated": false
+        },
+        "supported_parameters": [
+          "tools",
+          "tool_choice",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "ignore_eos",
+          "stop",
+          "seed",
+          "stream",
+          "reasoning_effort"
+        ]
+      },
+      {
+        "id": "qwen3.8-flash-next-reasoner",
+        "object": "model",
+        "created": 1767225600,
+        "owned_by": "ds4.c",
+        "name": "Qwen3.8 Flash Next",
+        "context_length": 131072,
+        "top_provider": {
+          "context_length": 131072,
+          "max_completion_tokens": 8192,
+          "is_moderated": false
+        },
+        "supported_parameters": [
+          "tools",
+          "tool_choice",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "ignore_eos",
+          "stop",
+          "seed",
+          "stream",
+          "reasoning_effort"
+        ]
+      }
+    ]
+  },
+  "tailscale_ip": {
+    "object": "list",
+    "data": [
+      {
+        "id": "qwen3.8-flash-next",
+        "object": "model",
+        "created": 1767225600,
+        "owned_by": "ds4.c",
+        "name": "Qwen3.8 Flash Next",
+        "context_length": 131072,
+        "top_provider": {
+          "context_length": 131072,
+          "max_completion_tokens": 8192,
+          "is_moderated": false
+        },
+        "supported_parameters": [
+          "tools",
+          "tool_choice",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "ignore_eos",
+          "stop",
+          "seed",
+          "stream",
+          "reasoning_effort"
+        ]
+      },
+      {
+        "id": "qwen3.8-flash-next-chat",
+        "object": "model",
+        "created": 1767225600,
+        "owned_by": "ds4.c",
+        "name": "Qwen3.8 Flash Next",
+        "context_length": 131072,
+        "top_provider": {
+          "context_length": 131072,
+          "max_completion_tokens": 8192,
+          "is_moderated": false
+        },
+        "supported_parameters": [
+          "tools",
+          "tool_choice",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "ignore_eos",
+          "stop",
+          "seed",
+          "stream",
+          "reasoning_effort"
+        ]
+      },
+      {
+        "id": "qwen3.8-flash-next-reasoner",
+        "object": "model",
+        "created": 1767225600,
+        "owned_by": "ds4.c",
+        "name": "Qwen3.8 Flash Next",
+        "context_length": 131072,
+        "top_provider": {
+          "context_length": 131072,
+          "max_completion_tokens": 8192,
+          "is_moderated": false
+        },
+        "supported_parameters": [
+          "tools",
+          "tool_choice",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "ignore_eos",
+          "stop",
+          "seed",
+          "stream",
+          "reasoning_effort"
+        ]
+      }
+    ]
+  },
+  "tailscale_dns": {
+    "object": "list",
+    "data": [
+      {
+        "id": "qwen3.8-flash-next",
+        "object": "model",
+        "created": 1767225600,
+        "owned_by": "ds4.c",
+        "name": "Qwen3.8 Flash Next",
+        "context_length": 131072,
+        "top_provider": {
+          "context_length": 131072,
+          "max_completion_tokens": 8192,
+          "is_moderated": false
+        },
+        "supported_parameters": [
+          "tools",
+          "tool_choice",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "ignore_eos",
+          "stop",
+          "seed",
+          "stream",
+          "reasoning_effort"
+        ]
+      },
+      {
+        "id": "qwen3.8-flash-next-chat",
+        "object": "model",
+        "created": 1767225600,
+        "owned_by": "ds4.c",
+        "name": "Qwen3.8 Flash Next",
+        "context_length": 131072,
+        "top_provider": {
+          "context_length": 131072,
+          "max_completion_tokens": 8192,
+          "is_moderated": false
+        },
+        "supported_parameters": [
+          "tools",
+          "tool_choice",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "ignore_eos",
+          "stop",
+          "seed",
+          "stream",
+          "reasoning_effort"
+        ]
+      },
+      {
+        "id": "qwen3.8-flash-next-reasoner",
+        "object": "model",
+        "created": 1767225600,
+        "owned_by": "ds4.c",
+        "name": "Qwen3.8 Flash Next",
+        "context_length": 131072,
+        "top_provider": {
+          "context_length": 131072,
+          "max_completion_tokens": 8192,
+          "is_moderated": false
+        },
+        "supported_parameters": [
+          "tools",
+          "tool_choice",
+          "max_tokens",
+          "temperature",
+          "top_p",
+          "top_k",
+          "min_p",
+          "ignore_eos",
+          "stop",
+          "seed",
+          "stream",
+          "reasoning_effort"
+        ]
+      }
+    ]
+  },
+  "tailscale_generation": {
+    "id": "chatcmpl-5e012da8021266875e9ba231",
+    "object": "chat.completion",
+    "created": 1792447479,
+    "model": "qwen3.8-flash-next-chat",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "42"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 27,
+      "completion_tokens": 2,
+      "total_tokens": 29,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 27
+      }
+    }
+  }
+}

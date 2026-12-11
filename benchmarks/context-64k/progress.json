@@ -1,0 +1,145 @@
+{
+  "context": 65536,
+  "mtp": false,
+  "samples": [
+    {
+      "label": "before",
+      "time": 1792166388.0985448,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 83%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)"
+    },
+    {
+      "label": "ready",
+      "time": 1792166391.19365,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 46%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "6701712"
+    },
+    {
+      "label": "running",
+      "time": 1792166393.1596348,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 42%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7034816"
+    },
+    {
+      "label": "running",
+      "time": 1792166398.2388449,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 42%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7035456"
+    },
+    {
+      "label": "running",
+      "time": 1792166403.331498,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 42%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7036176"
+    },
+    {
+      "label": "running",
+      "time": 1792166408.416669,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 42%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7038032"
+    },
+    {
+      "label": "running",
+      "time": 1792166413.5025651,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 42%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7037824"
+    },
+    {
+      "label": "running",
+      "time": 1792166418.593566,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 41%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7038304"
+    },
+    {
+      "label": "running",
+      "time": 1792166423.6824121,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 42%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7038112"
+    },
+    {
+      "label": "running",
+      "time": 1792166428.775284,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 42%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7038096"
+    },
+    {
+      "label": "running",
+      "time": 1792166433.870469,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 41%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7038448"
+    },
+    {
+      "label": "running",
+      "time": 1792166438.961765,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 41%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7038256"
+    },
+    {
+      "label": "running",
+      "time": 1792166444.0498838,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 42%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7038448"
+    },
+    {
+      "label": "running",
+      "time": 1792166449.1443589,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 41%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7038544"
+    },
+    {
+      "label": "running",
+      "time": 1792166454.226837,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 41%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7011568"
+    },
+    {
+      "label": "running",
+      "time": 1792166459.316928,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 42%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7011856"
+    },
+    {
+      "label": "running",
+      "time": 1792166464.404347,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 41%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7011680"
+    },
+    {
+      "label": "running",
+      "time": 1792166469.492877,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 41%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7011680"
+    },
+    {
+      "label": "running",
+      "time": 1792166474.5726879,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 41%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7013456"
+    },
+    {
+      "label": "running",
+      "time": 1792166479.6576781,
+      "pressure": "The system has 206158430208 (12582912 pages with a page size of 16384).\nSystem-wide memory free percentage: 41%",
+      "swap": "vm.swapusage: total = 1024.00M  used = 0.75M  free = 1023.25M  (encrypted)",
+      "rss": "7014464"
+    }
+  ]
+}

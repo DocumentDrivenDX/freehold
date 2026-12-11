@@ -1,0 +1,74 @@
+[
+  {
+    "id": "b2fa29d7a6b410db11221c904973967b80b760f5",
+    "title": "Remove ambiguous GLM 5.3 vision artifact name",
+    "message": "",
+    "authors": [
+      {
+        "user": "antirez",
+        "avatar": "/avatars/7379345fed54f2447537068ed1c2e440.svg"
+      }
+    ],
+    "date": "2026-08-28T21:49:06.000Z"
+  },
+  {
+    "id": "5d99b7ce557a613064d80a099f03c62d43d45bdb",
+    "title": "Name GLM 5.3 Flash vision artifact explicitly",
+    "message": "",
+    "authors": [
+      {
+        "user": "antirez",
+        "avatar": "/avatars/7379345fed54f2447537068ed1c2e440.svg"
+      }
+    ],
+    "date": "2026-08-28T21:48:04.000Z"
+  },
+  {
+    "id": "cce12203981dac1949e52fd7ee63326c94c7545f",
+    "title": "Upload glm-5.3-vision-encoder.gguf with huggingface_hub",
+    "message": "",
+    "authors": [
+      {
+        "user": "antirez",
+        "avatar": "/avatars/7379345fed54f2447537068ed1c2e440.svg"
+      }
+    ],
+    "date": "2026-08-28T17:50:15.000Z"
+  },
+  {
+    "id": "d0d6394cad1046c6d8ad87fa9b0939b4760cb94f",
+    "title": "Add files using upload-large-folder tool",
+    "message": "",
+    "authors": [
+      {
+        "user": "antirez",
+        "avatar": "/avatars/7379345fed54f2447537068ed1c2e440.svg"
+      }
+    ],
+    "date": "2026-08-27T10:15:33.000Z"
+  },
+  {
+    "id": "2c6a50997f2f5a8b8f3da6fe4424b699acb9dfd7",
+    "title": "Add files using upload-large-folder tool",
+    "message": "",
+    "authors": [
+      {
+        "user": "antirez",
+        "avatar": "/avatars/7379345fed54f2447537068ed1c2e440.svg"
+      }
+    ],
+    "date": "2026-08-27T09:50:36.000Z"
+  },
+  {
+    "id": "14ac8db7bec248f4eb50cba7598c0757abddaee7",
+    "title": "initial commit",
+    "message": "",
+    "authors": [
+      {
+        "user": "antirez",
+        "avatar": "/avatars/7379345fed54f2447537068ed1c2e440.svg"
+      }
+    ],
+    "date": "2026-08-27T09:03:19.000Z"
+  }
+]
