@@ -28,15 +28,21 @@ or the client disconnects. The cap covers traffic through this router. Leave
 headroom for any traffic that goes directly to a gateway. Start at one routed
 request per backend until simultaneous work is measured with the live setup.
 The models catalog is polled with each backend's bearer key. A failed
-dial or two consecutive failed probes take a backend out of rotation. Three
-HTTP 500 responses without a successful chat or a 30-second gap give the
-backend a 30-second cooldown, followed by a successful probe before rejoin.
-A failed dial or upstream 502–504 can use one alternate before headers. A
-header timeout returns 504 without resending the request. A stream that
-breaks after headers reaches the client as an interrupted response.
+dial, including a dial timeout, or two consecutive failed probes take a
+backend out of rotation. Three HTTP 500 or 502–504 responses across at least
+two sessions, with no intervening success or 30-second gap, give the backend
+a 30-second cooldown. After cooldown, both the model catalogue and a tiny
+authenticated inference must work before rejoin.
 
-A 90-second upstream body-read deadline and 20-second client-write deadline
-bound stalled attempts. These deadlines roll with successful I/O. The router
+A failed dial or upstream 502–504 can use one alternate before headers.
+An alternate after a transient gateway error preserves a healthy original
+pin. Header timeouts return 504 without resending. A stream that breaks
+after headers reaches the client as an interrupted response.
+
+The router dials for up to two seconds. The per-model header and first body
+byte deadlines default to 360 seconds. After the first body byte, 90 seconds
+without upstream data ends the attempt. Individual downstream writes have
+a rolling 20-second deadline. The router
 admits at most 24 request bodies before reading them and caps each at 1 MiB.
 It forwards OpenAI-style generation and tool fields while stripping gateway
 routing overrides such as `api_base` and `fallbacks`.
@@ -139,7 +145,7 @@ turn. The extension applies to the `freehold-router` provider.
           "id": "qwen4-35b-a3b",
           "name": "Qwen4 router",
           "reasoning": true,
-          "contextWindow": 131072,
+          "contextWindow": 114688,
           "maxTokens": 8192,
           "compat": {
             "supportsDeveloperRole": false,
@@ -180,8 +186,9 @@ credential, affinity extension, or other provider entries:
 python3 install-pi-router.py update-qwen4-limits
 ```
 
-The catalog advertises the smallest verified context among the active Qwen4
-backends and reserves 8,192 output tokens. Pi's project settings can override
+The catalog advertises 114,688 context tokens and reserves 8,192 output
+tokens. That leaves headroom below the smallest verified engine window of
+131,072 for token-estimation error. Pi's project settings can override
 the global default configured by the installer. On a host without Pi, the installer exits before editing the
 profile.
 
@@ -260,8 +267,9 @@ The router selects a pool by the exact public model handle. Every backend
 requires an explicit `route` and a `model` for the upstream ID. A backend
 endpoint can belong to one pool. To migrate a Qwen4-only config, set each
 backend's `route` to `qwen4-35b-a3b` and retain its upstream `model`.
-The existing top-level queue settings remain the Qwen4 policy unless
-overridden in `models`. `/v1/models` lists known handles, and `/v1/status`
+A Qwen4 entry in `models` carries its own queue configuration. Move the
+top-level queue values into that entry during migration. The router rejects
+a mix of top-level queue settings and an explicit Qwen4 policy. `/v1/models` lists known handles, and `/v1/status`
 labels each backend with its handle.
 
 Pins, queue slots, concurrency selection, and failover stay within a pool.
@@ -280,8 +288,8 @@ The example below puts the light model handle, context, output limit and backend
 | Context enforced by the engine | 65,536 tokens |
 | Output limit | 8,192 tokens |
 
-The attempt deadline includes prefill and streaming. The existing HTTP
-response-header timeout is 180 seconds. Together these leave room for a
+The attempt deadline includes prefill and streaming. The default HTTP response-header and first body byte deadlines are
+360 seconds. Together these leave room for a
 measured cold prefill of about 75 seconds and subsequent generation. On the
 configured pool, the router validates output limits and sends the lower of
 any supplied OpenAI output limits as `max_tokens`. The llama.cpp service
@@ -313,23 +321,36 @@ fresh prompt if an engine does not report cached tokens.
 
 ## Rotate the client key
 
-Build and validate the new image before an idle maintenance window.
-Generate a fresh owner-only key on the router host. Set `keyFile` to the
-new file and `previousKeyFile` to the old file during migration. Both work
-during this interval. Keep each backend's credential file as configured.
+Build and validate the new image and configuration with
+`router --check-config CONFIG.json` before an idle maintenance window.
+Deploy first with the existing key. Verify health and chat requests before
+changing credentials. Keep a mode-0600 copy of the exact legacy config
+known to start on the old image.
+
+Generate a fresh owner-only key on the router host. Before migrating Pi
+clients, make a separate rollback config from that legacy copy by replacing
+only its `keyFile` with the new key path. Keep its original schema, image,
+published endpoint, and upstream key paths. Validate that legacy image
+and config with the new key on an isolated loopback listener so the rollback
+continues to authenticate migrated clients.
+
+On the new image, set `keyFile` to the new file and `previousKeyFile` to the
+old file during migration. Check the config again before restart. Both keys
+work during this interval.
 
 Transfer the new key over an encrypted channel without displaying it.
 On each idle Pi machine, use `install-pi-router.py rotate-key KEY_FILE`
 and verify the profile with a real request. The installer replaces the
 router credential and its file reference, preserving the model list and
-settings. After all clients pass, remove `previousKeyFile` from the router
+settings. Leave the overlap in place while a client is unreachable. After all clients pass, remove `previousKeyFile` from the router
 config during an idle restart. Verify a request with the retired key gets
 401 and a request with the new key succeeds. Use `retire-profile-key`
 with the retired key's SHA-256 to remove any matching legacy profile copy.
 
 Rollbacks preserve existing symlinks by writing to their targets. New
 snapshots record the original mode and presence of each file. Rollback
-stops when the snapshot is incomplete or the live files have changed. For
+stops when the snapshot is incomplete or the live files have changed.
+Undo newer catalog updates first if restoring an older snapshot. For
 an older snapshot, verify missing entries were absent before passing
 `--legacy-missing-was-absent`. If a rollback predates key rotation, restore
 the approved current credential before using the profile.

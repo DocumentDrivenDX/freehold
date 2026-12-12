@@ -245,8 +245,8 @@ class RouterTest(unittest.TestCase):
         backends[0].healthy = False
         backends[0].fail_next = True
         self.assertEqual("second", self.normal("pinned"))
-        self.assertEqual("second", self.normal("pinned"))
         self.wait_for(lambda: "first healthy=false" in log_path.read_text())
+        self.assertEqual("second", self.normal("pinned"))
         backends[0].healthy = True
         self.wait_for(lambda: log_path.read_text().count("first healthy=true") == 2)
         self.assertEqual("first", self.normal("recovered"))
