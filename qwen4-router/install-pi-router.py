@@ -2,6 +2,7 @@
 """Install or restore the Qwen4 router defaults in a Pi agent profile."""
 
 import argparse
+import hashlib
 import ipaddress
 import json
 import os
@@ -14,7 +15,20 @@ from urllib.parse import urlsplit
 
 PROVIDER = "freehold-router"
 MODEL = "qwen4-35b-a3b"
-FILES = ("models.json", "settings.json", "extensions/freehold-router.ts", "freehold-router.key")
+KEY_NAME = "freehold-router.key"
+FILES = ("models.json", "settings.json", "extensions/freehold-router.ts", KEY_NAME)
+
+
+def local_state(profile):
+    profile_id = hashlib.sha256(os.fsencode(profile)).hexdigest()[:16]
+    state = (Path.home() / ".local/state/freehold-pi-router" / profile_id).resolve()
+    if state.is_relative_to(profile) or any((parent / ".git").exists() for parent in [state, *state.parents]):
+        raise ValueError("Pi router local state must be outside the profile and Git worktrees")
+    return state
+
+
+def profile_file(profile, state, name):
+    return (state if name == KEY_NAME else profile) / name
 
 
 def load_json(path):
@@ -37,10 +51,10 @@ def replace(path, data):
             temporary.unlink(missing_ok=True)
 
 
-def restore(profile, backup, names):
+def restore(profile, state, backup, names):
     for name in names:
         previous = backup / name
-        target = profile / name
+        target = profile_file(profile, state, name)
         if previous.is_file():
             replace(target, previous.read_bytes())
         else:
@@ -60,11 +74,12 @@ def install(profile, url, key_file):
     if not key or any(byte <= 32 or byte >= 127 for byte in key):
         raise ValueError("invalid router key file")
 
+    state = local_state(profile)
     models = load_json(profile / "models.json")
     models.setdefault("providers", {})[PROVIDER] = {
         "baseUrl": url,
         "api": "openai-completions",
-        "apiKey": "!cat -- " + shlex.quote(str(profile / "freehold-router.key")),
+        "apiKey": "!cat -- " + shlex.quote(str(state / KEY_NAME)),
         "models": [{
             "id": MODEL, "name": "Qwen4 router", "reasoning": True,
             "contextWindow": 32768, "maxTokens": 4096,
@@ -79,28 +94,32 @@ def install(profile, url, key_file):
     settings.update(defaultProvider=PROVIDER, defaultModel=MODEL)
     extension = Path(__file__).with_name("pi-affinity.ts").read_bytes()
     new = dict(zip(FILES, (json_bytes(models), json_bytes(settings), extension, key + b"\n")))
+    targets = {name: profile_file(profile, state, name) for name in FILES}
     changed = [name for name, data in new.items()
-               if not (profile / name).is_file() or (profile / name).read_bytes() != data]
+               if not targets[name].is_file() or targets[name].read_bytes() != data]
     if not changed:
         print("Pi router defaults are already installed.")
         return
 
-    backups = profile / "router-backups"
-    backups.mkdir(parents=True, exist_ok=True)
+    state.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if state.stat().st_mode & 0o077:
+        raise ValueError("Pi router state directory must be owner-only")
+    backups = state / "router-backups"
+    backups.mkdir(mode=0o700, exist_ok=True)
     backup = Path(tempfile.mkdtemp(prefix="before-router-", dir=backups))
     for name in changed:
-        if (profile / name).is_file():
+        if targets[name].is_file():
             previous = backup / name
             previous.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(profile / name, previous)
+            shutil.copyfile(targets[name], previous)
     (backup / "changed.json").write_bytes(json_bytes(changed))
     applied = []
     try:
         for name in reversed(changed):
-            replace(profile / name, new[name])
+            replace(targets[name], new[name])
             applied.append(name)
     except OSError:
-        restore(profile, backup, applied)
+        restore(profile, state, backup, applied)
         raise
     print(f"Pi router defaults installed. Rollback snapshot {backup}")
 
@@ -125,12 +144,15 @@ def main():
         install(profile, args.url, args.key_file.expanduser())
     else:
         backup = args.backup.expanduser().resolve()
-        if backup.parent != profile / "router-backups":
+        state = local_state(profile)
+        if backup.parent == profile / "router-backups":
+            state = profile
+        elif backup.parent != state / "router-backups":
             parser.error("select a rollback snapshot from this Pi profile")
         names = load_json(backup / "changed.json")
         if not isinstance(names, list) or not all(name in FILES for name in names):
             parser.error("invalid rollback snapshot")
-        restore(profile, backup, names)
+        restore(profile, state, backup, names)
         print("Restored the Pi profile from the selected snapshot.")
 
 
