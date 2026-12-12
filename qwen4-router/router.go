@@ -1,0 +1,369 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"os"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	modelID    = "qwen4-35b-a3b"
+	pinTTL     = 24 * time.Hour
+	maxPins    = 65536
+	probeEvery = 5 * time.Second
+)
+
+type backendConfig struct {
+	Name, URL, Model, KeyFile string
+	Limit                     int
+	Enabled                   bool
+}
+
+type config struct {
+	Listen, KeyFile string
+	Backends        []backendConfig
+}
+
+type backend struct {
+	backendConfig
+	base       *url.URL
+	key        string
+	healthy    bool
+	generation uint64
+	active     int
+}
+
+type pin struct {
+	backend *backend
+	touched time.Time
+}
+
+type router struct {
+	key       string
+	backends  []*backend
+	transport *http.Transport
+	mu        sync.Mutex
+	pins      map[string]pin
+	next      int
+}
+
+func readKey(path string) (string, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		return "", errors.New("key file must be a regular owner-only file")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	key := strings.TrimSpace(string(data))
+	if key == "" || strings.ContainsAny(key, " \r\n\t") {
+		return "", errors.New("invalid key")
+	}
+	return key, nil
+}
+
+func newRouter(cfg config) (*router, error) {
+	key, err := readKey(cfg.KeyFile)
+	if err != nil {
+		return nil, fmt.Errorf("router key: %w", err)
+	}
+	r := &router{
+		key:  key,
+		pins: make(map[string]pin),
+		transport: &http.Transport{
+			DialContext:           (&net.Dialer{Timeout: 2 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			TLSHandshakeTimeout:   3 * time.Second,
+			ResponseHeaderTimeout: 3 * time.Minute,
+			IdleConnTimeout:       30 * time.Second,
+			MaxIdleConnsPerHost:   16,
+			DisableCompression:    true,
+		},
+	}
+	names := make(map[string]bool)
+	for _, entry := range cfg.Backends {
+		if !entry.Enabled {
+			continue
+		}
+		if entry.Name == "" || names[entry.Name] || entry.Model == "" || entry.Limit < 1 || entry.Limit > 1024 {
+			return nil, errors.New("invalid backend name, model or limit")
+		}
+		base, err := url.Parse(entry.URL)
+		if err != nil || (base.Scheme != "http" && base.Scheme != "https") ||
+			base.Host == "" || base.User != nil || base.RawQuery != "" || base.Fragment != "" {
+			return nil, fmt.Errorf("invalid backend URL for %s", entry.Name)
+		}
+		key, err := readKey(entry.KeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("key for %s: %w", entry.Name, err)
+		}
+		names[entry.Name] = true
+		r.backends = append(r.backends, &backend{backendConfig: entry, base: base, key: key})
+	}
+	if len(r.backends) == 0 {
+		return nil, errors.New("at least one backend must be enabled")
+	}
+	return r, nil
+}
+
+func (r *router) acquire(session string, attempted map[*backend]bool) (*backend, int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	now := time.Now()
+	if old, ok := r.pins[session]; ok && now.Sub(old.touched) < pinTTL && old.backend.healthy && !attempted[old.backend] {
+		r.pins[session] = pin{old.backend, now}
+		if old.backend.active >= old.backend.Limit {
+			return nil, http.StatusTooManyRequests
+		}
+		old.backend.active++
+		return old.backend, 0
+	}
+
+	var best *backend
+	index := r.next
+	healthy := false
+	for step := range r.backends {
+		i := (r.next + step) % len(r.backends)
+		b := r.backends[i]
+		if !b.healthy || attempted[b] {
+			continue
+		}
+		healthy = true
+		if b.active < b.Limit && (best == nil || b.active*best.Limit < best.active*b.Limit) {
+			best, index = b, i
+		}
+	}
+	if best == nil {
+		if healthy {
+			return nil, http.StatusTooManyRequests
+		}
+		return nil, http.StatusServiceUnavailable
+	}
+	if session != "" {
+		if _, exists := r.pins[session]; !exists && len(r.pins) >= maxPins {
+			return nil, http.StatusTooManyRequests
+		}
+		r.pins[session] = pin{best, now}
+	}
+	best.active++
+	r.next = (index + 1) % len(r.backends)
+	return best, 0
+}
+
+func (r *router) setHealth(b *backend, healthy bool) {
+	if b.healthy != healthy {
+		b.healthy = healthy
+		log.Printf("backend %s healthy=%t", b.Name, healthy)
+	}
+}
+
+func (r *router) probe(b *backend) {
+	r.mu.Lock()
+	generation := b.generation
+	r.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.base.JoinPath("models").String(), nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+b.key)
+	response, err := r.transport.RoundTrip(req)
+	healthy := false
+	if err == nil {
+		defer response.Body.Close()
+		var models struct{ Data []struct{ ID string } }
+		if response.StatusCode == http.StatusOK &&
+			json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&models) == nil {
+			for _, model := range models.Data {
+				healthy = healthy || model.ID == b.Model
+			}
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if b.generation == generation {
+		r.setHealth(b, healthy)
+	}
+}
+
+func (r *router) maintain() {
+	for _, b := range r.backends {
+		go func() {
+			ticker := time.NewTicker(probeEvery)
+			defer ticker.Stop()
+			for {
+				r.probe(b)
+				<-ticker.C
+			}
+		}()
+	}
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for now := range ticker.C {
+		r.mu.Lock()
+		for id, old := range r.pins {
+			if now.Sub(old.touched) >= pinTTL && old.backend.active == 0 {
+				delete(r.pins, id)
+			}
+		}
+		r.mu.Unlock()
+	}
+}
+
+func apiError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
+		w.Header().Set("Retry-After", "1")
+	}
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{
+		"message": message, "type": http.StatusText(status),
+	}})
+}
+
+func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, payload map[string]json.RawMessage) (failed bool) {
+	defer func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		b.active--
+		if failed {
+			b.generation++
+			r.setHealth(b, false)
+		}
+	}()
+	payload["model"], _ = json.Marshal(b.Model)
+	body, _ := json.Marshal(payload)
+	proxy := httputil.ReverseProxy{
+		Transport:     r.transport,
+		FlushInterval: -1,
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			pr.Out.Header = make(http.Header)
+			pr.Out.Header.Set("Content-Type", "application/json")
+			pr.Out.Header.Set("Authorization", "Bearer "+b.key)
+			pr.Out.URL = b.base.JoinPath("chat", "completions")
+			pr.Out.Host = pr.Out.URL.Host
+			pr.Out.Body = io.NopCloser(bytes.NewReader(body))
+			pr.Out.ContentLength = int64(len(body))
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			if resp.StatusCode >= 502 && resp.StatusCode <= 504 {
+				return errors.New("backend unavailable")
+			}
+			return nil
+		},
+		ErrorHandler: func(_ http.ResponseWriter, req *http.Request, _ error) {
+			failed = req.Context().Err() == nil
+		},
+		ErrorLog: log.New(io.Discard, "", 0),
+	}
+	w.Header().Set("X-Qwen-Backend", b.Name)
+	proxy.ServeHTTP(w, req)
+	return failed
+}
+
+func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	if subtle.ConstantTimeCompare([]byte(req.Header.Get("Authorization")), []byte("Bearer "+r.key)) != 1 {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		apiError(w, http.StatusUnauthorized, "valid bearer key required")
+		return
+	}
+	switch {
+	case req.Method == http.MethodGet && req.URL.Path == "/v1/models":
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"object":"list","data":[{"id":"qwen4-35b-a3b","object":"model","created":0,"owned_by":"local"}]}`)
+		return
+	case req.Method == http.MethodPost && req.URL.Path == "/v1/chat/completions":
+	default:
+		apiError(w, http.StatusNotFound, "unknown endpoint")
+		return
+	}
+	session := req.Header.Get("X-Session-Id")
+	if len(session) > 256 {
+		apiError(w, http.StatusBadRequest, "session identifier is too long")
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, 8<<20))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			apiError(w, http.StatusRequestEntityTooLarge, "request body exceeds 8 MiB")
+		} else {
+			apiError(w, http.StatusBadRequest, "could not read request body")
+		}
+		return
+	}
+	var payload map[string]json.RawMessage
+	var model string
+	if json.Unmarshal(body, &payload) != nil || json.Unmarshal(payload["model"], &model) != nil || model != modelID {
+		apiError(w, http.StatusBadRequest, "expected a JSON request for "+modelID)
+		return
+	}
+	attempted := make(map[*backend]bool)
+	for range r.backends {
+		if req.Context().Err() != nil {
+			return
+		}
+		b, status := r.acquire(session, attempted)
+		if b == nil {
+			apiError(w, status, "no backend slot available")
+			return
+		}
+		if !r.forward(w, req, b, payload) {
+			return
+		}
+		attempted[b] = true
+		w.Header().Del("X-Qwen-Backend")
+	}
+	apiError(w, http.StatusServiceUnavailable, "all attempted backends failed")
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		log.Fatal("usage: router CONFIG.json")
+	}
+	data, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	var cfg config
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&cfg); err != nil {
+		log.Fatal(err)
+	}
+	host, port, err := net.SplitHostPort(cfg.Listen)
+	ip := net.ParseIP(host)
+	if err != nil || port == "" || ip == nil || (!ip.IsLoopback() && !tailnetIPv4.Contains(ip)) {
+		log.Fatal("listen must use an explicit loopback or Tailscale IPv4 address and port")
+	}
+	r, err := newRouter(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	go r.maintain()
+	server := &http.Server{
+		Addr: cfg.Listen, Handler: r, ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 30 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 16 << 10,
+	}
+	log.Fatal(server.ListenAndServe())
+}
+
+var _, tailnetIPv4, _ = net.ParseCIDR("100.64.0.0/10")

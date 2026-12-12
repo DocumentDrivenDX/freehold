@@ -1,0 +1,10 @@
+{
+  "listen": "ROUTER_TAILSCALE_IP:18440",
+  "keyFile": "/run/router/router.key",
+  "backends": [
+    {"name": "gpu-primary", "url": "http://PRIMARY_TAILSCALE_IP:4000/v1", "model": "qwen4-35b-a3b", "keyFile": "/run/router/primary.key", "limit": 1, "enabled": true},
+    {"name": "gpu-laptop", "url": "http://LAPTOP_TAILSCALE_IP:18441/v1", "model": "qwen4-35b-a3b", "keyFile": "/run/router/laptop.key", "limit": 1, "enabled": false},
+    {"name": "mac-local", "url": "http://MAC_TAILSCALE_IP:18442/v1", "model": "Qwen4-35B-A3B-oQ4e-mtp", "keyFile": "/run/router/mac.key", "limit": 1, "enabled": false},
+    {"name": "mac-remote", "url": "http://REMOTE_MAC_TAILSCALE_IP:18442/v1", "model": "SET_AFTER_DISCOVERY", "keyFile": "/run/router/mac-remote.key", "limit": 1, "enabled": false}
+  ]
+}
