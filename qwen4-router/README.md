@@ -101,7 +101,9 @@ On macOS, run `python3 install-mac-backend.py /path/to/installed/model`, then
 `tailscale serve --bg --tcp=18442 tcp://127.0.0.1:18442`. The installer creates
 `~/.local/share/freehold-qwen4-backend/backend.key` and stores the same key
 in its private oMLX settings. The default oMLX process memory ceiling is 64 GB,
-with idle unload after five minutes. Roll back with these commands.
+with idle unload after five minutes. If the local checkpoint requires its
+bundled Python code, pass `--trust-model-code` only after approving that
+code for the specific checkpoint. Roll back with these commands.
 
 ```sh
 tailscale serve --tcp=18442 off

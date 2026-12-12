@@ -18,6 +18,8 @@ def main():
     parser.add_argument("model", type=Path, help="installed oMLX model directory")
     parser.add_argument("--port", type=int, default=18442)
     parser.add_argument("--memory-ceiling", type=int, default=64, help="oMLX process memory ceiling in GB")
+    parser.add_argument("--trust-model-code", action="store_true",
+                        help="allow Python code bundled with this specific local checkpoint")
     args = parser.parse_args()
     model = args.model.expanduser().absolute()
     omlx = shutil.which("omlx")
@@ -40,6 +42,11 @@ def main():
         "auth": {"api_key": key, "secret_key": secrets.token_hex(32)},
         "idle_timeout": {"idle_timeout_seconds": 300},
     }))
+    if args.trust_model_code:
+        (base / "model_settings.json").write_text(json.dumps({
+            "version": 3,
+            "models": {model.name: {"trust_remote_code": True}},
+        }))
     command = [
         omlx, "serve", "--headless", "--base-path", str(base),
         "--model-dir", str(models), "--host", "127.0.0.1", "--port", str(args.port),
