@@ -154,8 +154,9 @@ samples, and reports median time to first generated token and decode rate.
 To set the Pi default after validating the router and checking that the
 machine's active Pi sessions have finished, run the installer with a 0600
 client key file. It preserves existing providers and backs up changed profile
-files. Pi reads its key at request time from the owner-only key copy in its
-agent directory. Use the rollback directory printed by the installer.
+files. Pi reads its key at request time from owner-only local state outside the Pi
+profile, so a Git-backed profile does not hold credentials or snapshots. Use
+the rollback directory printed by the installer.
 
 ```sh
 python3 install-pi-router.py install http://ROUTER_TAILSCALE_IP:18440/v1 /path/to/router.key
