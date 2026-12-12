@@ -146,3 +146,34 @@ Run the local stand-in suite with `python3 test_router.py`. Run
 routed access. Use an owner-only config copy with key-file paths resolved on
 that client. The benchmark warms each path, alternates direct and routed
 samples, and reports median time to first generated token and decode rate.
+
+To set the Pi default after validating the router and checking that the
+machine's active Pi sessions have finished, run the installer with a 0600
+client key file. It preserves existing providers and backs up changed profile
+files. Pi reads its key at request time from the owner-only key copy in its
+agent directory. Use the rollback directory printed by the installer.
+
+```sh
+python3 install-pi-router.py install http://ROUTER_TAILSCALE_IP:18440/v1 /path/to/router.key
+python3 install-pi-router.py rollback /path/to/agent/router-backups/before-router-EXAMPLE
+```
+
+Pi's project settings can override the global default configured by the
+installer. On a host without Pi, the installer exits before editing the
+profile.
+
+## Restrict any raw QEngine listener
+
+If a GPU host already publishes the raw engine on all interfaces, the router
+can use the keyed gateway while the raw port is tightened in a maintenance
+window. In the active Compose service, change the raw engine port mapping
+from `8232:8080` to `127.0.0.1:8232:8080`. Check the keyed gateway's upstream
+path first. A gateway in another container can use the engine's name and
+port 8080 on their shared Docker network. Keep the keyed gateway reachable on
+its existing route.
+
+Recreate only the engine service after direct sessions have drained and
+restart approval is granted. Verify raw port 8232 responds from localhost
+and is unreachable from both a LAN peer and a tailnet peer. Verify the keyed
+gateway still serves the model. Restore the previous mapping and recreate
+only the engine service if rollback is needed.
