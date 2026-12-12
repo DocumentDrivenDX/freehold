@@ -81,7 +81,8 @@ class RouterTest(unittest.TestCase):
                 self.port = sock.getsockname()[1]
             cfg = root / "config.json"
             cfg.write_text(json.dumps(dict(listen=f"127.0.0.1:{self.port}",
-                                           keyFile=str(root / "client"), backends=entries)))
+                                           keyFile=str(root / "client"), backends=entries,
+                                           queueLimit=2, queueTimeoutMS=750)))
             binary = root / "router"
             subprocess.run(["go", "build", "-race", "-o", binary, "router.go"],
                            cwd=Path(__file__).parent, check=True)
@@ -132,15 +133,27 @@ class RouterTest(unittest.TestCase):
         self.assertEqual("first", self.normal("pinned"))
         holding = self.request("pinned", stream=True)
         self.assertIn(b"reasoning_content", holding.readline())
-        self.assertEqual(429, self.request("pinned").status)
+        expired = self.request("pinned")
+        self.assertEqual(429, expired.status)
+        self.assertEqual("1", expired.getheader("Retry-After"))
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             two = list(pool.map(lambda s: self.request(s, stream=True), ("fresh", "other")))
         for stream in two:
             self.assertEqual("second", stream.getheader("X-Qwen-Backend"))
             self.assertIn(b"reasoning_content", stream.readline())
         self.assertEqual(429, self.request("saturated").status)
-        for backend in backends:
-            backend.unblock.set()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            queued = [pool.submit(self.normal, "pinned") for _ in range(2)]
+            for future in queued:
+                with self.assertRaises(concurrent.futures.TimeoutError):
+                    future.result(timeout=0.10)
+            start = time.monotonic()
+            excess = self.request("pinned")
+            self.assertEqual(429, excess.status)
+            self.assertLess(time.monotonic() - start, 0.50)
+            for backend in backends:
+                backend.unblock.set()
+            self.assertEqual(["first", "first"], [future.result(timeout=5) for future in queued])
         for stream in [holding, *two]:
             rest = stream.read()
             self.assertIn(b"tool_calls", rest)

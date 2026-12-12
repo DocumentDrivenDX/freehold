@@ -16,8 +16,10 @@ It flushes SSE as received, including tool and reasoning deltas.
 
 Send a stable `X-Session-Id` for each agent conversation. The first turn uses the
 healthy backend with the lowest fraction of router slots in use, with round robin on ties. Follow-ups return to that backend
-for up to 24 hours of idle time. A full pin returns HTTP 429 and Retry-After
-so a retry can reuse the same cache. A failed pin moves to an available
+for up to 24 hours of idle time. A full pin waits for that backend if the queue has room.
+The example configuration lets up to eight requests wait, each for up to eight
+seconds. A full queue or an expired wait returns HTTP 429 with Retry-After.
+Set both queue values to zero to disable waiting. A failed pin moves to an available
 backend and stays there. Affinity lives in memory and resets with the container.
 Without a session header, each call is placed independently.
 
@@ -77,14 +79,14 @@ mkdir -p runtime
 test -s runtime/router.key || openssl rand -hex 32 > runtime/router.key
 cp /etc/ssl/certs/ca-certificates.crt ca-certificates.crt
 CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -ldflags='-s -w' -o router router.go
-docker build -t freehold-qwen4-router:1.0.0 .
+docker build -t freehold-qwen4-router:1.1.0 .
 docker run -d --name freehold-qwen4-router --network host --restart unless-stopped \
   --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
   --security-opt no-new-privileges --cpus 1 --memory 256m --memory-swap 256m \
   --pids-limit 64 --env GOMEMLIMIT=192MiB \
   --log-opt max-size=5m --log-opt max-file=2 \
   --mount "type=bind,src=$PWD/runtime,dst=/run/router,readonly" \
-  freehold-qwen4-router:1.0.0
+  freehold-qwen4-router:1.1.0
 ```
 
 Provision the upstream key files for enabled entries before launching the
@@ -177,3 +179,24 @@ restart approval is granted. Verify raw port 8232 responds from localhost
 and is unreachable from both a LAN peer and a tailnet peer. Verify the keyed
 gateway still serves the model. Restore the previous mapping and recreate
 only the engine service if rollback is needed.
+
+## Measure concurrent capacity
+
+With existing clients idle, permit the candidate concurrency on the router and
+run one wave for each prompt size. Run on a trusted client with the router
+configuration and its owner-only bearer key accessible. A wave pins to the
+selected backend, starts requests together, and reports each request's prompt
+and output tokens, time to first generated token, and decode rate. The overall
+rate includes prefill and is total output tokens divided by wave duration.
+The long workload uses a unique prefix and verifies at least 16,384 input
+tokens from the upstream usage report.
+
+```sh
+python3 load_benchmark.py CONFIG BACKEND short 1
+python3 load_benchmark.py CONFIG BACKEND long 1
+```
+
+Repeat at 2, 4, and 8 while both shapes pass without errors and every
+request decodes at 60 tokens/sec or faster. Sample GPU memory on the
+inference host during each wave. Set the production cap to the highest
+concurrency that passed both shapes.
