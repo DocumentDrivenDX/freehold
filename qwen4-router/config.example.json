@@ -3,10 +3,20 @@
   "keyFile": "/run/router/router.key",
   "queueLimit": 8,
   "queueTimeoutMS": 8000,
+  "models": {
+    "qwen3.5-9b": {
+      "queueLimit": 4,
+      "queueTimeoutMS": 8000,
+      "requestTimeoutSeconds": 480,
+      "maxOutputTokens": 8192,
+      "contextWindow": 65536
+    }
+  },
   "backends": [
-    {"name": "gpu-primary", "url": "http://PRIMARY_TAILSCALE_IP:4000/v1", "model": "qwen4-35b-a3b", "keyFile": "/run/router/primary.key", "limit": 1, "enabled": true},
-    {"name": "gpu-laptop", "url": "http://LAPTOP_TAILSCALE_IP:18441/v1", "model": "qwen4-35b-a3b", "keyFile": "/run/router/laptop.key", "limit": 1, "enabled": false},
-    {"name": "mac-local", "url": "http://MAC_TAILSCALE_IP:18442/v1", "model": "Qwen4-35B-A3B-oQ4e-mtp", "keyFile": "/run/router/mac.key", "limit": 1, "enabled": false},
-    {"name": "mac-remote", "url": "http://REMOTE_MAC_TAILSCALE_IP:18442/v1", "model": "SET_AFTER_DISCOVERY", "keyFile": "/run/router/mac-remote.key", "limit": 1, "enabled": false}
+    {"name": "gpu-primary", "url": "http://PRIMARY_TAILSCALE_IP:4000/v1", "route": "qwen4-35b-a3b", "model": "qwen4-35b-a3b", "keyFile": "/run/router/primary.key", "limit": 1, "enabled": true},
+    {"name": "gpu-laptop", "url": "http://LAPTOP_TAILSCALE_IP:18441/v1", "route": "qwen4-35b-a3b", "model": "qwen4-35b-a3b", "keyFile": "/run/router/laptop.key", "limit": 1, "enabled": false},
+    {"name": "mac-local", "url": "http://MAC_TAILSCALE_IP:18442/v1", "route": "qwen4-35b-a3b", "model": "Qwen4-35B-A3B-oQ4e-mtp", "keyFile": "/run/router/mac.key", "limit": 1, "enabled": false},
+    {"name": "mac-remote", "url": "http://REMOTE_MAC_TAILSCALE_IP:18442/v1", "route": "qwen4-35b-a3b", "model": "SET_AFTER_DISCOVERY", "keyFile": "/run/router/mac-remote.key", "limit": 1, "enabled": false},
+    {"name": "light-gpu", "url": "http://LIGHT_TAILSCALE_IP:18000/v1", "route": "qwen3.5-9b", "model": "qwen3.5-9b", "keyFile": "/run/router/light.key", "limit": 2, "enabled": false}
   ]
 }

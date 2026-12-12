@@ -14,38 +14,57 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 const (
-	modelID    = "qwen4-35b-a3b"
-	pinTTL     = 24 * time.Hour
-	maxPins    = 65536
-	probeEvery = 5 * time.Second
+	modelID                 = "qwen4-35b-a3b"
+	pinTTL                  = 24 * time.Hour
+	maxPins                 = 65536
+	probeEvery              = 5 * time.Second
+	maxBodyBytes            = 1 << 20
+	maxBufferedRequests     = 24
+	probeFailureThreshold   = 2
+	gatewayFailureThreshold = 3
+	gatewayFailureWindow    = 30 * time.Second
 )
 
 type backendConfig struct {
-	Name, URL, Model, KeyFile string
-	Limit                     int
-	Enabled                   bool
+	Name, URL, Model, KeyFile, Route string
+	Limit                            int
+	Enabled                          bool
+}
+
+type modelConfig struct {
+	QueueLimit, QueueTimeoutMS int
+	RequestTimeoutSeconds      int
+	MaxOutputTokens            int
+	ContextWindow              int
 }
 
 type config struct {
-	Listen, KeyFile            string
-	QueueLimit, QueueTimeoutMS int
-	Backends                   []backendConfig
+	Listen, KeyFile, PreviousKeyFile string
+	QueueLimit, QueueTimeoutMS       int
+	Models                           map[string]modelConfig
+	Backends                         []backendConfig
 }
 
 type backend struct {
 	backendConfig
-	base       *url.URL
-	key        string
-	healthy    bool
-	generation uint64
-	active     int
-	telemetry  backendTelemetry
+	base               *url.URL
+	key                string
+	healthy            bool
+	generation         uint64
+	active             int
+	probeFailures      int
+	gatewayFailures    int
+	lastGatewayFailure time.Time
+	cooldownUntil      time.Time
+	telemetry          backendTelemetry
 }
 
 type pin struct {
@@ -53,17 +72,28 @@ type pin struct {
 	touched time.Time
 }
 
+type modelRoute struct {
+	backends        []*backend
+	pins            map[string]pin
+	next            int
+	changed         chan struct{}
+	waiting         chan struct{}
+	queueWait       time.Duration
+	requestTimeout  time.Duration
+	maxOutputTokens int
+	contextWindow   int
+}
+
 type router struct {
-	key       string
-	backends  []*backend
-	transport *http.Transport
-	mu        sync.Mutex
-	pins      map[string]pin
-	next      int
-	changed   chan struct{}
-	waiting   chan struct{}
-	queueWait time.Duration
-	startedAt time.Time
+	keys            []string
+	buffering       chan struct{}
+	upstreamIdle    time.Duration
+	clientWriteIdle time.Duration
+	backends        []*backend
+	models          map[string]*modelRoute
+	transport       *http.Transport
+	mu              sync.Mutex
+	startedAt       time.Time
 }
 
 func readKey(path string) (string, error) {
@@ -85,33 +115,82 @@ func readKey(path string) (string, error) {
 	return key, nil
 }
 
+func newModelRoute(cfg modelConfig) (*modelRoute, error) {
+	if cfg.QueueLimit < 0 || cfg.QueueLimit > 8 || cfg.QueueTimeoutMS < 0 || cfg.QueueTimeoutMS > 10000 ||
+		(cfg.QueueLimit == 0) != (cfg.QueueTimeoutMS == 0) {
+		return nil, errors.New("queue requires both a limit of 1–8 requests and a timeout of 1–10000 ms, or zero for both")
+	}
+	if cfg.RequestTimeoutSeconds < 0 || cfg.RequestTimeoutSeconds > 3600 || cfg.MaxOutputTokens < 0 ||
+		cfg.ContextWindow < 0 || (cfg.ContextWindow > 0 && cfg.MaxOutputTokens >= cfg.ContextWindow) {
+		return nil, errors.New("invalid request timeout or token limits")
+	}
+	return &modelRoute{
+		pins: make(map[string]pin), changed: make(chan struct{}),
+		waiting: make(chan struct{}, cfg.QueueLimit), queueWait: time.Duration(cfg.QueueTimeoutMS) * time.Millisecond,
+		requestTimeout: time.Duration(cfg.RequestTimeoutSeconds) * time.Second, maxOutputTokens: cfg.MaxOutputTokens,
+		contextWindow: cfg.ContextWindow,
+	}, nil
+}
+
 func newRouter(cfg config) (*router, error) {
 	key, err := readKey(cfg.KeyFile)
 	if err != nil {
 		return nil, fmt.Errorf("router key: %w", err)
 	}
-	if cfg.QueueLimit < 0 || cfg.QueueLimit > 8 || cfg.QueueTimeoutMS < 0 || cfg.QueueTimeoutMS > 10000 ||
-		(cfg.QueueLimit == 0) != (cfg.QueueTimeoutMS == 0) {
-		return nil, errors.New("queue requires both a limit of 1–8 requests and a timeout of 1–10000 ms, or zero for both")
+	keys := []string{key}
+	if cfg.PreviousKeyFile != "" {
+		old, err := readKey(cfg.PreviousKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("previous router key: %w", err)
+		}
+		if old == key {
+			return nil, errors.New("router rotation keys must differ")
+		}
+		keys = append(keys, old)
 	}
 	r := &router{
-		key:       key,
-		startedAt: time.Now(),
-		pins:      make(map[string]pin),
-		changed:   make(chan struct{}),
-		waiting:   make(chan struct{}, cfg.QueueLimit),
-		queueWait: time.Duration(cfg.QueueTimeoutMS) * time.Millisecond,
+		keys:            keys,
+		buffering:       make(chan struct{}, maxBufferedRequests),
+		upstreamIdle:    90 * time.Second,
+		clientWriteIdle: 20 * time.Second,
+		startedAt:       time.Now(),
+		models:          make(map[string]*modelRoute),
 		transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 2 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			TLSHandshakeTimeout:   3 * time.Second,
 			ResponseHeaderTimeout: 3 * time.Minute,
-			IdleConnTimeout:       30 * time.Second,
+			IdleConnTimeout:       10 * time.Second,
 			MaxIdleConnsPerHost:   16,
 			DisableCompression:    true,
 		},
 	}
+	if _, explicit := cfg.Models[modelID]; !explicit {
+		route, err := newModelRoute(modelConfig{QueueLimit: cfg.QueueLimit, QueueTimeoutMS: cfg.QueueTimeoutMS})
+		if err != nil {
+			return nil, err
+		}
+		r.models[modelID] = route
+	}
+	for model, policy := range cfg.Models {
+		if model == "" || len(model) > 256 || strings.TrimSpace(model) != model {
+			return nil, errors.New("invalid model handle")
+		}
+		route, err := newModelRoute(policy)
+		if err != nil {
+			return nil, fmt.Errorf("model %s: %w", model, err)
+		}
+		r.models[model] = route
+	}
 	names := make(map[string]bool)
+	endpoints := make(map[string]string)
 	for _, entry := range cfg.Backends {
+		if entry.Route == "" || entry.Model == "" {
+			return nil, errors.New("each backend requires explicit route and upstream model handles")
+		}
+		route := r.models[entry.Route]
+		if route == nil {
+			return nil, fmt.Errorf("backend %s references an unknown model handle", entry.Name)
+		}
 		if !entry.Enabled {
 			continue
 		}
@@ -123,19 +202,26 @@ func newRouter(cfg config) (*router, error) {
 			base.Host == "" || base.User != nil || base.RawQuery != "" || base.Fragment != "" {
 			return nil, fmt.Errorf("invalid backend URL for %s", entry.Name)
 		}
+		endpoint := base.JoinPath("chat", "completions").String()
+		if previous := endpoints[endpoint]; previous != "" && previous != entry.Route {
+			return nil, fmt.Errorf("backend %s shares an endpoint across model routes", entry.Name)
+		}
 		key, err := readKey(entry.KeyFile)
 		if err != nil {
 			return nil, fmt.Errorf("key for %s: %w", entry.Name, err)
 		}
 		names[entry.Name] = true
-		r.backends = append(r.backends, &backend{
+		endpoints[endpoint] = entry.Route
+		b := &backend{
 			backendConfig: entry, base: base, key: key,
 			telemetry: backendTelemetry{
 				downSince: r.startedAt,
 				probes:    make(map[outcome]uint64),
 				chats:     make(map[outcome]uint64),
 			},
-		})
+		}
+		r.backends = append(r.backends, b)
+		route.backends = append(route.backends, b)
 	}
 	if len(r.backends) == 0 {
 		return nil, errors.New("at least one backend must be enabled")
@@ -143,22 +229,22 @@ func newRouter(cfg config) (*router, error) {
 	return r, nil
 }
 
-func (r *router) tryAcquire(session string, attempted map[*backend]bool) (*backend, int, <-chan struct{}) {
+func (r *router) tryAcquire(route *modelRoute, session string, attempted map[*backend]bool) (*backend, int, <-chan struct{}) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	b, status := r.acquire(session, attempted)
-	return b, status, r.changed
+	b, status := route.acquire(session, attempted)
+	return b, status, route.changed
 }
 
-func (r *router) waitForSlot(ctx context.Context, session string, attempted map[*backend]bool, deadline time.Time) (*backend, int) {
-	b, status, changed := r.tryAcquire(session, attempted)
+func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session string, attempted map[*backend]bool, deadline time.Time) (*backend, int) {
+	b, status, changed := r.tryAcquire(route, session, attempted)
 	if status != http.StatusTooManyRequests || !time.Now().Before(deadline) {
 		return b, status
 	}
 
 	select {
-	case r.waiting <- struct{}{}:
-		defer func() { <-r.waiting }()
+	case route.waiting <- struct{}{}:
+		defer func() { <-route.waiting }()
 	default:
 		return nil, http.StatusTooManyRequests
 	}
@@ -174,7 +260,7 @@ func (r *router) waitForSlot(ctx context.Context, session string, attempted map[
 			if ctx.Err() != nil || !time.Now().Before(deadline) {
 				return nil, http.StatusTooManyRequests
 			}
-			b, status, changed = r.tryAcquire(session, attempted)
+			b, status, changed = r.tryAcquire(route, session, attempted)
 			if status != http.StatusTooManyRequests {
 				return b, status
 			}
@@ -184,15 +270,15 @@ func (r *router) waitForSlot(ctx context.Context, session string, attempted map[
 
 // acquire and notify require r.mu. Capturing the change channel under the
 // same lock as admission prevents a release from being missed by a waiter.
-func (r *router) notify() {
-	close(r.changed)
-	r.changed = make(chan struct{})
+func (route *modelRoute) notify() {
+	close(route.changed)
+	route.changed = make(chan struct{})
 }
 
-func (r *router) acquire(session string, attempted map[*backend]bool) (*backend, int) {
+func (route *modelRoute) acquire(session string, attempted map[*backend]bool) (*backend, int) {
 	now := time.Now()
-	if old, ok := r.pins[session]; ok && now.Sub(old.touched) < pinTTL && old.backend.healthy && !attempted[old.backend] {
-		r.pins[session] = pin{old.backend, now}
+	if old, ok := route.pins[session]; ok && now.Sub(old.touched) < pinTTL && old.backend.healthy && !attempted[old.backend] {
+		route.pins[session] = pin{old.backend, now}
 		if old.backend.active >= old.backend.Limit {
 			return nil, http.StatusTooManyRequests
 		}
@@ -201,11 +287,11 @@ func (r *router) acquire(session string, attempted map[*backend]bool) (*backend,
 	}
 
 	var best *backend
-	index := r.next
+	index := route.next
 	healthy := false
-	for step := range r.backends {
-		i := (r.next + step) % len(r.backends)
-		b := r.backends[i]
+	for step := range route.backends {
+		i := (route.next + step) % len(route.backends)
+		b := route.backends[i]
 		if !b.healthy || attempted[b] {
 			continue
 		}
@@ -221,13 +307,13 @@ func (r *router) acquire(session string, attempted map[*backend]bool) (*backend,
 		return nil, http.StatusServiceUnavailable
 	}
 	if session != "" {
-		if _, exists := r.pins[session]; !exists && len(r.pins) >= maxPins {
+		if _, exists := route.pins[session]; !exists && len(route.pins) >= maxPins {
 			return nil, http.StatusTooManyRequests
 		}
-		r.pins[session] = pin{best, now}
+		route.pins[session] = pin{best, now}
 	}
 	best.active++
-	r.next = (index + 1) % len(r.backends)
+	route.next = (index + 1) % len(route.backends)
 	return best, 0
 }
 
@@ -286,9 +372,21 @@ func (r *router) probe(b *backend) {
 	if healthy {
 		b.telemetry.lastProbeOK = time.Now()
 	}
-	if b.generation == generation && b.healthy != healthy {
+	if b.generation != generation {
+		return
+	}
+	if healthy {
+		b.probeFailures = 0
+	} else {
+		b.probeFailures++
+		if b.probeFailures < probeFailureThreshold {
+			return
+		}
+	}
+	healthy = healthy && !time.Now().Before(b.cooldownUntil)
+	if b.healthy != healthy {
 		r.setHealth(b, healthy)
-		r.notify()
+		r.models[b.Route].notify()
 	}
 }
 
@@ -307,9 +405,11 @@ func (r *router) maintain() {
 	defer ticker.Stop()
 	for now := range ticker.C {
 		r.mu.Lock()
-		for id, old := range r.pins {
-			if now.Sub(old.touched) >= pinTTL && old.backend.active == 0 {
-				delete(r.pins, id)
+		for _, route := range r.models {
+			for id, old := range route.pins {
+				if now.Sub(old.touched) >= pinTTL && old.backend.active == 0 {
+					delete(route.pins, id)
+				}
 			}
 		}
 		r.mu.Unlock()
@@ -327,17 +427,31 @@ func apiError(w http.ResponseWriter, status int, message string) {
 	}})
 }
 
-func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, payload map[string]json.RawMessage) (failed bool) {
+func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, payload map[string]json.RawMessage) (retry bool) {
 	start := time.Now()
+	clientContext := req.Context()
+	ctx := clientContext
+	if timeout := r.models[b.Route].requestTimeout; timeout != 0 {
+		var cancelTimeout context.CancelFunc
+		ctx, cancelTimeout = context.WithTimeout(ctx, timeout)
+		defer cancelTimeout()
+	}
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	req = req.WithContext(ctx)
 	result := otherFailure
-	var observed responseObservation
+	var connectionFailed, gatewayFailed bool
+	observed := responseObservation{readTimeout: r.upstreamIdle, cancel: cancel}
+	deadlines := &writeDeadline{ResponseWriter: w, timeout: r.clientWriteIdle}
 	defer func() {
 		observed.parse()
 		if result == succeeded {
 			switch {
+			case context.Cause(ctx) != nil:
+				result = failureOutcome(context.Cause(ctx))
 			case observed.readErr != nil:
 				result = failureOutcome(observed.readErr)
-			case observed.streamError || req.Context().Err() != nil:
+			case observed.streamError || deadlines.failed.Load():
 				result = otherFailure
 			}
 		}
@@ -346,11 +460,27 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 		defer r.mu.Unlock()
 		b.telemetry.recordChat(result, start, elapsed, &observed)
 		b.active--
-		if failed {
+		if result == succeeded {
+			b.gatewayFailures = 0
+		}
+		if gatewayFailed {
+			now := time.Now()
+			if now.Sub(b.lastGatewayFailure) > gatewayFailureWindow {
+				b.gatewayFailures = 0
+			}
+			b.gatewayFailures++
+			b.lastGatewayFailure = now
+			if b.gatewayFailures >= gatewayFailureThreshold {
+				b.cooldownUntil = now.Add(gatewayFailureWindow)
+				b.generation++
+				r.setHealth(b, false)
+			}
+		}
+		if connectionFailed {
 			b.generation++
 			r.setHealth(b, false)
 		}
-		r.notify()
+		r.models[b.Route].notify()
 	}()
 	payload["model"], _ = json.Marshal(b.Model)
 	body, _ := json.Marshal(payload)
@@ -367,6 +497,7 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 			pr.Out.ContentLength = int64(len(body))
 		},
 		ModifyResponse: func(resp *http.Response) error {
+			gatewayFailed = resp.StatusCode == http.StatusInternalServerError
 			if resp.StatusCode >= 502 && resp.StatusCode <= 504 {
 				result = upstreamUnavailable
 				return errors.New("backend unavailable")
@@ -381,21 +512,38 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 			}
 			return nil
 		},
-		ErrorHandler: func(_ http.ResponseWriter, req *http.Request, err error) {
-			failed = req.Context().Err() == nil
+		ErrorHandler: func(_ http.ResponseWriter, _ *http.Request, err error) {
 			if result != upstreamUnavailable {
 				result = failureOutcome(err)
+				if context.Cause(ctx) == context.DeadlineExceeded {
+					result = timedOut
+				}
+			}
+			if clientContext.Err() != nil {
+				return
+			}
+			var op *net.OpError
+			connectionFailed = result == unreachable && errors.As(err, &op) && op.Op == "dial"
+			retry = connectionFailed || result == upstreamUnavailable
+			if result == timedOut {
+				apiError(w, http.StatusGatewayTimeout, "backend timed out before sending headers")
+			} else if !retry {
+				apiError(w, http.StatusBadGateway, "backend could not send a response")
 			}
 		},
 		ErrorLog: log.New(io.Discard, "", 0),
 	}
 	w.Header().Set("X-Qwen-Backend", b.Name)
-	proxy.ServeHTTP(w, req)
-	return failed
+	proxy.ServeHTTP(deadlines, req)
+	return retry
 }
 
 func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	if subtle.ConstantTimeCompare([]byte(req.Header.Get("Authorization")), []byte("Bearer "+r.key)) != 1 {
+	valid := 0
+	for _, key := range r.keys {
+		valid |= subtle.ConstantTimeCompare([]byte(req.Header.Get("Authorization")), []byte("Bearer "+key))
+	}
+	if valid != 1 {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		apiError(w, http.StatusUnauthorized, "valid bearer key required")
 		return
@@ -408,7 +556,21 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	case req.Method == http.MethodGet && req.URL.Path == "/v1/models":
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"object":"list","data":[{"id":"qwen4-35b-a3b","object":"model","created":0,"owned_by":"local"}]}`)
+		models := make([]string, 0, len(r.models))
+		for model := range r.models {
+			models = append(models, model)
+		}
+		slices.Sort(models)
+		data := make([]map[string]any, 0, len(models))
+		for _, model := range models {
+			item := map[string]any{"id": model, "object": "model", "created": 0, "owned_by": "local"}
+			if route := r.models[model]; route.contextWindow > 0 {
+				item["context_window"] = route.contextWindow
+				item["max_output_tokens"] = route.maxOutputTokens
+			}
+			data = append(data, item)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": data})
 		return
 	case req.Method == http.MethodPost && req.URL.Path == "/v1/chat/completions":
 	default:
@@ -420,11 +582,18 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		apiError(w, http.StatusBadRequest, "session identifier is too long")
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, 8<<20))
+	select {
+	case r.buffering <- struct{}{}:
+		defer func() { <-r.buffering }()
+	default:
+		apiError(w, http.StatusTooManyRequests, "router request buffering is full")
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, maxBodyBytes))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			apiError(w, http.StatusRequestEntityTooLarge, "request body exceeds 8 MiB")
+			apiError(w, http.StatusRequestEntityTooLarge, "request body exceeds 1 MiB")
 		} else {
 			apiError(w, http.StatusBadRequest, "could not read request body")
 		}
@@ -432,17 +601,31 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 	var payload map[string]json.RawMessage
 	var model string
-	if json.Unmarshal(body, &payload) != nil || json.Unmarshal(payload["model"], &model) != nil || model != modelID {
-		apiError(w, http.StatusBadRequest, "expected a JSON request for "+modelID)
+	if json.Unmarshal(body, &payload) != nil || json.Unmarshal(payload["model"], &model) != nil || model == "" {
+		apiError(w, http.StatusBadRequest, "expected a JSON request with a model handle")
 		return
 	}
+	route := r.models[model]
+	if route == nil {
+		apiError(w, http.StatusNotFound, "unknown model "+model+"; see GET /v1/models")
+		return
+	}
+	if route.maxOutputTokens != 0 && !checkOutputLimit(payload, route.maxOutputTokens) {
+		apiError(w, http.StatusBadRequest, fmt.Sprintf("output token limit for %s is %d", model, route.maxOutputTokens))
+		return
+	}
+	for field := range payload {
+		if !allowedChatFields[field] {
+			delete(payload, field)
+		}
+	}
 	attempted := make(map[*backend]bool)
-	queueDeadline := time.Now().Add(r.queueWait)
-	for range r.backends {
+	queueDeadline := time.Now().Add(route.queueWait)
+	for range min(len(route.backends), 2) {
 		if req.Context().Err() != nil {
 			return
 		}
-		b, status := r.waitForSlot(req.Context(), session, attempted, queueDeadline)
+		b, status := r.waitForSlot(req.Context(), route, session, attempted, queueDeadline)
 		if b == nil {
 			if req.Context().Err() != nil {
 				return
@@ -456,7 +639,76 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		attempted[b] = true
 		w.Header().Del("X-Qwen-Backend")
 	}
-	apiError(w, http.StatusServiceUnavailable, "all attempted backends failed")
+	apiError(w, http.StatusServiceUnavailable, "no backend available for "+model)
+}
+
+func checkOutputLimit(payload map[string]json.RawMessage, limit int) bool {
+	output := limit
+	for _, field := range []string{"max_tokens", "max_completion_tokens"} {
+		raw, ok := payload[field]
+		if !ok || bytes.Equal(raw, []byte("null")) {
+			continue
+		}
+		var tokens int
+		if json.Unmarshal(raw, &tokens) != nil || tokens < 1 || tokens > limit {
+			return false
+		}
+		output = min(output, tokens)
+	}
+	payload["max_tokens"], _ = json.Marshal(output)
+	delete(payload, "max_completion_tokens")
+	return true
+}
+
+// These fields control OpenAI-style generation, tools, and reasoning. Gateway
+// routing and credential overrides are never accepted from a client request.
+var allowedChatFields = map[string]bool{
+	"model": true, "messages": true, "tools": true, "tool_choice": true,
+	"parallel_tool_calls": true, "functions": true, "function_call": true,
+	"stream": true, "stream_options": true, "max_tokens": true, "max_completion_tokens": true,
+	"temperature": true, "top_p": true, "top_k": true, "min_p": true, "seed": true,
+	"stop": true, "n": true, "frequency_penalty": true, "presence_penalty": true,
+	"repetition_penalty": true, "response_format": true, "logit_bias": true,
+	"logprobs": true, "top_logprobs": true, "reasoning_effort": true,
+	"chat_template_kwargs": true, "enable_thinking": true, "thinking_budget_tokens": true,
+	"thinking_budget": true, "thinking_token_budget": true, "prompt_cache_key": true,
+}
+
+type writeDeadline struct {
+	http.ResponseWriter
+	timeout time.Duration
+	failed  atomic.Bool
+}
+
+func (w *writeDeadline) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *writeDeadline) deadline() func() {
+	controller := http.NewResponseController(w.ResponseWriter)
+	_ = controller.SetWriteDeadline(time.Now().Add(w.timeout))
+	return func() { _ = controller.SetWriteDeadline(time.Time{}) }
+}
+
+func (w *writeDeadline) WriteHeader(status int) {
+	defer w.deadline()()
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *writeDeadline) Write(data []byte) (int, error) {
+	defer w.deadline()()
+	n, err := w.ResponseWriter.Write(data)
+	if err != nil {
+		w.failed.Store(true)
+	}
+	return n, err
+}
+
+func (w *writeDeadline) FlushError() error {
+	defer w.deadline()()
+	err := http.NewResponseController(w.ResponseWriter).Flush()
+	if err != nil {
+		w.failed.Store(true)
+	}
+	return err
 }
 
 type outcome string
@@ -481,6 +733,8 @@ type backendTelemetry struct {
 	firstByte     timing
 	total         timing
 	usageSamples  uint64
+	cachedSamples uint64
+	cachedTokens  uint64
 	promptTokens  uint64
 	outputTokens  uint64
 	totalTokens   uint64
@@ -516,6 +770,9 @@ func milliseconds(d time.Duration) float64 {
 type usageStatus struct {
 	Samples               uint64  `json:"samples"`
 	PromptTokens          uint64  `json:"prompt_tokens"`
+	CachedTokens          *uint64 `json:"cached_tokens"`
+	CachedTokenSamples    uint64  `json:"cached_token_samples"`
+	CachedTokensUnknown   uint64  `json:"cached_tokens_unknown"`
 	OutputTokens          uint64  `json:"output_tokens"`
 	TotalTokens           uint64  `json:"total_tokens"`
 	DurationMS            float64 `json:"duration_ms"`
@@ -524,6 +781,7 @@ type usageStatus struct {
 
 type backendStatus struct {
 	Name             string             `json:"name"`
+	Model            string             `json:"model"`
 	Up               bool               `json:"up"`
 	LastProbeSuccess *time.Time         `json:"last_successful_probe"`
 	DownSince        *time.Time         `json:"down_since"`
@@ -555,11 +813,12 @@ func (r *router) statusSnapshot() any {
 	for _, b := range r.backends {
 		t := b.telemetry
 		s := backendStatus{
-			Name: b.Name, Up: b.healthy, UnavailableMS: milliseconds(t.unavailable),
+			Name: b.Name, Model: b.Route, Up: b.healthy, UnavailableMS: milliseconds(t.unavailable),
 			Probes: outcomeSnapshot(t.probes, probeOutcomes), Chats: outcomeSnapshot(t.chats, chatOutcomes),
 			FirstByte: t.firstByte.status(), Total: t.total.status(),
 			Usage: usageStatus{
 				Samples: t.usageSamples, PromptTokens: t.promptTokens,
+				CachedTokenSamples: t.cachedSamples, CachedTokensUnknown: t.chats[succeeded] - t.cachedSamples,
 				OutputTokens: t.outputTokens, TotalTokens: t.totalTokens,
 				DurationMS: milliseconds(t.outputTime),
 			},
@@ -570,6 +829,9 @@ func (r *router) statusSnapshot() any {
 		if !t.downSince.IsZero() {
 			s.DownSince = &t.downSince
 			s.UnavailableMS += milliseconds(now.Sub(t.downSince))
+		}
+		if t.cachedSamples > 0 {
+			s.Usage.CachedTokens = &t.cachedTokens
 		}
 		if t.outputTime > 0 {
 			s.Usage.OutputTokensPerSecond = float64(t.outputTokens) / t.outputTime.Seconds()
@@ -593,24 +855,32 @@ func failureOutcome(err error) outcome {
 }
 
 type tokenUsage struct {
-	Prompt     uint64  `json:"prompt_tokens"`
-	Completion *uint64 `json:"completion_tokens"`
-	Total      uint64  `json:"total_tokens"`
+	Prompt        uint64  `json:"prompt_tokens"`
+	Completion    *uint64 `json:"completion_tokens"`
+	Total         uint64  `json:"total_tokens"`
+	PromptDetails struct {
+		Cached *uint64 `json:"cached_tokens"`
+	} `json:"prompt_tokens_details"`
 }
 
 type responseObservation struct {
 	io.ReadCloser
 	stream      bool
+	readTimeout time.Duration
+	cancel      context.CancelCauseFunc
 	first       time.Time
 	readErr     error
 	streamError bool
 	usage       *tokenUsage
+	cached      *uint64
 	buffer      []byte
 	skip        bool
 }
 
 func (o *responseObservation) Read(p []byte) (int, error) {
+	timer := time.AfterFunc(o.readTimeout, func() { o.cancel(context.DeadlineExceeded) })
 	n, err := o.ReadCloser.Read(p)
+	timer.Stop()
 	if n > 0 {
 		if o.first.IsZero() {
 			o.first = time.Now()
@@ -674,8 +944,13 @@ func (o *responseObservation) parse() {
 	if len(event.Error) > 0 && !bytes.Equal(event.Error, []byte("null")) {
 		o.streamError = true
 	}
-	if event.Usage != nil && event.Usage.Completion != nil {
-		o.usage = event.Usage
+	if event.Usage != nil {
+		if event.Usage.Completion != nil {
+			o.usage = event.Usage
+		}
+		if event.Usage.PromptDetails.Cached != nil {
+			o.cached = event.Usage.PromptDetails.Cached
+		}
 	}
 }
 
@@ -684,6 +959,10 @@ func (t *backendTelemetry) recordChat(result outcome, start time.Time, elapsed t
 	t.total.add(elapsed)
 	if !body.first.IsZero() {
 		t.firstByte.add(body.first.Sub(start))
+	}
+	if result == succeeded && body.cached != nil {
+		t.cachedSamples++
+		t.cachedTokens += *body.cached
 	}
 	if result == succeeded && body.usage != nil {
 		t.usageSamples++

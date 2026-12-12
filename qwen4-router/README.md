@@ -27,11 +27,19 @@ A slot is reserved atomically and held until the upstream response finishes
 or the client disconnects. The cap covers traffic through this router. Leave
 headroom for any traffic that goes directly to a gateway. Start at one routed
 request per backend until simultaneous work is measured with the live setup.
-The models catalog is polled periodically with each backend's bearer key. An
-unreachable backend leaves rotation and rejoins when its model returns to that
-catalog. Connection errors and upstream 502–504 responses can fail over before
-headers reach the client. A stream that breaks after headers reaches the client
-as an interrupted response.
+The models catalog is polled with each backend's bearer key. A failed
+dial or two consecutive failed probes take a backend out of rotation. Three
+HTTP 500 responses without a successful chat or a 30-second gap give the
+backend a 30-second cooldown, followed by a successful probe before rejoin.
+A failed dial or upstream 502–504 can use one alternate before headers. A
+header timeout returns 504 without resending the request. A stream that
+breaks after headers reaches the client as an interrupted response.
+
+A 90-second upstream body-read deadline and 20-second client-write deadline
+bound stalled attempts. These deadlines roll with successful I/O. The router
+admits at most 24 request bodies before reading them and caps each at 1 MiB.
+It forwards OpenAI-style generation and tool fields while stripping gateway
+routing overrides such as `api_base` and `fallbacks`.
 
 ## Placement and rollback
 
@@ -131,8 +139,8 @@ turn. The extension applies to the `freehold-router` provider.
           "id": "qwen4-35b-a3b",
           "name": "Qwen4 router",
           "reasoning": true,
-          "contextWindow": 32768,
-          "maxTokens": 4096,
+          "contextWindow": 131072,
+          "maxTokens": 8192,
           "compat": {
             "supportsDeveloperRole": false,
             "thinkingFormat": "qwen-chat-template",
@@ -155,16 +163,26 @@ To set the Pi default after validating the router and checking that the
 machine's active Pi sessions have finished, run the installer with a 0600
 client key file. It preserves existing providers and backs up changed profile
 files. Pi reads its key at request time from owner-only local state outside the Pi
-profile, so a Git-backed profile does not hold credentials or snapshots. Use
-the rollback directory printed by the installer.
+profile, so a Git-backed profile does not hold credentials or snapshots. A
+tracked `models.json` can still include the private endpoint and a local
+key-file path, so exclude those values from public commits. Use the rollback
+directory printed by the installer.
 
 ```sh
 python3 install-pi-router.py install http://ROUTER_TAILSCALE_IP:18440/v1 /path/to/router.key
-python3 install-pi-router.py rollback /path/to/agent/router-backups/before-router-EXAMPLE
+python3 install-pi-router.py rollback /path/to/private/state/router-backups/before-router-EXAMPLE
 ```
 
-Pi's project settings can override the global default configured by the
-installer. On a host without Pi, the installer exits before editing the
+Update an existing Qwen4 router catalog without rewriting the default,
+credential, affinity extension, or other provider entries:
+
+```sh
+python3 install-pi-router.py update-qwen4-limits
+```
+
+The catalog advertises the smallest verified context among the active Qwen4
+backends and reserves 8,192 output tokens. Pi's project settings can override
+the global default configured by the installer. On a host without Pi, the installer exits before editing the
 profile.
 
 ## Restrict any raw QEngine listener
@@ -224,7 +242,10 @@ For each enabled backend the endpoint reports:
   count, sum, and maximum in milliseconds. Attempts that receive no body
   are excluded from first-byte timings. Queue time is excluded from both.
 - Prompt, output, and total token counts from successful responses with
-  reported usage. Output tokens per second divides the output tokens by
+  reported usage. When present, `prompt_tokens_details.cached_tokens` is
+  summed separately. The snapshot counts known and unknown cache reports
+  and returns a null total until a response reports a value. An explicit
+  zero is a known sample. Output tokens per second divides the output tokens by
   the summed request time for those samples, including prefill. The
   collector observes OpenAI-style SSE data lines up to 256 KiB or a
   non-streamed JSON response up to 1 MiB. Requests can still stream or
@@ -232,3 +253,83 @@ For each enabled backend the endpoint reports:
 
 Telemetry stays in memory. The endpoint does not return credentials,
 prompts, completion text, session IDs, or upstream error bodies.
+
+## Route Qwen3.5-9B separately
+
+The router selects a pool by the exact public model handle. Every backend
+requires an explicit `route` and a `model` for the upstream ID. A backend
+endpoint can belong to one pool. To migrate a Qwen4-only config, set each
+backend's `route` to `qwen4-35b-a3b` and retain its upstream `model`.
+The existing top-level queue settings remain the Qwen4 policy unless
+overridden in `models`. `/v1/models` lists known handles, and `/v1/status`
+labels each backend with its handle.
+
+Pins, queue slots, concurrency selection, and failover stay within a pool.
+The same session ID can have a different pin for each model. Unknown models
+return 404, all slots occupied can return 429, and an unavailable pool returns
+503. Pins and counters reset when the router restarts.
+
+The example below puts the light model handle, context, output limit and backend concurrency in configuration. Use the deployment’s selected model and limits.
+
+| Setting | Value |
+| --- | ---: |
+| Concurrent requests | 2 |
+| Waiting requests | 4 |
+| Queue deadline | 8 seconds |
+| Upstream attempt deadline | 480 seconds |
+| Context enforced by the engine | 65,536 tokens |
+| Output limit | 8,192 tokens |
+
+The attempt deadline includes prefill and streaming. The existing HTTP
+response-header timeout is 180 seconds. Together these leave room for a
+measured cold prefill of about 75 seconds and subsequent generation. On the
+configured pool, the router validates output limits and sends the lower of
+any supplied OpenAI output limits as `max_tokens`. The llama.cpp service
+retains its server-side reasoning budget. Keep its bearer key in a separate
+owner-only file on the router host.
+
+After the router advertises the model, update an idle Pi profile with the
+following commands. The installation retains the existing Qwen4 default
+and provider settings, and updates the affinity extension in the same pass.
+The request hook stamps the session ID on each provider request.
+[Pi provider hook documentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md#before_provider_headers)
+
+```sh
+python3 install-pi-router.py add-model qwen3.5-9b --name "Qwen3.5 9B router" \
+  --context-window 65536 --max-tokens 8192 --thinking-format qwen-chat-template
+pi --model freehold-router/qwen3.5-9b --thinking low
+```
+
+Use the printed snapshot with `install-pi-router.py rollback SNAPSHOT` to
+restore the model list and prior extension. Running the command again is
+idempotent.
+
+During the live check, send both handles with the same session header and
+verify each response header names a backend from the requested pool. Verify
+an unknown handle gets 404. The local suite forces both pools full or down
+independently and verifies no cross-model attempts. For cache verification,
+compare three successive turns from one pinned session with an equally long
+fresh prompt if an engine does not report cached tokens.
+
+## Rotate the client key
+
+Build and validate the new image before an idle maintenance window.
+Generate a fresh owner-only key on the router host. Set `keyFile` to the
+new file and `previousKeyFile` to the old file during migration. Both work
+during this interval. Keep each backend's credential file as configured.
+
+Transfer the new key over an encrypted channel without displaying it.
+On each idle Pi machine, use `install-pi-router.py rotate-key KEY_FILE`
+and verify the profile with a real request. The installer replaces the
+router credential and its file reference, preserving the model list and
+settings. After all clients pass, remove `previousKeyFile` from the router
+config during an idle restart. Verify a request with the retired key gets
+401 and a request with the new key succeeds. Use `retire-profile-key`
+with the retired key's SHA-256 to remove any matching legacy profile copy.
+
+Rollbacks preserve existing symlinks by writing to their targets. New
+snapshots record the original mode and presence of each file. Rollback
+stops when the snapshot is incomplete or the live files have changed. For
+an older snapshot, verify missing entries were absent before passing
+`--legacy-missing-was-absent`. If a rollback predates key rotation, restore
+the approved current credential before using the profile.

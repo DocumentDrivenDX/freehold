@@ -21,3 +21,8 @@ __pycache__/
 
 # Private Qwen4 router runtime files.
 /qwen4-router/local/
+
+# Router container build and private runtime files.
+qwen4-router/runtime/
+qwen4-router/router
+qwen4-router/ca-certificates.crt
