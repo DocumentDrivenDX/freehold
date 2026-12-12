@@ -79,14 +79,14 @@ mkdir -p runtime
 test -s runtime/router.key || openssl rand -hex 32 > runtime/router.key
 cp /etc/ssl/certs/ca-certificates.crt ca-certificates.crt
 CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -ldflags='-s -w' -o router router.go
-docker build -t freehold-qwen4-router:1.1.0 .
+docker build -t freehold-qwen4-router:1.2.0 .
 docker run -d --name freehold-qwen4-router --network host --restart unless-stopped \
   --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
   --security-opt no-new-privileges --cpus 1 --memory 256m --memory-swap 256m \
   --pids-limit 64 --env GOMEMLIMIT=192MiB \
   --log-opt max-size=5m --log-opt max-file=2 \
   --mount "type=bind,src=$PWD/runtime,dst=/run/router,readonly" \
-  freehold-qwen4-router:1.1.0
+  freehold-qwen4-router:1.2.0
 ```
 
 Provision the upstream key files for enabled entries before launching the
@@ -203,3 +203,32 @@ Repeat at 2, 4, and 8 while both shapes pass without errors and every
 request decodes at 60 tokens/sec or faster. Sample GPU memory on the
 inference host during each wave. Set the production cap to the highest
 concurrency that passed both shapes.
+
+## Read backend telemetry
+
+Send `GET /v1/status` with the same bearer key as a chat request. The response
+includes `started_at` and `observed_at`. Counters start over with each router
+process, and intentionally sleeping or powered-off backends appear as down.
+
+For each enabled backend the endpoint reports:
+
+- Up status, last successful model probe, current down interval start, and
+  cumulative unavailable milliseconds including the current interval. Initial
+  startup counts as unavailable until the first successful probe.
+- Probe counts for success, timeout, unreachable, model missing, and other
+  failures such as a rejected key or invalid model catalog response.
+- Chat attempt counts for success, timeout, unreachable, upstream HTTP
+  502–504, and other failures. Each attempted backend gets its own count
+  when a request fails over. Router-only queue rejections are excluded.
+- First upstream body byte and total attempt timings, each with a sample
+  count, sum, and maximum in milliseconds. Attempts that receive no body
+  are excluded from first-byte timings. Queue time is excluded from both.
+- Prompt, output, and total token counts from successful responses with
+  reported usage. Output tokens per second divides the output tokens by
+  the summed request time for those samples, including prefill. The
+  collector observes OpenAI-style SSE data lines up to 256 KiB or a
+  non-streamed JSON response up to 1 MiB. Requests can still stream or
+  receive larger responses while the collector skips the oversized sample.
+
+Telemetry stays in memory. The endpoint does not return credentials,
+prompts, completion text, session IDs, or upstream error bodies.
