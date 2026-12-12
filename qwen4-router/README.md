@@ -1,0 +1,148 @@
+# Qwen4 tailnet router
+
+Run one small Go HTTP proxy container on a dedicated routing host. LiteLLM's
+current documentation describes session affinity as a pre-call check compatible
+with least-busy routing. The proxy here uses Go's standard-library reverse proxy
+to keep chat payloads and event streams intact across different inference
+servers and to make the slot lifetime, behavior when a pinned backend is full,
+and retry boundary explicit. Existing keyed LiteLLM gateways can remain in place.
+
+## Routing
+
+Clients use `qwen4-35b-a3b` at `http://ROUTER_TAILSCALE_IP:18440/v1`
+with a bearer key. The router only exposes the models catalog and chat
+completions. It substitutes the upstream model name in each chat request.
+It flushes SSE as received, including tool and reasoning deltas.
+
+Send a stable `X-Session-Id` for each agent conversation. The first turn uses the
+healthy backend with the lowest fraction of router slots in use, with round robin on ties. Follow-ups return to that backend
+for up to 24 hours of idle time. A full pin returns HTTP 429 and Retry-After
+so a retry can reuse the same cache. A failed pin moves to an available
+backend and stays there. Affinity lives in memory and resets with the container.
+Without a session header, each call is placed independently.
+
+A slot is reserved atomically and held until the upstream response finishes
+or the client disconnects. The cap covers traffic through this router. Leave
+headroom for any traffic that goes directly to a gateway. Start at one routed
+request per backend until simultaneous work is measured with the live setup.
+The models catalog is polled periodically with each backend's bearer key. An
+unreachable backend leaves rotation and rejoins when its model returns to that
+catalog. Connection errors and upstream 502–504 responses can fail over before
+headers reach the client. A stream that breaks after headers reaches the client
+as an interrupted response.
+
+## Placement and rollback
+
+- Router host. Copy the implementation into a dedicated directory on the host.
+  Run the container on the host network. The router process binds only the
+  configured Tailscale address and port.
+  For rollback remove only this container. Keep its config and credentials in the
+  dedicated directory if needed for recovery.
+- First GPU host. Use the existing keyed gateway on TCP 4000 if already reachable
+  over Tailscale. If loopback-only, use a dedicated tailnet TCP listener forwarding
+  to port 4000. Disable only that listener for rollback.
+- Laptop GPU host. Use a dedicated tailnet TCP listener on port 18441 forwarding
+  to the existing keyed loopback gateway on port 4000. For rollback disable only
+  this individual listener. Leave the raw engine and existing clients alone.
+- Local Mac. Use a dedicated user LaunchAgent and a separate oMLX base directory
+  for Qwen4, with a safe memory guard and a single concurrent request. Bind its
+  keyed service to loopback on port 18442. Use a dedicated Tailscale TCP
+  listener on the same port. For rollback disable this listener, then boot out
+  only this LaunchAgent.
+- Fourth host. The example includes a disabled Mac entry. Its owner must grant
+  a private Tailscale path from the router to its keyed model endpoint, for
+  example by sharing the node and granting the needed TCP access. The owner
+  must supply the port, model ID and credential securely, and provide a way to
+  administer the service or start it themselves. Measure it before enabling it.
+
+Use only owner-readable runtime files for `config.json` and keys. Generate the
+router key on the router host and store upstream credentials separately from it.
+Keep the local config in the ignored `local/` directory if working in this
+repository. Tailnet traffic is encrypted by Tailscale.
+
+References for [LiteLLM routing](https://docs.litellm.ai/docs/routing) and
+[Tailscale TCP Serve](https://tailscale.com/docs/reference/tailscale-cli/serve).
+
+## Run the container
+
+Choose a private, owner-only directory on the router host. Copy `router.go`,
+`Dockerfile`, `.dockerignore`, and `config.example.json` into it. Create a
+`runtime/` subdirectory and use the example to write `runtime/config.json`
+with the host's actual Tailscale IP and keyed gateway endpoints. Keep the
+`/run/router/` paths in that config for the read-only container mount.
+
+```sh
+umask 077
+mkdir -p runtime
+test -s runtime/router.key || openssl rand -hex 32 > runtime/router.key
+cp /etc/ssl/certs/ca-certificates.crt ca-certificates.crt
+CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -ldflags='-s -w' -o router router.go
+docker build -t freehold-qwen4-router:1.0.0 .
+docker run -d --name freehold-qwen4-router --network host --restart unless-stopped \
+  --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
+  --security-opt no-new-privileges --cpus 1 --memory 256m --memory-swap 256m \
+  --pids-limit 64 --env GOMEMLIMIT=192MiB \
+  --log-opt max-size=5m --log-opt max-file=2 \
+  --mount "type=bind,src=$PWD/runtime,dst=/run/router,readonly" \
+  freehold-qwen4-router:1.0.0
+```
+
+Provision the upstream key files for enabled entries before launching the
+container. Verify a secured client can reach `/v1/models` and that the same
+request without a key receives HTTP 401. Roll back with
+`docker rm -f freehold-qwen4-router`.
+
+On the laptop, use `tailscale serve --bg --tcp=18441 tcp://127.0.0.1:4000`.
+Roll back this listener with `tailscale serve --tcp=18441 off`.
+
+On macOS, run `python3 install-mac-backend.py /path/to/installed/model`, then
+`tailscale serve --bg --tcp=18442 tcp://127.0.0.1:18442`. The installer creates
+`~/.local/share/freehold-qwen4-backend/backend.key` and stores the same key
+in its private oMLX settings. The default oMLX process memory ceiling is 64 GB,
+with idle unload after five minutes. Roll back with these commands.
+
+```sh
+tailscale serve --tcp=18442 off
+launchctl bootout "gui/$(id -u)/org.freehold.qwen4-backend"
+rm "$HOME/Library/LaunchAgents/org.freehold.qwen4-backend.plist"
+```
+
+## Try the router in Pi
+
+For a separate test profile, set `PI_CODING_AGENT_DIR` to a private directory
+with the following `models.json`. Replace the example address. Set
+`QWEN4_ROUTER_KEY` from the owner-only key file in the environment of the Pi
+process. Pass `-e /path/to/pi-affinity.ts` so Pi 0.66 sends its session ID per
+turn. The extension applies to the `freehold-router` provider.
+
+```json
+{
+  "providers": {
+    "freehold-router": {
+      "baseUrl": "http://ROUTER_TAILSCALE_IP:18440/v1",
+      "api": "openai-completions",
+      "apiKey": "QWEN4_ROUTER_KEY",
+      "models": [
+        {
+          "id": "qwen4-35b-a3b",
+          "name": "Qwen4 router",
+          "reasoning": true,
+          "contextWindow": 32768,
+          "maxTokens": 4096,
+          "compat": {
+            "supportsDeveloperRole": false,
+            "thinkingFormat": "qwen-chat-template",
+            "maxTokensField": "max_tokens"
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+Run the local stand-in suite with `python3 test_router.py`. Run
+`python3 benchmark.py CONFIG PROMPT` from a trusted client with direct and
+routed access. Use an owner-only config copy with key-file paths resolved on
+that client. The benchmark warms each path, alternates direct and routed
+samples, and reports median time to first generated token and decode rate.
