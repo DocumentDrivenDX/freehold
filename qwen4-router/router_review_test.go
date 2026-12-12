@@ -161,6 +161,54 @@ func TestRepeatedGatewayFailureAndProbeThreshold(t *testing.T) {
 	}
 }
 
+func TestLoneSessionMovesAfterConfirmedGatewayFailure(t *testing.T) {
+	var dead atomic.Bool
+	var confirmations atomic.Int32
+	r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var payload struct {
+			MaxTokens int `json:"max_tokens"`
+		}
+		if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
+			t.Error(err)
+		}
+		if payload.MaxTokens == 1 {
+			confirmations.Add(1)
+			if !dead.Load() {
+				fmt.Fprint(w, `{"choices":[{}]}`)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}), http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		fmt.Fprint(w, `{"choices":[{}]}`)
+	}))
+	b := r.backends[0]
+	for range gatewayFailureThreshold {
+		r.ServeHTTP(httptest.NewRecorder(), chatReq("only-session"))
+	}
+	r.probe(b)
+	if !b.healthy || confirmations.Load() != 1 {
+		t.Fatal("successful confirmation should keep the pin's backend available")
+	}
+	r.probe(b)
+	if confirmations.Load() != 1 {
+		t.Fatal("a cleared streak should not trigger another inference probe")
+	}
+	dead.Store(true)
+	for range gatewayFailureThreshold {
+		r.ServeHTTP(httptest.NewRecorder(), chatReq("only-session"))
+	}
+	if !b.healthy {
+		t.Fatal("one session demoted its backend without confirmation")
+	}
+	r.probe(b)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, chatReq("only-session"))
+	if b.healthy || confirmations.Load() != 2 || w.Code != 200 || w.Header().Get("X-Qwen-Backend") != "1" {
+		t.Fatal("confirmed dead gateway did not move the lone session to the healthy backend")
+	}
+}
+
 func waitAttempt(t *testing.T, r *router) {
 	t.Helper()
 	start := time.Now()

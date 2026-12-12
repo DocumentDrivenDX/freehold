@@ -365,6 +365,9 @@ func (r *router) probe(b *backend) {
 	r.mu.Lock()
 	generation := b.generation
 	cooldown := b.cooldownUntil
+	lastFailure := b.lastGatewayFailure
+	confirmGateway := cooldown.IsZero() && b.gatewayFailures >= gatewayFailureThreshold &&
+		b.active == 0 && time.Since(lastFailure) <= gatewayFailureWindow
 	r.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -396,8 +399,11 @@ func (r *router) probe(b *backend) {
 	if response != nil {
 		response.Body.Close()
 	}
-	if result == succeeded && !cooldown.IsZero() && !time.Now().Before(cooldown) {
-		result = r.probeGatewayEngine(b)
+	recoverGateway := !cooldown.IsZero() && !time.Now().Before(cooldown)
+	confirmGateway = confirmGateway && result == succeeded
+	var gatewayFailed bool
+	if result == succeeded && (recoverGateway || confirmGateway) {
+		result, gatewayFailed = r.probeGatewayEngine(b)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -409,15 +415,32 @@ func (r *router) probe(b *backend) {
 	if b.generation != generation {
 		return
 	}
+	if confirmGateway {
+		// Discard evidence superseded by concurrent chat results. A probe
+		// timeout can mean the engine is busy, so require an explicit 5xx.
+		if b.gatewayFailures < gatewayFailureThreshold || b.lastGatewayFailure != lastFailure {
+			return
+		}
+		b.gatewayFailures = 0
+		b.diverseFailures = false
+		b.probeFailures = 0
+		if gatewayFailed {
+			b.cooldownUntil = time.Now().Add(gatewayFailureWindow)
+			b.generation++
+			r.setHealth(b, false)
+			r.models[b.Route].notify()
+		}
+		return
+	}
 	if healthy {
 		b.probeFailures = 0
-		if !cooldown.IsZero() && !time.Now().Before(cooldown) {
+		if recoverGateway {
 			b.cooldownUntil = time.Time{}
 			b.gatewayFailures = 0
 			b.diverseFailures = false
 		}
 	} else {
-		if !cooldown.IsZero() && !time.Now().Before(cooldown) {
+		if recoverGateway {
 			b.cooldownUntil = time.Now().Add(gatewayFailureWindow)
 		}
 		b.probeFailures++
@@ -433,8 +456,8 @@ func (r *router) probe(b *backend) {
 }
 
 // A catalogue can stay healthy when the gateway's engine is down. Check
-// the actual inference path only when deciding whether to end a cooldown.
-func (r *router) probeGatewayEngine(b *backend) outcome {
+// the actual inference path to confirm failure or recovery.
+func (r *router) probeGatewayEngine(b *backend) (outcome, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	body, _ := json.Marshal(map[string]any{
@@ -443,28 +466,32 @@ func (r *router) probeGatewayEngine(b *backend) outcome {
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.base.JoinPath("chat", "completions").String(), bytes.NewReader(body))
 	if err != nil {
-		return otherFailure
+		return otherFailure, false
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+b.key)
 	resp, err := r.transport.RoundTrip(req)
 	if err != nil {
-		return failureOutcome(err)
+		return failureOutcome(err), false
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return otherFailure
+		return otherFailure, isGatewayFailure(resp.StatusCode)
 	}
 	var completion struct {
 		Choices []json.RawMessage
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&completion); err != nil {
-		return failureOutcome(err)
+		return failureOutcome(err), false
 	}
 	if len(completion.Choices) == 0 {
-		return otherFailure
+		return otherFailure, false
 	}
-	return succeeded
+	return succeeded, false
+}
+
+func isGatewayFailure(status int) bool {
+	return status == http.StatusInternalServerError || status >= 502 && status <= 504
 }
 
 func (r *router) maintain() {
@@ -586,8 +613,7 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 			pr.Out.ContentLength = int64(len(body))
 		},
 		ModifyResponse: func(resp *http.Response) error {
-			gatewayFailed = resp.StatusCode == http.StatusInternalServerError ||
-				resp.StatusCode >= 502 && resp.StatusCode <= 504
+			gatewayFailed = isGatewayFailure(resp.StatusCode)
 			if resp.StatusCode >= 502 && resp.StatusCode <= 504 {
 				result = upstreamUnavailable
 				return errors.New("backend unavailable")
