@@ -33,8 +33,9 @@ type backendConfig struct {
 }
 
 type config struct {
-	Listen, KeyFile string
-	Backends        []backendConfig
+	Listen, KeyFile            string
+	QueueLimit, QueueTimeoutMS int
+	Backends                   []backendConfig
 }
 
 type backend struct {
@@ -58,6 +59,9 @@ type router struct {
 	mu        sync.Mutex
 	pins      map[string]pin
 	next      int
+	changed   chan struct{}
+	waiting   chan struct{}
+	queueWait time.Duration
 }
 
 func readKey(path string) (string, error) {
@@ -84,9 +88,16 @@ func newRouter(cfg config) (*router, error) {
 	if err != nil {
 		return nil, fmt.Errorf("router key: %w", err)
 	}
+	if cfg.QueueLimit < 0 || cfg.QueueLimit > 8 || cfg.QueueTimeoutMS < 0 || cfg.QueueTimeoutMS > 10000 ||
+		(cfg.QueueLimit == 0) != (cfg.QueueTimeoutMS == 0) {
+		return nil, errors.New("queue requires both a limit of 1–8 requests and a timeout of 1–10000 ms, or zero for both")
+	}
 	r := &router{
-		key:  key,
-		pins: make(map[string]pin),
+		key:       key,
+		pins:      make(map[string]pin),
+		changed:   make(chan struct{}),
+		waiting:   make(chan struct{}, cfg.QueueLimit),
+		queueWait: time.Duration(cfg.QueueTimeoutMS) * time.Millisecond,
 		transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 2 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			TLSHandshakeTimeout:   3 * time.Second,
@@ -122,10 +133,53 @@ func newRouter(cfg config) (*router, error) {
 	return r, nil
 }
 
-func (r *router) acquire(session string, attempted map[*backend]bool) (*backend, int) {
+func (r *router) tryAcquire(session string, attempted map[*backend]bool) (*backend, int, <-chan struct{}) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	b, status := r.acquire(session, attempted)
+	return b, status, r.changed
+}
 
+func (r *router) waitForSlot(ctx context.Context, session string, attempted map[*backend]bool, deadline time.Time) (*backend, int) {
+	b, status, changed := r.tryAcquire(session, attempted)
+	if status != http.StatusTooManyRequests || !time.Now().Before(deadline) {
+		return b, status
+	}
+
+	select {
+	case r.waiting <- struct{}{}:
+		defer func() { <-r.waiting }()
+	default:
+		return nil, http.StatusTooManyRequests
+	}
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, http.StatusTooManyRequests
+		case <-timer.C:
+			return nil, http.StatusTooManyRequests
+		case <-changed:
+			if ctx.Err() != nil || !time.Now().Before(deadline) {
+				return nil, http.StatusTooManyRequests
+			}
+			b, status, changed = r.tryAcquire(session, attempted)
+			if status != http.StatusTooManyRequests {
+				return b, status
+			}
+		}
+	}
+}
+
+// acquire and notify require r.mu. Capturing the change channel under the
+// same lock as admission prevents a release from being missed by a waiter.
+func (r *router) notify() {
+	close(r.changed)
+	r.changed = make(chan struct{})
+}
+
+func (r *router) acquire(session string, attempted map[*backend]bool) (*backend, int) {
 	now := time.Now()
 	if old, ok := r.pins[session]; ok && now.Sub(old.touched) < pinTTL && old.backend.healthy && !attempted[old.backend] {
 		r.pins[session] = pin{old.backend, now}
@@ -199,8 +253,9 @@ func (r *router) probe(b *backend) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if b.generation == generation {
+	if b.generation == generation && b.healthy != healthy {
 		r.setHealth(b, healthy)
+		r.notify()
 	}
 }
 
@@ -248,6 +303,7 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 			b.generation++
 			r.setHealth(b, false)
 		}
+		r.notify()
 	}()
 	payload["model"], _ = json.Marshal(b.Model)
 	body, _ := json.Marshal(payload)
@@ -317,12 +373,16 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	attempted := make(map[*backend]bool)
+	queueDeadline := time.Now().Add(r.queueWait)
 	for range r.backends {
 		if req.Context().Err() != nil {
 			return
 		}
-		b, status := r.acquire(session, attempted)
+		b, status := r.waitForSlot(req.Context(), session, attempted, queueDeadline)
 		if b == nil {
+			if req.Context().Err() != nil {
+				return
+			}
 			apiError(w, status, "no backend slot available")
 			return
 		}
