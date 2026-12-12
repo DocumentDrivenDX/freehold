@@ -31,8 +31,11 @@ The models catalog is polled with each backend's bearer key. A failed
 dial, including a dial timeout, or two consecutive failed probes take a
 backend out of rotation. Three HTTP 500 or 502–504 responses across at least
 two sessions, with no intervening success or 30-second gap, give the backend
-a 30-second cooldown. After cooldown, both the model catalogue and a tiny
-authenticated inference must work before rejoin.
+a 30-second cooldown. Three failures from one session trigger a tiny
+authenticated inference probe when the backend has no active routed chats.
+The router starts cooldown if that probe also returns 500 or 502–504.
+After cooldown, both the model catalogue and the inference probe must
+work before rejoin.
 
 A failed dial or upstream 502–504 can use one alternate before headers.
 An alternate after a transient gateway error preserves a healthy original
@@ -93,14 +96,14 @@ mkdir -p runtime
 test -s runtime/router.key || openssl rand -hex 32 > runtime/router.key
 cp /etc/ssl/certs/ca-certificates.crt ca-certificates.crt
 CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -ldflags='-s -w' -o router router.go
-docker build -t freehold-qwen4-router:1.2.0 .
+docker build -t freehold-qwen4-router:1.3.0 .
 docker run -d --name freehold-qwen4-router --network host --restart unless-stopped \
   --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
   --security-opt no-new-privileges --cpus 1 --memory 256m --memory-swap 256m \
   --pids-limit 64 --env GOMEMLIMIT=192MiB \
   --log-opt max-size=5m --log-opt max-file=2 \
   --mount "type=bind,src=$PWD/runtime,dst=/run/router,readonly" \
-  freehold-qwen4-router:1.2.0
+  freehold-qwen4-router:1.3.0
 ```
 
 Provision the upstream key files for enabled entries before launching the
@@ -325,7 +328,8 @@ Build and validate the new image and configuration with
 `router --check-config CONFIG.json` before an idle maintenance window.
 Deploy first with the existing key. Verify health and chat requests before
 changing credentials. Keep a mode-0600 copy of the exact legacy config
-known to start on the old image.
+known to start on the old image. Preserve the legacy image tag and image ID
+before building the release under a new tag.
 
 Generate a fresh owner-only key on the router host. Before migrating Pi
 clients, make a separate rollback config from that legacy copy by replacing
@@ -336,7 +340,10 @@ continues to authenticate migrated clients.
 
 On the new image, set `keyFile` to the new file and `previousKeyFile` to the
 old file during migration. Check the config again before restart. Both keys
-work during this interval.
+work during this interval. While clients are split between keys, keep a
+known-good dual-key image and config for rollback. Version 1.2.0 accepts
+one key, so a rollback to that version is available after every client has
+switched to the new key, or before the first client switches.
 
 Transfer the new key over an encrypted channel without displaying it.
 On each idle Pi machine, use `install-pi-router.py rotate-key KEY_FILE`
