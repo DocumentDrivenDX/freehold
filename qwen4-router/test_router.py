@@ -1,6 +1,7 @@
 """End-to-end checks against two OpenAI-compatible stand-ins."""
 
 import concurrent.futures
+import contextlib
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -23,7 +24,8 @@ class StandIn(BaseHTTPRequestHandler):
             return
         self.send_response(200 if self.server.healthy else 503)
         self.end_headers()
-        self.wfile.write(json.dumps({"data": [{"id": self.server.model}]}).encode())
+        model = "absent" if self.server.model_missing else self.server.model
+        self.wfile.write(json.dumps({"data": [{"id": model}]}).encode())
 
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -38,6 +40,7 @@ class StandIn(BaseHTTPRequestHandler):
         self.send_response(200)
         if not payload.get("stream"):
             self.end_headers()
+            payload["usage"] = {"prompt_tokens": 6, "completion_tokens": 3, "total_tokens": 9}
             self.wfile.write(json.dumps(payload).encode())
             return
 
@@ -48,6 +51,7 @@ class StandIn(BaseHTTPRequestHandler):
         self.server.unblock.wait(10)
         self.wfile.write(
             b'data: {"choices":[{"delta":{"tool_calls":[{"function":{"name":"lookup"}}]}}]}\n\n'
+            b'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":5,"total_tokens":17}}\n\n'
             b'data: [DONE]\n\n'
         )
 
@@ -68,6 +72,7 @@ class RouterTest(unittest.TestCase):
                 self.addCleanup(server.shutdown)
                 server.model = f"upstream-{name}"
                 server.healthy = True
+                server.model_missing = False
                 server.fail_next = False
                 server.unblock = threading.Event()
                 self.addCleanup(server.unblock.set)
@@ -117,6 +122,20 @@ class RouterTest(unittest.TestCase):
         )
         return conn.getresponse()
 
+    def status(self, authenticate=True):
+        with contextlib.closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)) as conn:
+            headers = {"Authorization": "Bearer fake-client-key"} if authenticate else {}
+            conn.request("GET", "/v1/status", headers=headers)
+            response = conn.getresponse()
+            payload = response.read()
+            if not authenticate:
+                self.assertEqual(401, response.status)
+                self.assertNotIn(b"backends", payload)
+                return None
+            self.assertEqual(200, response.status)
+            self.assertEqual("no-store", response.getheader("Cache-Control"))
+            return json.loads(payload)
+
     def normal(self, session):
         response = self.request(session)
         self.assertEqual(200, response.status)
@@ -127,6 +146,8 @@ class RouterTest(unittest.TestCase):
         return response.getheader("X-Qwen-Backend")
 
     def exercise(self, backends, log_path):
+        self.status(authenticate=False)
+        initial_status = self.status()
         self.assertEqual(401, self.request(authenticate=False).status)
         self.assertEqual("first", self.normal("pinned"))
         self.assertEqual("second", self.normal("other"))
@@ -169,12 +190,31 @@ class RouterTest(unittest.TestCase):
         self.assertEqual("first", self.normal("recovered"))
         self.assertEqual("second", self.normal("pinned"))
 
-        backends[0].healthy = False
+        backends[0].model_missing = True
         self.wait_for(lambda: log_path.read_text().count("first healthy=false") == 2)
         self.assertEqual("second", self.normal("recovered"))
         backends[1].healthy = False
         self.wait_for(lambda: "second healthy=false" in log_path.read_text())
         self.assertEqual(503, self.request("unavailable").status)
+
+        status = self.status()
+        self.assertEqual(initial_status["started_at"], status["started_at"])
+        self.assertGreater(status["observed_at"], status["started_at"])
+        first, second = status["backends"]
+        self.assertFalse(first["up"])
+        self.assertIsNotNone(first["last_successful_probe"])
+        self.assertIsNotNone(first["down_since"])
+        self.assertGreater(first["unavailable_ms"], 0)
+        self.assertGreater(first["probes"]["model_missing"], 0)
+        self.assertGreater(second["probes"]["other_failure"], 0)
+        self.assertEqual(1, first["chat_attempts"]["upstream_502_504"])
+        self.assertEqual(first["chat_attempts"]["success"], first["first_response_byte"]["samples"])
+        self.assertEqual(sum(first["chat_attempts"].values()), first["total_duration"]["samples"])
+        self.assertGreater(first["total_duration"]["max_ms"], 100)
+        self.assertEqual(first["chat_attempts"]["success"], first["usage"]["samples"])
+        self.assertEqual(3 * first["usage"]["samples"] + 2, first["usage"]["output_tokens"])
+        self.assertGreater(first["usage"]["output_tokens_per_second"], 0)
+        self.assertNotIn("fake-upstream-key", json.dumps(status))
 
 
 if __name__ == "__main__":
