@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -61,12 +62,32 @@ func TestTimeoutDoesNotRetryOrDemote(t *testing.T) {
 		_, _ = io.Copy(io.Discard, req.Body)
 		<-req.Context().Done()
 	}), http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) { second.Add(1) }))
-	r.transport = r.transport.Clone()
-	r.transport.ResponseHeaderTimeout = 75 * time.Millisecond
+	r.models[modelID].transport.ResponseHeaderTimeout = 75 * time.Millisecond
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, chatReq("slow"))
 	if w.Code != 504 || second.Load() != 0 || !r.backends[0].healthy {
 		t.Fatal("header timeout retried or demoted the backend")
+	}
+}
+
+func TestDialTimeoutFailsOver(t *testing.T) {
+	r, _ := testRouter(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("timed-out dial reached the backend")
+	}), http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	transport := r.models[modelID].transport
+	dial := transport.DialContext
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if address == r.backends[0].base.Host {
+			return nil, &net.OpError{Op: "dial", Net: network, Err: context.DeadlineExceeded}
+		}
+		return dial(ctx, network, address)
+	}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, chatReq("sleeping"))
+	if w.Code != 200 || w.Header().Get("X-Qwen-Backend") != "1" || r.backends[0].healthy {
+		t.Fatal("timed-out dial did not fail over and demote")
 	}
 }
 
@@ -90,26 +111,45 @@ func TestBadRequestDoesNotPoisonPool(t *testing.T) {
 			t.Fatal("a single request made a backend unavailable")
 		}
 	}
+	if r.models[modelID].pins["bad"].backend != r.backends[0] {
+		t.Fatal("transient alternate changed a healthy pin")
+	}
 }
 
-func TestRepeatedGateway500AndProbeThreshold(t *testing.T) {
+func TestRepeatedGatewayFailureAndProbeThreshold(t *testing.T) {
+	var engineStatus atomic.Int32
+	engineStatus.Store(http.StatusInternalServerError)
 	r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
+		status := int(engineStatus.Load())
+		w.WriteHeader(status)
+		if status == http.StatusOK {
+			fmt.Fprint(w, `{"choices":[{}]}`)
+		}
 	}))
 	b := r.backends[0]
-	for i := 0; i < gatewayFailureThreshold; i++ {
-		r.ServeHTTP(httptest.NewRecorder(), chatReq("gateway"))
+	for range gatewayFailureThreshold {
+		r.ServeHTTP(httptest.NewRecorder(), chatReq("one-session"))
 	}
+	if !b.healthy {
+		t.Fatal("one session opened the gateway circuit")
+	}
+	engineStatus.Store(http.StatusBadGateway)
+	r.ServeHTTP(httptest.NewRecorder(), chatReq("second-session"))
 	r.probe(b)
 	if b.healthy {
 		t.Fatal("catalogue success bypassed the gateway circuit breaker")
 	}
 	b.cooldownUntil = time.Now().Add(-time.Second)
 	r.probe(b)
-	if !b.healthy {
-		t.Fatal("successful probe did not restore a cooled-down backend")
+	if b.healthy {
+		t.Fatal("catalogue success restored a backend with a dead engine")
 	}
-	// A reachable but incorrect catalogue is a probe failure, not a dial error.
+	engineStatus.Store(http.StatusOK)
+	b.cooldownUntil = time.Now().Add(-time.Second)
+	r.probe(b)
+	if !b.healthy {
+		t.Fatal("successful inference probe did not restore a cooled-down backend")
+	}
 	b.Model = "different"
 	r.probe(b)
 	if !b.healthy {
@@ -141,11 +181,14 @@ func TestStalledUpstreamReleasesSlotAfterHeaders(t *testing.T) {
 	r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		_, _ = io.Copy(io.Discard, req.Body)
 		w.Header().Set("Content-Type", "text/event-stream")
+		w.(http.Flusher).Flush()
+		time.Sleep(140 * time.Millisecond)
 		fmt.Fprintln(w, "data: {}")
 		w.(http.Flusher).Flush()
 		<-req.Context().Done()
 	}), http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) { secondary.Add(1) }))
 	r.upstreamIdle = 75 * time.Millisecond
+	r.models[modelID].firstOutputTimeout = 600 * time.Millisecond
 	s := httptest.NewServer(r)
 	defer s.Close()
 	req := chatReq("stall")
@@ -156,8 +199,9 @@ func TestStalledUpstreamReleasesSlotAfterHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	if _, err := io.ReadAll(resp.Body); err == nil {
-		t.Fatal("incomplete stream appeared successful")
+	data, err := io.ReadAll(resp.Body)
+	if err == nil || !bytes.Contains(data, []byte("data: {}")) {
+		t.Fatal("expected the slow first output followed by a stalled stream error")
 	}
 	waitAttempt(t, r)
 	if secondary.Load() != 0 || !r.backends[0].healthy {
@@ -236,6 +280,12 @@ func TestBufferedAdmissionAndDualKey(t *testing.T) {
 		}
 	}
 
+	cfg.QueueLimit, cfg.QueueTimeoutMS = 1, 100
+	cfg.Models = map[string]modelConfig{modelID: {MaxOutputTokens: 8192}}
+	if _, err := newRouter(cfg); err == nil {
+		t.Fatal("allowed an explicit model to silently discard the legacy queue")
+	}
+	cfg.Models = nil
 	cfg.Backends[0].Route = ""
 	if _, err := newRouter(cfg); err == nil {
 		t.Fatal("accepted a backend without a route")

@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 PROVIDER = "freehold-router"
 MODEL = "qwen4-35b-a3b"
-QWEN4_CONTEXT = 131072
+QWEN4_CONTEXT = 114688
 QWEN4_OUTPUT = 8192
 KEY_NAME = "freehold-router.key"
 FILES = ("models.json", "settings.json", "extensions/freehold-router.ts", KEY_NAME)
@@ -254,8 +254,11 @@ def retire_profile_key(profile, expected_digest):
     if hashlib.sha256(key).hexdigest() != expected_digest:
         raise ValueError("legacy profile credential does not match the retired key")
     provider = load_json(profile / "models.json").get("providers", {}).get(PROVIDER, {})
-    if provider.get("apiKey") != "!cat -- " + shlex.quote(str(local_state(profile) / KEY_NAME)):
+    current = local_state(profile) / KEY_NAME
+    if provider.get("apiKey") != "!cat -- " + shlex.quote(str(current)):
         raise ValueError("Pi does not yet use the credential in owner-only local state")
+    if hashlib.sha256(read_router_key(current)).hexdigest() == expected_digest:
+        raise ValueError("the private credential has not been rotated")
     path.unlink()
     print("Removed the retired profile credential.")
 

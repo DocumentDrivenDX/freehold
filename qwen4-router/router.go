@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -42,6 +43,8 @@ type backendConfig struct {
 type modelConfig struct {
 	QueueLimit, QueueTimeoutMS int
 	RequestTimeoutSeconds      int
+	HeaderTimeoutSeconds       int
+	FirstOutputTimeoutSeconds  int
 	MaxOutputTokens            int
 	ContextWindow              int
 }
@@ -55,16 +58,18 @@ type config struct {
 
 type backend struct {
 	backendConfig
-	base               *url.URL
-	key                string
-	healthy            bool
-	generation         uint64
-	active             int
-	probeFailures      int
-	gatewayFailures    int
-	lastGatewayFailure time.Time
-	cooldownUntil      time.Time
-	telemetry          backendTelemetry
+	base                *url.URL
+	key                 string
+	healthy             bool
+	generation          uint64
+	active              int
+	probeFailures       int
+	gatewayFailures     int
+	lastGatewayFailure  time.Time
+	firstFailureSession [32]byte
+	diverseFailures     bool
+	cooldownUntil       time.Time
+	telemetry           backendTelemetry
 }
 
 type pin struct {
@@ -73,15 +78,18 @@ type pin struct {
 }
 
 type modelRoute struct {
-	backends        []*backend
-	pins            map[string]pin
-	next            int
-	changed         chan struct{}
-	waiting         chan struct{}
-	queueWait       time.Duration
-	requestTimeout  time.Duration
-	maxOutputTokens int
-	contextWindow   int
+	backends           []*backend
+	pins               map[string]pin
+	next               int
+	changed            chan struct{}
+	waiting            chan struct{}
+	queueWait          time.Duration
+	requestTimeout     time.Duration
+	firstOutputTimeout time.Duration
+	headerTimeout      time.Duration
+	transport          *http.Transport
+	maxOutputTokens    int
+	contextWindow      int
 }
 
 type router struct {
@@ -120,11 +128,22 @@ func newModelRoute(cfg modelConfig) (*modelRoute, error) {
 		(cfg.QueueLimit == 0) != (cfg.QueueTimeoutMS == 0) {
 		return nil, errors.New("queue requires both a limit of 1–8 requests and a timeout of 1–10000 ms, or zero for both")
 	}
-	if cfg.RequestTimeoutSeconds < 0 || cfg.RequestTimeoutSeconds > 3600 || cfg.MaxOutputTokens < 0 ||
+	if cfg.HeaderTimeoutSeconds < 0 || cfg.HeaderTimeoutSeconds > 3600 ||
+		cfg.FirstOutputTimeoutSeconds < 0 || cfg.FirstOutputTimeoutSeconds > 3600 ||
+		cfg.RequestTimeoutSeconds < 0 || cfg.RequestTimeoutSeconds > 3600 || cfg.MaxOutputTokens < 0 ||
 		cfg.ContextWindow < 0 || (cfg.ContextWindow > 0 && cfg.MaxOutputTokens >= cfg.ContextWindow) {
 		return nil, errors.New("invalid request timeout or token limits")
 	}
+	headerTimeout := 360 * time.Second
+	if cfg.HeaderTimeoutSeconds > 0 {
+		headerTimeout = time.Duration(cfg.HeaderTimeoutSeconds) * time.Second
+	}
+	firstOutputTimeout := 360 * time.Second
+	if cfg.FirstOutputTimeoutSeconds > 0 {
+		firstOutputTimeout = time.Duration(cfg.FirstOutputTimeoutSeconds) * time.Second
+	}
 	return &modelRoute{
+		headerTimeout: headerTimeout, firstOutputTimeout: firstOutputTimeout,
 		pins: make(map[string]pin), changed: make(chan struct{}),
 		waiting: make(chan struct{}, cfg.QueueLimit), queueWait: time.Duration(cfg.QueueTimeoutMS) * time.Millisecond,
 		requestTimeout: time.Duration(cfg.RequestTimeoutSeconds) * time.Second, maxOutputTokens: cfg.MaxOutputTokens,
@@ -158,7 +177,7 @@ func newRouter(cfg config) (*router, error) {
 		transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 2 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			TLSHandshakeTimeout:   3 * time.Second,
-			ResponseHeaderTimeout: 3 * time.Minute,
+			ResponseHeaderTimeout: 6 * time.Minute,
 			IdleConnTimeout:       10 * time.Second,
 			MaxIdleConnsPerHost:   16,
 			DisableCompression:    true,
@@ -172,6 +191,9 @@ func newRouter(cfg config) (*router, error) {
 		r.models[modelID] = route
 	}
 	for model, policy := range cfg.Models {
+		if model == modelID && (cfg.QueueLimit != 0 || cfg.QueueTimeoutMS != 0) {
+			return nil, errors.New("configure the Qwen4 queue in either models or the top-level settings")
+		}
 		if model == "" || len(model) > 256 || strings.TrimSpace(model) != model {
 			return nil, errors.New("invalid model handle")
 		}
@@ -180,6 +202,10 @@ func newRouter(cfg config) (*router, error) {
 			return nil, fmt.Errorf("model %s: %w", model, err)
 		}
 		r.models[model] = route
+	}
+	for _, route := range r.models {
+		route.transport = r.transport.Clone()
+		route.transport.ResponseHeaderTimeout = route.headerTimeout
 	}
 	names := make(map[string]bool)
 	endpoints := make(map[string]string)
@@ -277,13 +303,17 @@ func (route *modelRoute) notify() {
 
 func (route *modelRoute) acquire(session string, attempted map[*backend]bool) (*backend, int) {
 	now := time.Now()
-	if old, ok := route.pins[session]; ok && now.Sub(old.touched) < pinTTL && old.backend.healthy && !attempted[old.backend] {
+	old, pinned := route.pins[session]
+	keepPin := pinned && now.Sub(old.touched) < pinTTL && old.backend.healthy
+	if keepPin {
 		route.pins[session] = pin{old.backend, now}
-		if old.backend.active >= old.backend.Limit {
-			return nil, http.StatusTooManyRequests
+		if !attempted[old.backend] {
+			if old.backend.active >= old.backend.Limit {
+				return nil, http.StatusTooManyRequests
+			}
+			old.backend.active++
+			return old.backend, 0
 		}
-		old.backend.active++
-		return old.backend, 0
 	}
 
 	var best *backend
@@ -306,8 +336,8 @@ func (route *modelRoute) acquire(session string, attempted map[*backend]bool) (*
 		}
 		return nil, http.StatusServiceUnavailable
 	}
-	if session != "" {
-		if _, exists := route.pins[session]; !exists && len(route.pins) >= maxPins {
+	if session != "" && !keepPin {
+		if !pinned && len(route.pins) >= maxPins {
 			return nil, http.StatusTooManyRequests
 		}
 		route.pins[session] = pin{best, now}
@@ -334,6 +364,7 @@ func (r *router) setHealth(b *backend, healthy bool) {
 func (r *router) probe(b *backend) {
 	r.mu.Lock()
 	generation := b.generation
+	cooldown := b.cooldownUntil
 	r.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -363,7 +394,10 @@ func (r *router) probe(b *backend) {
 		}
 	}
 	if response != nil {
-		defer response.Body.Close()
+		response.Body.Close()
+	}
+	if result == succeeded && !cooldown.IsZero() && !time.Now().Before(cooldown) {
+		result = r.probeGatewayEngine(b)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -377,7 +411,15 @@ func (r *router) probe(b *backend) {
 	}
 	if healthy {
 		b.probeFailures = 0
+		if !cooldown.IsZero() && !time.Now().Before(cooldown) {
+			b.cooldownUntil = time.Time{}
+			b.gatewayFailures = 0
+			b.diverseFailures = false
+		}
 	} else {
+		if !cooldown.IsZero() && !time.Now().Before(cooldown) {
+			b.cooldownUntil = time.Now().Add(gatewayFailureWindow)
+		}
 		b.probeFailures++
 		if b.probeFailures < probeFailureThreshold {
 			return
@@ -388,6 +430,41 @@ func (r *router) probe(b *backend) {
 		r.setHealth(b, healthy)
 		r.models[b.Route].notify()
 	}
+}
+
+// A catalogue can stay healthy when the gateway's engine is down. Check
+// the actual inference path only when deciding whether to end a cooldown.
+func (r *router) probeGatewayEngine(b *backend) outcome {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	body, _ := json.Marshal(map[string]any{
+		"model": b.Model, "messages": []map[string]string{{"role": "user", "content": "Say OK."}},
+		"max_tokens": 1, "chat_template_kwargs": map[string]bool{"enable_thinking": false},
+	})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.base.JoinPath("chat", "completions").String(), bytes.NewReader(body))
+	if err != nil {
+		return otherFailure
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+b.key)
+	resp, err := r.transport.RoundTrip(req)
+	if err != nil {
+		return failureOutcome(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return otherFailure
+	}
+	var completion struct {
+		Choices []json.RawMessage
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&completion); err != nil {
+		return failureOutcome(err)
+	}
+	if len(completion.Choices) == 0 {
+		return otherFailure
+	}
+	return succeeded
 }
 
 func (r *router) maintain() {
@@ -429,9 +506,10 @@ func apiError(w http.ResponseWriter, status int, message string) {
 
 func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, payload map[string]json.RawMessage) (retry bool) {
 	start := time.Now()
+	route := r.models[b.Route]
 	clientContext := req.Context()
 	ctx := clientContext
-	if timeout := r.models[b.Route].requestTimeout; timeout != 0 {
+	if timeout := route.requestTimeout; timeout != 0 {
 		var cancelTimeout context.CancelFunc
 		ctx, cancelTimeout = context.WithTimeout(ctx, timeout)
 		defer cancelTimeout()
@@ -441,7 +519,13 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 	req = req.WithContext(ctx)
 	result := otherFailure
 	var connectionFailed, gatewayFailed bool
-	observed := responseObservation{readTimeout: r.upstreamIdle, cancel: cancel}
+	firstOutput := time.AfterFunc(time.Until(start.Add(route.firstOutputTimeout)), func() {
+		cancel(context.DeadlineExceeded)
+	})
+	defer firstOutput.Stop()
+	observed := responseObservation{
+		readTimeout: r.upstreamIdle, firstOutputTimer: firstOutput, cancel: cancel,
+	}
 	deadlines := &writeDeadline{ResponseWriter: w, timeout: r.clientWriteIdle}
 	defer func() {
 		observed.parse()
@@ -462,15 +546,20 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 		b.active--
 		if result == succeeded {
 			b.gatewayFailures = 0
+			b.diverseFailures = false
 		}
 		if gatewayFailed {
 			now := time.Now()
-			if now.Sub(b.lastGatewayFailure) > gatewayFailureWindow {
+			session := sha256.Sum256([]byte(req.Header.Get("X-Session-Id")))
+			if b.gatewayFailures == 0 || now.Sub(b.lastGatewayFailure) > gatewayFailureWindow {
 				b.gatewayFailures = 0
+				b.firstFailureSession = session
+				b.diverseFailures = false
 			}
+			b.diverseFailures = b.diverseFailures || b.firstFailureSession != session
 			b.gatewayFailures++
 			b.lastGatewayFailure = now
-			if b.gatewayFailures >= gatewayFailureThreshold {
+			if b.gatewayFailures >= gatewayFailureThreshold && b.diverseFailures {
 				b.cooldownUntil = now.Add(gatewayFailureWindow)
 				b.generation++
 				r.setHealth(b, false)
@@ -485,7 +574,7 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 	payload["model"], _ = json.Marshal(b.Model)
 	body, _ := json.Marshal(payload)
 	proxy := httputil.ReverseProxy{
-		Transport:     r.transport,
+		Transport:     route.transport,
 		FlushInterval: -1,
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.Header = make(http.Header)
@@ -497,7 +586,8 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 			pr.Out.ContentLength = int64(len(body))
 		},
 		ModifyResponse: func(resp *http.Response) error {
-			gatewayFailed = resp.StatusCode == http.StatusInternalServerError
+			gatewayFailed = resp.StatusCode == http.StatusInternalServerError ||
+				resp.StatusCode >= 502 && resp.StatusCode <= 504
 			if resp.StatusCode >= 502 && resp.StatusCode <= 504 {
 				result = upstreamUnavailable
 				return errors.New("backend unavailable")
@@ -523,9 +613,9 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 				return
 			}
 			var op *net.OpError
-			connectionFailed = result == unreachable && errors.As(err, &op) && op.Op == "dial"
+			connectionFailed = errors.As(err, &op) && op.Op == "dial"
 			retry = connectionFailed || result == upstreamUnavailable
-			if result == timedOut {
+			if !retry && result == timedOut {
 				apiError(w, http.StatusGatewayTimeout, "backend timed out before sending headers")
 			} else if !retry {
 				apiError(w, http.StatusBadGateway, "backend could not send a response")
@@ -865,24 +955,28 @@ type tokenUsage struct {
 
 type responseObservation struct {
 	io.ReadCloser
-	stream      bool
-	readTimeout time.Duration
-	cancel      context.CancelCauseFunc
-	first       time.Time
-	readErr     error
-	streamError bool
-	usage       *tokenUsage
-	cached      *uint64
-	buffer      []byte
-	skip        bool
+	stream           bool
+	readTimeout      time.Duration
+	firstOutputTimer *time.Timer
+	cancel           context.CancelCauseFunc
+	first            time.Time
+	readErr          error
+	streamError      bool
+	usage            *tokenUsage
+	cached           *uint64
+	buffer           []byte
+	skip             bool
 }
 
 func (o *responseObservation) Read(p []byte) (int, error) {
-	timer := time.AfterFunc(o.readTimeout, func() { o.cancel(context.DeadlineExceeded) })
+	if !o.first.IsZero() {
+		timer := time.AfterFunc(o.readTimeout, func() { o.cancel(context.DeadlineExceeded) })
+		defer timer.Stop()
+	}
 	n, err := o.ReadCloser.Read(p)
-	timer.Stop()
 	if n > 0 {
 		if o.first.IsZero() {
+			o.firstOutputTimer.Stop()
 			o.first = time.Now()
 		}
 		o.observe(p[:n])
@@ -974,10 +1068,15 @@ func (t *backendTelemetry) recordChat(result outcome, start time.Time, elapsed t
 }
 
 func main() {
-	if len(os.Args) != 2 {
-		log.Fatal("usage: router CONFIG.json")
+	args := os.Args[1:]
+	checkOnly := len(args) == 2 && args[0] == "--check-config"
+	if checkOnly {
+		args = args[1:]
 	}
-	data, err := os.ReadFile(os.Args[1])
+	if len(args) != 1 {
+		log.Fatal("usage: router [--check-config] CONFIG.json")
+	}
+	data, err := os.ReadFile(args[0])
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -995,6 +1094,10 @@ func main() {
 	r, err := newRouter(cfg)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if checkOnly {
+		fmt.Println("configuration valid")
+		return
 	}
 	go r.maintain()
 	server := &http.Server{

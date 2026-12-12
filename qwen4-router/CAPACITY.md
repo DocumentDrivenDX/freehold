@@ -1,9 +1,25 @@
 # Qwen4 router capacity
 
-The measured caps were **4** concurrent requests for the RTX 3090 Ti
-and **8** for the RTX 5090 Laptop. Each cap is the highest tested level
-where both prompt sizes passed without errors and every request decoded
-at 60 tokens/sec or faster.
+The deployment configuration now specifies **3** concurrent requests for
+the RTX 3090 Ti and **1** for the RTX 5090 Laptop. The prior acceptance
+test reached 4 and 8 respectively. Its throughput threshold measured
+decode after the first token and allowed the laptop to build a queue inside
+the engine.
+
+The running laptop engine advertises one sequence and a 131,072-token KV
+pool. The saved timings likewise show each response completing before the
+next begins. A single request had the best measured long-prompt aggregate
+throughput at 75.9 tokens/sec and a 3.87 s first token. At two simultaneous
+requests, throughput dropped to 74.1 with a 9.14 s worst first token. Eight
+were slower again at 70.9 with 42.16 s worst first token. Four short
+requests peaked at 418.8 versus 403.7 alone, a small gain on that wave with
+higher latency.
+
+The desktop engine advertises 16 sequences against one 458,752-token KV
+pool. Three slots leave at least 90,112 tokens of margin even budgeting
+114,688 prompt and another 8,192 output per slot. Four such reservations
+would exceed the pool. The slot maximum and shared pool are distinct.
+[QEngine dynamic slots](https://github.com/bpx03/QEngine#conversations-at-once-dynamic-slots)
 
 One wave per prompt size and concurrency ran through the router with the
 target GPU reserved for the benchmark. Each stream had a unique input prefix

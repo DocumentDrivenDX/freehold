@@ -93,18 +93,21 @@ class InstallerTest(unittest.TestCase):
         models = json.loads((self.profile / "models.json").read_text())
         catalog = models["providers"][installer.PROVIDER]["models"]
         self.assertEqual([installer.MODEL, "light-fixture"], [m["id"] for m in catalog])
-        self.assertEqual((131072, 8192), (catalog[0]["contextWindow"], catalog[0]["maxTokens"]))
+        self.assertEqual((114688, 8192), (catalog[0]["contextWindow"], catalog[0]["maxTokens"]))
         self.assertEqual(settings, (self.profile / "settings.json").read_bytes())
 
         legacy = self.profile / installer.KEY_NAME
-        legacy.write_bytes(b"old-fixture\n")
+        legacy.write_bytes(b"new-fixture\n")
+        retired = hashlib.sha256(b"new-fixture").hexdigest()
+        with self.assertRaisesRegex(ValueError, "has not been rotated"):
+            installer.retire_profile_key(self.profile, retired)
         new = self.root / "rotated.key"
         new.write_bytes(b"rotated-fixture")
         installer.rotate_key(self.profile, new)
         self.assertTrue(legacy.exists())
         with self.assertRaisesRegex(ValueError, "does not match"):
             installer.retire_profile_key(self.profile, "wrong")
-        installer.retire_profile_key(self.profile, hashlib.sha256(b"old-fixture").hexdigest())
+        installer.retire_profile_key(self.profile, retired)
         self.assertFalse(legacy.exists())
         self.assertEqual(b"rotated-fixture\n", (self.state / installer.KEY_NAME).read_bytes())
 
