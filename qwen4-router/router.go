@@ -124,9 +124,9 @@ func readKey(path string) (string, error) {
 }
 
 func newModelRoute(cfg modelConfig) (*modelRoute, error) {
-	if cfg.QueueLimit < 0 || cfg.QueueLimit > 8 || cfg.QueueTimeoutMS < 0 || cfg.QueueTimeoutMS > 10000 ||
+	if cfg.QueueLimit < 0 || cfg.QueueLimit > 8 || cfg.QueueTimeoutMS < 0 || cfg.QueueTimeoutMS > 120000 ||
 		(cfg.QueueLimit == 0) != (cfg.QueueTimeoutMS == 0) {
-		return nil, errors.New("queue requires both a limit of 1–8 requests and a timeout of 1–10000 ms, or zero for both")
+		return nil, errors.New("queue requires both a limit of 1–8 requests and a timeout of 1–120000 ms, or zero for both")
 	}
 	if cfg.HeaderTimeoutSeconds < 0 || cfg.HeaderTimeoutSeconds > 3600 ||
 		cfg.FirstOutputTimeoutSeconds < 0 || cfg.FirstOutputTimeoutSeconds > 3600 ||

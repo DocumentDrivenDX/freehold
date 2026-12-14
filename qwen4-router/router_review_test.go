@@ -355,3 +355,31 @@ func TestGatewaySteeringExcluded(t *testing.T) {
 		t.Fatal("gateway routing fields survived or ordinary generation fields were removed")
 	}
 }
+
+func TestQueueTimeoutMSValidationBound(t *testing.T) {
+	for _, ms := range []int{1, 8000, 10000, 30000, 45000, 60000, 120000} {
+		route, err := newModelRoute(modelConfig{QueueLimit: 1, QueueTimeoutMS: ms})
+		if err != nil {
+			t.Errorf("queue timeout %d ms should be accepted, got %v", ms, err)
+			continue
+		}
+		if route.queueWait != time.Duration(ms)*time.Millisecond {
+			t.Errorf("queue timeout %d ms became %v", ms, route.queueWait)
+		}
+	}
+	for _, ms := range []int{-1, -30000, 120001, 1200010} {
+		if _, err := newModelRoute(modelConfig{QueueLimit: 1, QueueTimeoutMS: ms}); err == nil {
+			t.Errorf("queue timeout %d ms should be rejected", ms)
+		}
+	}
+	// Safe defaults stay intact: no queue unless both fields are set together.
+	if _, err := newModelRoute(modelConfig{}); err != nil {
+		t.Errorf("unset queue should stay disabled, got %v", err)
+	}
+	if _, err := newModelRoute(modelConfig{QueueLimit: 1}); err == nil {
+		t.Error("queue limit without timeout should be rejected")
+	}
+	if _, err := newModelRoute(modelConfig{QueueTimeoutMS: 30000}); err == nil {
+		t.Error("queue timeout without limit should be rejected")
+	}
+}
