@@ -438,6 +438,11 @@ func TestQueuedWaitersDoNotStarveActiveHandlers(t *testing.T) {
 				w.WriteHeader(http.StatusOK)
 			}))
 			t.Cleanup(upstream.Close)
+			// The gate must open even when an assertion fails mid-test, or the
+			// blocked handlers keep the test server alive through its cleanup.
+			var releaseOnce sync.Once
+			releaseAll := func() { releaseOnce.Do(func() { close(release) }) }
+			t.Cleanup(releaseAll)
 			r, err := newRouter(config{
 				KeyFile: key, QueueLimit: queueLimit, QueueTimeoutMS: 30000,
 				Backends: []backendConfig{{
@@ -490,7 +495,7 @@ func TestQueuedWaitersDoNotStarveActiveHandlers(t *testing.T) {
 			if completed.Load() != 0 {
 				t.Fatalf("%d waiters settled before any slot freed", completed.Load())
 			}
-			close(release)
+			releaseAll()
 			settled := time.Now().Add(10 * time.Second)
 			for completed.Load() < int32(queueLimit) && time.Now().Before(settled) {
 				time.Sleep(5 * time.Millisecond)
@@ -520,22 +525,17 @@ func TestQueuedWaitersDoNotStarveActiveHandlers(t *testing.T) {
 	}
 }
 
-func TestClientCancelIsNotChargedToBackend(t *testing.T) {
-	r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		_, _ = io.Copy(io.Discard, req.Body)
-		w.Header().Set("Content-Type", "text/event-stream")
-		fmt.Fprintln(w, "data: {}")
-		w.(http.Flusher).Flush()
-		<-req.Context().Done()
-	}))
-	s := httptest.NewServer(r)
-	defer s.Close()
+// leaveMidResponse dials the router over a raw connection, sends a chat
+// request, reads until the marker shows up in the response, then hangs up so
+// the router observes a downstream disconnect mid-body copy.
+func leaveMidResponse(t *testing.T, s *httptest.Server, id, marker string) {
+	t.Helper()
 	conn, err := net.Dial("tcp", strings.TrimPrefix(s.URL, "http://"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	req := chatReq("leaver")
+	req := chatReq(id)
 	req.URL.Scheme, req.URL.Host = "http", strings.TrimPrefix(s.URL, "http://")
 	if err := req.Write(conn); err != nil {
 		t.Fatal(err)
@@ -543,28 +543,20 @@ func TestClientCancelIsNotChargedToBackend(t *testing.T) {
 	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	buf := make([]byte, 0, 512)
 	chunk := make([]byte, 256)
-	for !bytes.Contains(buf, []byte("data: {}")) {
+	for !bytes.Contains(buf, []byte(marker)) {
 		n, err := conn.Read(chunk)
 		if err != nil {
-			t.Fatalf("expected the first streamed event, got %v", err)
+			t.Fatalf("expected %q in the response body, got %v", marker, err)
 		}
 		buf = append(buf, chunk[:n]...)
 	}
-	conn.Close() // Downstream client walks away mid-stream.
-	waitAttempt(t, r)
+	conn.Close() // Downstream client walks away mid-response.
+}
 
-	r.mu.Lock()
-	b := r.backends[0]
-	chats := b.telemetry.chats
-	healthy, failures := b.healthy, b.gatewayFailures
-	r.mu.Unlock()
-	if !healthy || failures != 0 {
-		t.Fatal("a client disconnect disturbed backend health or the gateway streak")
-	}
-	if chats[clientCanceled] != 1 || chats[otherFailure] != 0 || chats[succeeded] != 0 {
-		t.Fatalf("cancel charged as success=%d other_failure=%d client_canceled=%d", chats[succeeded], chats[otherFailure], chats[clientCanceled])
-	}
-
+// checkLegacyStatusBuckets verifies every legacy /v1/status chat key exactly:
+// the known buckets carry the expected counts and no unknown key leaks through.
+func checkLegacyStatusBuckets(t *testing.T, r *router, want map[string]uint64) {
+	t.Helper()
 	w := httptest.NewRecorder()
 	statusReq := httptest.NewRequest(http.MethodGet, "/v1/status", nil)
 	statusReq.Header.Set("Authorization", "Bearer current-fixture")
@@ -582,27 +574,125 @@ func TestClientCancelIsNotChargedToBackend(t *testing.T) {
 		t.Fatalf("expected one backend in status, got %d", len(snapshot.Backends))
 	}
 	attempts := snapshot.Backends[0].Chats
-	for bucket, want := range map[string]uint64{"client_canceled": 1, "other_failure": 0, "success": 0, "timeout": 0, "unreachable": 0} {
+	if len(attempts) != len(chatOutcomes) {
+		t.Fatalf("status exposed %d chat buckets, expected the %d legacy keys", len(attempts), len(chatOutcomes))
+	}
+	for bucket, expected := range want {
 		got, present := attempts[bucket]
-		if !present || got != want {
-			t.Fatalf("status bucket %s = %d (present %t), want %d", bucket, got, present, want)
+		if !present || got != expected {
+			t.Fatalf("status bucket %s = %d (present %t), want %d", bucket, got, present, expected)
 		}
 	}
 }
 
+// A downstream disconnect is charged to client_canceled, never to the backend,
+// whether it lands mid-stream on a 2xx response or mid-copy of a non-2xx body.
+func TestClientCancelIsNotChargedToBackend(t *testing.T) {
+	assertCanceled := func(t *testing.T, r *router) {
+		t.Helper()
+		waitAttempt(t, r)
+		r.mu.Lock()
+		b := r.backends[0]
+		chats := b.telemetry.chats
+		healthy, failures := b.healthy, b.gatewayFailures
+		r.mu.Unlock()
+		if !healthy || failures != 0 {
+			t.Fatal("a client disconnect disturbed backend health or the gateway streak")
+		}
+		if chats[clientCanceled] != 1 || chats[otherFailure] != 0 || chats[succeeded] != 0 {
+			t.Fatalf("cancel charged as success=%d other_failure=%d client_canceled=%d", chats[succeeded], chats[otherFailure], chats[clientCanceled])
+		}
+		checkLegacyStatusBuckets(t, r, map[string]uint64{
+			"client_canceled": 1, "success": 0, "other_failure": 0,
+			"timeout": 0, "unreachable": 0, "upstream_502_504": 0,
+		})
+	}
+
+	t.Run("stream", func(t *testing.T) {
+		r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			_, _ = io.Copy(io.Discard, req.Body)
+			w.Header().Set("Content-Type", "text/event-stream")
+			fmt.Fprintln(w, "data: {}")
+			w.(http.Flusher).Flush()
+			<-req.Context().Done()
+		}))
+		s := httptest.NewServer(r)
+		defer s.Close()
+		leaveMidResponse(t, s, "leaver", "data: {}")
+		assertCanceled(t, r)
+	})
+
+	t.Run("non-2xx-body", func(t *testing.T) {
+		r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			_, _ = io.Copy(io.Discard, req.Body)
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, "partial-error-body ")
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
+			chunk := bytes.Repeat([]byte("x"), 64<<10)
+			for i := 0; i < 40; i++ { // Keep the error body streaming past the marker.
+				if _, err := w.Write(chunk); err != nil {
+					return
+				}
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+		}))
+		s := httptest.NewServer(r)
+		defer s.Close()
+		leaveMidResponse(t, s, "leaver-non2xx", "partial-error-body")
+		assertCanceled(t, r)
+	})
+}
+
 // A confirmation probe reserves the idle slot before the catalogue call, so a
-// concurrent chat can neither race the verdict nor squeeze onto the backend.
+// concurrent chat can neither race the verdict nor squeeze onto the backend —
+// even on a multi-slot backend where free slots remain — and parked requests
+// wake when the reservation releases.
 func TestGatewayConfirmationReservesIdleSlot(t *testing.T) {
+	const slots = 4       // Exclusion must not rely on a fully occupied backend.
 	var mode atomic.Int32 // 0 => dead engine, 1 => recovered
-	var normalChats atomic.Int32
+	var mu sync.Mutex
+	normalChats, confirmations := 0, 0
+	catalogueHold := false
+	catalogueSeen := make(chan struct{}, 1)
+	catalogueGate := make(chan struct{})
 	confirmEntered := make(chan struct{}, 1)
 	releaseConfirm := make(chan struct{})
-	r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+
+	key := filepath.Join(t.TempDir(), "key")
+	if err := os.WriteFile(key, []byte("current-fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/v1/models" {
+			mu.Lock()
+			hold := catalogueHold
+			mu.Unlock()
+			if hold {
+				select {
+				case catalogueSeen <- struct{}{}:
+				default:
+				}
+				<-catalogueGate
+			}
+			fmt.Fprint(w, `{"data":[{"id":"upstream"}]}`)
+			return
+		}
 		var payload struct {
 			MaxTokens int `json:"max_tokens"`
 		}
 		_ = json.NewDecoder(req.Body).Decode(&payload)
+		// Never hold mu across a gate wait: the test reads these counters
+		// while the confirmation handler is parked.
 		if payload.MaxTokens == 1 && mode.Load() == 1 {
+			mu.Lock()
+			confirmations++
+			mu.Unlock()
 			select {
 			case confirmEntered <- struct{}{}:
 			default:
@@ -615,52 +705,147 @@ func TestGatewayConfirmationReservesIdleSlot(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		normalChats.Add(1)
+		mu.Lock()
+		normalChats++
+		mu.Unlock()
 		fmt.Fprint(w, `{"choices":[{}]}`)
 	}))
+	t.Cleanup(upstream.Close)
+	// Gates open even when an assertion fails mid-test, so blocked handlers
+	// cannot keep the test server alive through its cleanup.
+	var catalogueOnce, confirmOnce sync.Once
+	releaseCatalogue := func() { catalogueOnce.Do(func() { close(catalogueGate) }) }
+	releaseConfirmation := func() { confirmOnce.Do(func() { close(releaseConfirm) }) }
+	t.Cleanup(releaseCatalogue)
+	t.Cleanup(releaseConfirmation)
+	r, err := newRouter(config{
+		KeyFile: key,
+		Models:  map[string]modelConfig{modelID: {QueueLimit: 1, QueueTimeoutMS: 30000}},
+		Backends: []backendConfig{{
+			Name: "0", URL: upstream.URL + "/v1", Model: "upstream", Route: modelID,
+			KeyFile: key, Limit: slots, Enabled: true,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	b := r.backends[0]
 	mode.Store(0)
+	r.probe(b)
+	if !b.healthy {
+		t.Fatal("setup probe did not mark the backend healthy")
+	}
+
+	// Three gateway failures from one session build a streak without opening
+	// the circuit, so the next probe owes an inference confirmation.
 	for range gatewayFailureThreshold {
-		r.ServeHTTP(httptest.NewRecorder(), chatReq("race-session"))
+		r.ServeHTTP(httptest.NewRecorder(), chatReq("streak-session"))
 	}
 	r.mu.Lock()
-	streak := b.gatewayFailures
+	streak, healthy, cooled := b.gatewayFailures, b.healthy, !b.cooldownUntil.IsZero()
 	r.mu.Unlock()
-	if streak != gatewayFailureThreshold || !b.healthy {
-		t.Fatalf("setup failed: streak=%d healthy=%t", streak, b.healthy)
+	if streak != gatewayFailureThreshold || !healthy || cooled {
+		t.Fatalf("setup failed: streak=%d healthy=%t cooled-down=%t", streak, healthy, cooled)
 	}
+
+	// Gate the catalogue deterministically: the probe holds its reservation
+	// across the whole confirmation window, catalogue call included.
 	mode.Store(1)
+	mu.Lock()
+	catalogueHold = true
+	mu.Unlock()
 	probeDone := make(chan struct{})
 	go func() {
 		defer close(probeDone)
 		r.probe(b)
 	}()
 	select {
+	case <-catalogueSeen:
+	case <-time.After(4 * time.Second):
+		t.Fatal("confirmation never reached the gated catalogue call")
+	}
+	r.mu.Lock()
+	active, confirming := b.active, b.confirming
+	r.mu.Unlock()
+	if active != 1 || !confirming {
+		t.Fatalf("reservation not held during the catalogue phase: active=%d confirming=%t", active, confirming)
+	}
+
+	// One request parks behind the reserved multi-slot backend; the queue is
+	// then full, so any further chat is rejected without reaching upstream.
+	parked := make(chan int, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, chatReq("parker"))
+		parked <- rec.Code
+	}()
+	enrolled := time.Now().Add(4 * time.Second)
+	for {
+		r.mu.Lock()
+		waiting := len(r.models[modelID].waiting)
+		r.mu.Unlock()
+		if waiting == 1 {
+			break
+		}
+		if time.Now().After(enrolled) {
+			t.Fatal("chat never parked behind the confirmed backend")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, chatReq("overflow"))
+	mu.Lock()
+	reached := normalChats
+	mu.Unlock()
+	if w.Code != http.StatusTooManyRequests || reached != 0 {
+		t.Fatalf("chat squeezed onto the confirmed multi-slot backend with %d and reached upstream %d times", w.Code, reached)
+	}
+
+	// Release the catalogue; the confirmation inference begins under the same
+	// reservation and a second overflow attempt must stay rejected.
+	releaseCatalogue()
+	select {
 	case <-confirmEntered:
 	case <-time.After(4 * time.Second):
 		t.Fatal("gateway confirmation never reached the inference path")
 	}
-
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, chatReq("intruder"))
-	if w.Code != http.StatusTooManyRequests || normalChats.Load() != 0 {
-		t.Fatalf("concurrent chat raced the reserved slot with %d and reached the backend %d times", w.Code, normalChats.Load())
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, chatReq("overflow-again"))
+	mu.Lock()
+	reached = normalChats
+	mu.Unlock()
+	if w.Code != http.StatusTooManyRequests || reached != 0 {
+		t.Fatalf("confirmation-phase chat raced the reservation with %d and reached upstream %d times", w.Code, reached)
 	}
-	close(releaseConfirm)
+
+	releaseConfirmation()
 	select {
 	case <-probeDone:
 	case <-time.After(4 * time.Second):
 		t.Fatal("confirmation probe hung")
 	}
-	r.mu.Lock()
-	active, healthy, failures := b.active, b.healthy, b.gatewayFailures
-	r.mu.Unlock()
-	if active != 0 || !healthy || failures != 0 {
-		t.Fatalf("reservation left active=%d healthy=%t gateway_failures=%d", active, healthy, failures)
+	select {
+	case code := <-parked:
+		if code != http.StatusOK {
+			t.Fatalf("parked waiter woke to %d instead of 200", code)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("parked waiter never woke when the confirmation released its lock")
 	}
-	w = httptest.NewRecorder()
-	r.ServeHTTP(w, chatReq("afterward"))
-	if w.Code != http.StatusOK || normalChats.Load() != 1 {
-		t.Fatalf("confirmed backend served %d with %d normal chats", w.Code, normalChats.Load())
+	mu.Lock()
+	reached, confirmed := normalChats, confirmations
+	mu.Unlock()
+	if reached != 1 || confirmed != 1 {
+		t.Fatalf("parked wakeup served %d normal chats (want 1) after %d confirmations (want 1)", reached, confirmed)
+	}
+	r.mu.Lock()
+	active, healthy, failures, confirming := b.active, b.healthy, b.gatewayFailures, b.confirming
+	waiting := len(r.models[modelID].waiting)
+	r.mu.Unlock()
+	if active != 0 || confirming || !healthy || failures != 0 {
+		t.Fatalf("reservation left active=%d confirming=%t healthy=%t gateway_failures=%d", active, confirming, healthy, failures)
+	}
+	if waiting != 0 {
+		t.Fatal("queue did not drain after the wakeup")
 	}
 }
