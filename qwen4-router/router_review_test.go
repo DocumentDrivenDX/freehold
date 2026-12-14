@@ -582,6 +582,164 @@ func TestCanceledOrExpiredWaiterReturnsTokenWhenForwardingReady(t *testing.T) {
 	}
 }
 
+// A request that dropped its forwarding token when it joined the queue must
+// reclaim that token before it reserves any backend slot. Channel gates hold
+// the waiter inside promote with the wake event delivered and the freed slot
+// available, so a reservation made from behind the queue budget would surface
+// as active > 0 while the waiter is still queued; none may ever appear.
+func TestQueueEntryWaiterPromotesBeforeReservingSlot(t *testing.T) {
+	key := filepath.Join(t.TempDir(), "key")
+	if err := os.WriteFile(key, []byte("current-fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		fmt.Fprint(w, `{"data":[{"id":"upstream"}]}`)
+	}))
+	t.Cleanup(upstream.Close)
+	r, err := newRouter(config{
+		KeyFile: key,
+		Models:  map[string]modelConfig{modelID: {QueueLimit: 1, QueueTimeoutMS: 30000}},
+		Backends: []backendConfig{{
+			Name: "0", URL: upstream.URL + "/v1", Model: "upstream", Route: modelID,
+			KeyFile: key, Limit: 1, Enabled: true,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := r.backends[0]
+	r.probe(b)
+	if !b.healthy {
+		t.Fatal("setup probe did not mark the backend healthy")
+	}
+	route := r.models[modelID]
+	buf := make(chan struct{}, 1)
+	q := make(chan struct{}, maxQueuedRequests)
+	// The arrival owns the last free forwarding token and finds the single
+	// backend slot held by an in-flight handler, so it must drop its token
+	// into the queue budget at enterQueue().
+	admit := &admission{buffering: buf, queued: q, forwarding: true}
+	buf <- struct{}{}
+	r.mu.Lock()
+	b.active++
+	r.mu.Unlock()
+
+	type slotResult struct {
+		backend *backend
+		status  int
+	}
+	results := make(chan slotResult, 1)
+	go func() {
+		slot, status := r.waitForSlot(context.Background(), route, "", map[*backend]bool{}, time.Now().Add(30*time.Second), admit)
+		results <- slotResult{slot, status}
+	}()
+	// Opening the gate cannot leak the waiter: if an assertion fails first,
+	// release whatever still blocks it so the goroutine can settle.
+	t.Cleanup(func() {
+		select {
+		case <-buf:
+		default:
+		}
+	})
+	parked := time.Now().Add(4 * time.Second)
+	for len(q) == 0 || len(route.waiting) == 0 || len(buf) != 0 {
+		if time.Now().After(parked) {
+			t.Fatal("arrival never swapped its forwarding token for the queue budget")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	// The freed slot arrives together with the wake event, but the forwarding
+	// channel is refilled first so the waiter can only park inside promote's
+	// send; no slot reservation may precede that promotion.
+	buf <- struct{}{}
+	r.mu.Lock()
+	b.active--
+	route.notify()
+	r.mu.Unlock()
+	window := time.Now().Add(250 * time.Millisecond)
+	for time.Now().Before(window) {
+		r.mu.Lock()
+		active := b.active
+		r.mu.Unlock()
+		if active != 0 {
+			t.Fatal("queued waiter reserved a backend slot before claiming its forwarding token")
+		}
+		select {
+		case res := <-results:
+			t.Fatalf("waiter settled with status %d without a promotable forwarding token", res.status)
+		default:
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	// Open the gate: the pending send completes, promotion drains the queue
+	// token, and only then may the slot be reserved.
+	<-buf
+	select {
+	case res := <-results:
+		if res.status != 0 || res.backend != b {
+			t.Fatalf("waiter woke with backend %v status %d instead of the reserved slot", res.backend, res.status)
+		}
+	case <-time.After(4 * time.Second):
+		t.Fatal("waiter never reserved the slot after promoting")
+	}
+	drained := time.Now().Add(4 * time.Second)
+	for len(route.waiting) != 0 {
+		if time.Now().After(drained) {
+			t.Fatal("queue enrollment leaked after the wakeup")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	r.mu.Lock()
+	active := b.active
+	r.mu.Unlock()
+	if active != 1 {
+		t.Fatalf("promoted waiter holds active=%d slots, want 1", active)
+	}
+	if len(buf) != 1 || len(q) != 0 {
+		t.Fatalf("waiter finished with buffering=%d queued=%d, want one forwarding token and no queue token", len(buf), len(q))
+	}
+	admit.release()
+	r.mu.Lock()
+	b.active--
+	r.mu.Unlock()
+	if len(buf) != 0 || len(q) != 0 {
+		t.Fatal("promoted waiter leaked a budget token")
+	}
+}
+
+// A waiter whose queue deadline passed while its promotion send was already
+// committed must hand the claimed forwarding token straight back. Occupying
+// the channel keeps the send parked inside the select with a live context and
+// a dead expiry channel, so the deadline passing underneath is the only thing
+// that can complete the claim -- and the post-claim re-check must drain it.
+func TestExpiredWaiterDrainsTokenClaimedMidPromotion(t *testing.T) {
+	buf := make(chan struct{}, 1)
+	q := make(chan struct{}, maxQueuedRequests)
+	admit := &admission{buffering: buf, queued: q, inQueue: true}
+	q <- struct{}{}   // the parked waiter's queue token survives a failed promote
+	buf <- struct{}{} // occupancy: the claim completes only when this test drains it
+	deadline := time.Now().Add(40 * time.Millisecond)
+	done := make(chan bool, 1)
+	go func() { done <- admit.promote(context.Background(), deadline, make(chan time.Time)) }()
+	// Nothing can complete the parked select before the gate opens: the send
+	// needs the occupied spot, the context stays live, and the expiry channel
+	// never fires. Let the deadline pass underneath the waiter first.
+	for time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	<-buf // the gate opens: the pending send now claims the token
+	if <-done {
+		t.Fatal("expired waiter won promotion past its deadline")
+	}
+	if len(buf) != 0 {
+		t.Fatal("expired waiter kept the forwarding token it claimed after dying")
+	}
+	admit.release()
+	if admit.inQueue || len(buf) != 0 || len(q) != 0 {
+		t.Fatal("expired waiter leaked a budget token")
+	}
+}
+
 // leaveMidResponse dials the router over a raw connection, sends a chat
 // request, reads until the marker shows up in the response, then hangs up so
 // the router observes a downstream disconnect mid-body copy.
