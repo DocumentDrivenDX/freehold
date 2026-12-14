@@ -7,15 +7,15 @@
       "queueTimeoutMS": 8000,
       "headerTimeoutSeconds": 360,
       "firstOutputTimeoutSeconds": 360,
-      "maxOutputTokens": 8192,
+      "maxOutputTokens": 16384,
       "contextWindow": 114688
     },
     "qwen3.5-9b": {
       "queueLimit": 4,
       "queueTimeoutMS": 8000,
       "requestTimeoutSeconds": 480,
-      "maxOutputTokens": 8192,
-      "contextWindow": 65536
+      "maxOutputTokens": 16384,
+      "contextWindow": 131072
     }
   },
   "backends": [
