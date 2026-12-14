@@ -63,11 +63,15 @@ type config struct {
 
 type backend struct {
 	backendConfig
-	base                *url.URL
-	key                 string
-	healthy             bool
-	generation          uint64
-	active              int
+	base       *url.URL
+	key        string
+	healthy    bool
+	generation uint64
+	active     int
+	// confirming marks a slot reserved by an in-flight gateway confirmation
+	// probe; chats must stay off the backend for the whole window even when
+	// the configured limit leaves other slots free.
+	confirming          bool
 	probeFailures       int
 	gatewayFailures     int
 	lastGatewayFailure  time.Time
@@ -269,22 +273,94 @@ func (r *router) tryAcquire(route *modelRoute, session string, attempted map[*ba
 	return b, status, route.changed
 }
 
-// queue enrolls the request in the global waiter budget and swaps its
-// forwarding token for a queue token once enrolled.
-func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session string, attempted map[*backend]bool, deadline time.Time, queue func() bool) (*backend, int) {
+// admission tracks which budget token a chat request holds while it moves
+// between forwarding and queue waiting. A live request holds exactly one of
+// the two tokens, and it must hold a forwarding token at the moment forward
+// runs, so a promoted waiter can never bypass the forwarding cap.
+type admission struct {
+	buffering, queued chan struct{}
+
+	forwarding bool
+	inQueue    bool
+}
+
+// release drops whichever token the request still holds when it settles.
+func (a *admission) release() {
+	if a.forwarding {
+		<-a.buffering
+		a.forwarding = false
+	}
+	if a.inQueue {
+		<-a.queued
+		a.inQueue = false
+	}
+}
+
+// enterQueue swaps the forwarding token for a queue token once the request
+// commits to waiting. Requests admitted straight into the queue budget skip
+// the swap and report success immediately.
+func (a *admission) enterQueue() bool {
+	if a.inQueue {
+		return true
+	}
+	select {
+	case a.queued <- struct{}{}:
+	default:
+		return false
+	}
+	a.inQueue = true
+	if a.forwarding {
+		<-a.buffering
+		a.forwarding = false
+	}
+	return true
+}
+
+// promote swaps back onto the forwarding token before forwarding. It waits
+// for budget instead of rejecting a waiter whose slot is already reserved,
+// because bouncing it would waste both the slot and its queue turn; ctx and
+// the queue deadline bound the wait.
+func (a *admission) promote(ctx context.Context, expired <-chan time.Time) bool {
+	if a.forwarding {
+		return true
+	}
+	select {
+	case a.buffering <- struct{}{}:
+		a.forwarding = true
+		if a.inQueue {
+			<-a.queued
+			a.inQueue = false
+		}
+		return true
+	case <-ctx.Done():
+		return false
+	case <-expired:
+		return false
+	}
+}
+
+// waitForSlot acquires a backend slot, parking the request in the queue
+// budget while every slot is busy. Whatever path delivers a slot, the request
+// holds a valid forwarding token by the time it returns, so forward never runs
+// without one.
+func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session string, attempted map[*backend]bool, deadline time.Time, admit *admission) (*backend, int) {
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
 	b, status, changed := r.tryAcquire(route, session, attempted)
-	if status != http.StatusTooManyRequests || !time.Now().Before(deadline) {
+	if status != http.StatusTooManyRequests {
+		if b != nil && !admit.forwarding &&
+			(!time.Now().Before(deadline) || !admit.promote(ctx, timer.C)) {
+			// Admitted past a full forwarding buffer: swap back onto the budget
+			// before forwarding, or hand the freshly taken slot back.
+			r.releaseSlot(route, b)
+			return nil, http.StatusTooManyRequests
+		}
 		return b, status
 	}
-	if !queue() {
-		return nil, http.StatusTooManyRequests
-	}
-	if !route.enroll() {
+	if !time.Now().Before(deadline) || !admit.enterQueue() || !route.enroll() {
 		return nil, http.StatusTooManyRequests
 	}
 	defer route.unenroll()
-	timer := time.NewTimer(time.Until(deadline))
-	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -297,10 +373,25 @@ func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session str
 			}
 			b, status, changed = r.tryAcquire(route, session, attempted)
 			if status != http.StatusTooManyRequests {
+				if b != nil && !admit.promote(ctx, timer.C) {
+					r.releaseSlot(route, b)
+					return nil, http.StatusTooManyRequests
+				}
 				return b, status
 			}
 		}
 	}
+}
+
+// releaseSlot hands back a slot claimed by a waiter whose promotion into the
+// forwarding budget failed, and wakes the rest of the queue behind it.
+func (r *router) releaseSlot(route *modelRoute, b *backend) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if b.active > 0 {
+		b.active--
+	}
+	route.notify()
 }
 
 // The per-route waiting channel keeps each model queue at its configured
@@ -330,7 +421,7 @@ func (route *modelRoute) acquire(session string, attempted map[*backend]bool) (*
 	if keepPin {
 		route.pins[session] = pin{old.backend, now}
 		if !attempted[old.backend] {
-			if old.backend.active >= old.backend.Limit {
+			if old.backend.confirming || old.backend.active >= old.backend.Limit {
 				return nil, http.StatusTooManyRequests
 			}
 			old.backend.active++
@@ -348,7 +439,7 @@ func (route *modelRoute) acquire(session string, attempted map[*backend]bool) (*
 			continue
 		}
 		healthy = true
-		if b.active < b.Limit && (best == nil || b.active*best.Limit < best.active*b.Limit) {
+		if b.active < b.Limit && !b.confirming && (best == nil || b.active*best.Limit < best.active*b.Limit) {
 			best, index = b, i
 		}
 	}
@@ -401,6 +492,7 @@ func (r *router) probe(b *backend) {
 		// confirmation already in flight; the reservation is released under
 		// the same lock that applies the verdict.
 		b.active++
+		b.confirming = true
 	}
 	r.mu.Unlock()
 	req.Header.Set("Authorization", "Bearer "+b.key)
@@ -437,6 +529,10 @@ func (r *router) probe(b *backend) {
 	defer r.mu.Unlock()
 	if reserve {
 		b.active--
+		b.confirming = false
+		// The confirmation window just closed; wake parked waiters so they can
+		// retry even though the verdict left backend health unchanged.
+		r.models[b.Route].notify()
 	}
 	b.telemetry.probes[result]++
 	healthy := result == succeeded
@@ -596,6 +692,13 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 			case observed.streamError || deadlines.failed.Load():
 				result = otherFailure
 			}
+		} else if result == otherFailure && !gatewayFailed &&
+			(deadlines.failed.Load() || errors.Is(observed.readErr, context.Canceled)) {
+			// The downstream client walked away while a non-2xx body was being
+			// copied. ReverseProxy aborts that copy without consulting
+			// ErrorHandler, so reclassify here: the disconnect belongs to the
+			// client bucket, not to the backend's failure record.
+			result = clientCanceled
 		}
 		elapsed := time.Since(start)
 		r.mu.Lock()
@@ -735,35 +838,24 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		apiError(w, http.StatusBadRequest, "session identifier is too long")
 		return
 	}
+	// Admission prefers the forwarding budget. When it is exhausted the
+	// request joins the queue budget instead of being rejected outright, so a
+	// burst waits its turn whenever queue capacity remains; promotions later
+	// swap back onto a forwarding token before any request forwards.
+	admit := &admission{buffering: r.buffering, queued: r.queued}
 	select {
 	case r.buffering <- struct{}{}:
+		admit.forwarding = true
 	default:
-		apiError(w, http.StatusTooManyRequests, "router request buffering is full")
-		return
-	}
-	// A request forced to wait for a full backend hands its forwarding token
-	// to the queue budget, so queued waiters never starve active handlers.
-	queued := false
-	enterQueue := func() bool {
-		if queued {
-			return true
-		}
 		select {
 		case r.queued <- struct{}{}:
-			queued = true
-			<-r.buffering
-			return true
+			admit.inQueue = true
 		default:
-			return false
+			apiError(w, http.StatusTooManyRequests, "router request buffering is full")
+			return
 		}
 	}
-	defer func() {
-		if queued {
-			<-r.queued
-		} else {
-			<-r.buffering
-		}
-	}()
+	defer admit.release()
 	body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, maxBodyBytes))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
@@ -800,7 +892,7 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		if req.Context().Err() != nil {
 			return
 		}
-		b, status := r.waitForSlot(req.Context(), route, session, attempted, queueDeadline, enterQueue)
+		b, status := r.waitForSlot(req.Context(), route, session, attempted, queueDeadline, admit)
 		if b == nil {
 			if req.Context().Err() != nil {
 				return
