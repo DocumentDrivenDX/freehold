@@ -296,19 +296,20 @@ func (a *admission) release() {
 	}
 }
 
-// enterQueue swaps the forwarding token for a queue token once the request
-// commits to waiting. Requests admitted straight into the queue budget skip
-// the swap and report success immediately.
+// enterQueue parks the request on the queue budget. A request that already
+// holds a queue token keeps it. Otherwise the queue token is claimed before
+// the forwarding token is returned, so a parked request never holds neither
+// global token. A full queue budget leaves any forwarding token in place and
+// reports failure; callers treat that as 429 rather than parking tokenless.
 func (a *admission) enterQueue() bool {
-	if a.inQueue {
-		return true
+	if !a.inQueue {
+		select {
+		case a.queued <- struct{}{}:
+			a.inQueue = true
+		default:
+			return false
+		}
 	}
-	select {
-	case a.queued <- struct{}{}:
-	default:
-		return false
-	}
-	a.inQueue = true
 	if a.forwarding {
 		<-a.buffering
 		a.forwarding = false
@@ -337,6 +338,9 @@ func (a *admission) promote(ctx context.Context, deadline time.Time, expired <-c
 			<-a.buffering
 			return false
 		}
+		// The swap happens only once the forwarding token is held. A caller
+		// that then loses the slot and parks again must enterQueue, which
+		// claims a queue token before giving this one back.
 		a.forwarding = true
 		if a.inQueue {
 			<-a.queued
@@ -355,17 +359,51 @@ func (a *admission) promote(ctx context.Context, deadline time.Time, expired <-c
 // and reclaim that token before touching any backend, so a queue-budget waiter
 // never waits in promote outside route.enroll() nor pins a slot without one.
 // Every acquisition retry follows the same order: promote onto the forwarding
-// budget first, reserve the slot second, and hand the token back if the slot
-// race was lost, so no reservation ever exists without a forwarding token.
-// Whatever path delivers a slot, the request holds a valid forwarding token by
-// the time it returns, so forward never runs without one.
+// budget first, reserve the slot second, and enterQueue if the slot race was
+// lost. enterQueue keeps or re-claims the queue token before the forwarding
+// token is returned, so a parked request holds exactly one queue token and
+// never drops out of both budgets. A full queue budget or a reached
+// QueueLimit returns 429 instead of parking. Whatever path delivers a slot,
+// the request holds a valid forwarding token by the time it returns, so
+// forward never runs without one.
 func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session string, attempted map[*backend]bool, deadline time.Time, admit *admission) (*backend, int) {
 	timer := time.NewTimer(time.Until(deadline))
 	defer timer.Stop()
+	// park waits for a slot change, promotes, then reserves. Losing the race
+	// demotes back onto the queue budget before the next wait, so the request
+	// is never parked on a forwarding token or on no token at all.
+	park := func(changed <-chan struct{}) (*backend, int) {
+		for {
+			select {
+			case <-ctx.Done():
+				return nil, http.StatusTooManyRequests
+			case <-timer.C:
+				return nil, http.StatusTooManyRequests
+			case <-changed:
+				if ctx.Err() != nil || !time.Now().Before(deadline) {
+					return nil, http.StatusTooManyRequests
+				}
+				// Claim the forwarding budget before reserving any backend
+				// slot. A parked waiter must never hold a reservation while
+				// it lacks a forwarding token.
+				if !admit.promote(ctx, deadline, timer.C) {
+					return nil, http.StatusTooManyRequests
+				}
+				b, status, next := r.tryAcquire(route, session, attempted)
+				if status != http.StatusTooManyRequests {
+					return b, status
+				}
+				if !admit.enterQueue() {
+					return nil, http.StatusTooManyRequests
+				}
+				changed = next
+			}
+		}
+	}
 	if !admit.forwarding {
 		// Queue-budget waiter: enroll first and claim the forwarding budget
-		// before acquiring a backend slot, then check cancellation and the
-		// deadline cleanly around the wait.
+		// before acquiring a backend slot. A miss demotes before parking, so
+		// the waiter does not keep the forwarding token while it waits.
 		if ctx.Err() != nil || !time.Now().Before(deadline) || !route.enroll() {
 			return nil, http.StatusTooManyRequests
 		}
@@ -377,57 +415,22 @@ func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session str
 		if status != http.StatusTooManyRequests {
 			return b, status
 		}
-		for {
-			select {
-			case <-ctx.Done():
-				return nil, http.StatusTooManyRequests
-			case <-timer.C:
-				return nil, http.StatusTooManyRequests
-			case <-changed:
-				if ctx.Err() != nil || !time.Now().Before(deadline) {
-					return nil, http.StatusTooManyRequests
-				}
-				b, status, changed = r.tryAcquire(route, session, attempted)
-				if status != http.StatusTooManyRequests {
-					return b, status
-				}
-			}
+		if !admit.enterQueue() {
+			return nil, http.StatusTooManyRequests
 		}
+		return park(changed)
 	}
 	b, status, changed := r.tryAcquire(route, session, attempted)
 	if status != http.StatusTooManyRequests {
 		return b, status
 	}
+	// Direct arrival: the slot is busy. Leave the forwarding budget before
+	// parking. 429 when the queue budget is full or QueueLimit is reached.
 	if !time.Now().Before(deadline) || !admit.enterQueue() || !route.enroll() {
 		return nil, http.StatusTooManyRequests
 	}
 	defer route.unenroll()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil, http.StatusTooManyRequests
-		case <-timer.C:
-			return nil, http.StatusTooManyRequests
-		case <-changed:
-			if ctx.Err() != nil || !time.Now().Before(deadline) {
-				return nil, http.StatusTooManyRequests
-			}
-			// Claim the forwarding budget before reserving any backend slot:
-			// a parked waiter must never hold a reservation while it lacks a
-			// forwarding token, so promotion gates every acquisition retry.
-			if !admit.promote(ctx, deadline, timer.C) {
-				return nil, http.StatusTooManyRequests
-			}
-			b, status, changed = r.tryAcquire(route, session, attempted)
-			if status != http.StatusTooManyRequests {
-				return b, status
-			}
-			// Promotion won but another request took the freed slot: hand the
-			// forwarding token back and park again until the next change.
-			<-admit.buffering
-			admit.forwarding = false
-		}
-	}
+	return park(changed)
 }
 
 // The per-route waiting channel keeps each model queue at its configured
