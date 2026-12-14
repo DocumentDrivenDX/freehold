@@ -319,13 +319,24 @@ func (a *admission) enterQueue() bool {
 // promote swaps back onto the forwarding token before forwarding. It waits
 // for budget instead of rejecting a waiter whose slot is already reserved,
 // because bouncing it would waste both the slot and its queue turn; ctx and
-// the queue deadline bound the wait.
-func (a *admission) promote(ctx context.Context, expired <-chan time.Time) bool {
+// the queue deadline bound the wait. A canceled or expired request must never
+// win promotion: the budget is re-checked right after the token is claimed and
+// drained again if the request died in the meantime.
+func (a *admission) promote(ctx context.Context, deadline time.Time, expired <-chan time.Time) bool {
 	if a.forwarding {
 		return true
 	}
+	if ctx.Err() != nil || !time.Now().Before(deadline) {
+		return false
+	}
 	select {
 	case a.buffering <- struct{}{}:
+		if ctx.Err() != nil || !time.Now().Before(deadline) {
+			// Canceled or expired while claiming the token: drain the buffering
+			// channel so a dead request can never take over forwarding.
+			<-a.buffering
+			return false
+		}
 		a.forwarding = true
 		if a.inQueue {
 			<-a.queued
@@ -340,21 +351,48 @@ func (a *admission) promote(ctx context.Context, expired <-chan time.Time) bool 
 }
 
 // waitForSlot acquires a backend slot, parking the request in the queue
-// budget while every slot is busy. Whatever path delivers a slot, the request
-// holds a valid forwarding token by the time it returns, so forward never runs
-// without one.
+// budget while every slot is busy. Arrivals without a forwarding token enroll
+// and reclaim that token before touching any backend, so a queue-budget waiter
+// never waits in promote outside route.enroll() nor pins a slot without one.
+// Whatever path delivers a slot, the request holds a valid forwarding token by
+// the time it returns, so forward never runs without one.
 func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session string, attempted map[*backend]bool, deadline time.Time, admit *admission) (*backend, int) {
 	timer := time.NewTimer(time.Until(deadline))
 	defer timer.Stop()
-	b, status, changed := r.tryAcquire(route, session, attempted)
-	if status != http.StatusTooManyRequests {
-		if b != nil && !admit.forwarding &&
-			(!time.Now().Before(deadline) || !admit.promote(ctx, timer.C)) {
-			// Admitted past a full forwarding buffer: swap back onto the budget
-			// before forwarding, or hand the freshly taken slot back.
-			r.releaseSlot(route, b)
+	if !admit.forwarding {
+		// Queue-budget waiter: enroll first and claim the forwarding budget
+		// before acquiring a backend slot, then check cancellation and the
+		// deadline cleanly around the wait.
+		if ctx.Err() != nil || !time.Now().Before(deadline) || !route.enroll() {
 			return nil, http.StatusTooManyRequests
 		}
+		defer route.unenroll()
+		if !admit.promote(ctx, deadline, timer.C) {
+			return nil, http.StatusTooManyRequests
+		}
+		b, status, changed := r.tryAcquire(route, session, attempted)
+		if status != http.StatusTooManyRequests {
+			return b, status
+		}
+		for {
+			select {
+			case <-ctx.Done():
+				return nil, http.StatusTooManyRequests
+			case <-timer.C:
+				return nil, http.StatusTooManyRequests
+			case <-changed:
+				if ctx.Err() != nil || !time.Now().Before(deadline) {
+					return nil, http.StatusTooManyRequests
+				}
+				b, status, changed = r.tryAcquire(route, session, attempted)
+				if status != http.StatusTooManyRequests {
+					return b, status
+				}
+			}
+		}
+	}
+	b, status, changed := r.tryAcquire(route, session, attempted)
+	if status != http.StatusTooManyRequests {
 		return b, status
 	}
 	if !time.Now().Before(deadline) || !admit.enterQueue() || !route.enroll() {
@@ -373,7 +411,7 @@ func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session str
 			}
 			b, status, changed = r.tryAcquire(route, session, attempted)
 			if status != http.StatusTooManyRequests {
-				if b != nil && !admit.promote(ctx, timer.C) {
+				if b != nil && !admit.promote(ctx, deadline, timer.C) {
 					r.releaseSlot(route, b)
 					return nil, http.StatusTooManyRequests
 				}

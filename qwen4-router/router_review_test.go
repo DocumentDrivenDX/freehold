@@ -404,124 +404,181 @@ func TestQueueLimitValidationBoundRaisedToSixtyFour(t *testing.T) {
 }
 
 // Active handlers hold forwarding tokens while queued waiters draw from the
-// separate queue budget, so a full queue cannot starve in-flight work and no
-// request is rejected merely for waiting.
-func TestQueuedWaitersDoNotStarveActiveHandlers(t *testing.T) {
-	const activeSlots = 13
-	for _, queueLimit := range []int{16, 24} {
-		t.Run(fmt.Sprintf("queueLimit%d", queueLimit), func(t *testing.T) {
-			var mu sync.Mutex
-			arrivals, peak, inHandler := 0, 0, 0
-			release := make(chan struct{})
-			key := filepath.Join(t.TempDir(), "key")
-			if err := os.WriteFile(key, []byte("current-fixture"), 0600); err != nil {
-				t.Fatal(err)
-			}
-			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-				if req.URL.Path == "/v1/models" {
-					fmt.Fprint(w, `{"data":[{"id":"upstream"}]}`)
-					return
-				}
-				_, _ = io.Copy(io.Discard, req.Body)
-				mu.Lock()
-				arrivals++
-				inHandler++
-				peak = max(peak, inHandler)
-				block := arrivals <= activeSlots
-				mu.Unlock()
-				if block {
-					<-release
-				}
-				mu.Lock()
-				inHandler--
-				mu.Unlock()
-				w.WriteHeader(http.StatusOK)
-			}))
-			t.Cleanup(upstream.Close)
-			// The gate must open even when an assertion fails mid-test, or the
-			// blocked handlers keep the test server alive through its cleanup.
-			var releaseOnce sync.Once
-			releaseAll := func() { releaseOnce.Do(func() { close(release) }) }
-			t.Cleanup(releaseAll)
-			r, err := newRouter(config{
-				KeyFile: key, QueueLimit: queueLimit, QueueTimeoutMS: 30000,
-				Backends: []backendConfig{{
-					Name: "0", URL: upstream.URL + "/v1", Model: "upstream", Route: modelID,
-					KeyFile: key, Limit: activeSlots, Enabled: true,
-				}},
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			r.probe(r.backends[0])
+// separate queue budget. Channel gates make every assertion deterministic: no
+// elapsed-time releases, no oversized slot counts. The tests saturate the
+// forwarding budget, prove queue-budget waiters cannot exceed QueueLimit, and
+// prove a canceled or expired waiter hands its token back even when the
+// forwarding channel is momentarily ready.
+func TestQueuedWaitersRespectQueueLimit(t *testing.T) {
+	const queueLimit = 3
+	gate := make(chan struct{})
+	var entered atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/v1/models" {
+			fmt.Fprint(w, `{"data":[{"id":"upstream"}]}`)
+			return
+		}
+		_, _ = io.Copy(io.Discard, req.Body)
+		entered.Add(1)
+		select {
+		case <-gate:
+		case <-req.Context().Done():
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(upstream.Close)
+	// The gate must open even when an assertion fails mid-test, or the blocked
+	// handler keeps the test server alive through its cleanup.
+	var gateOnce sync.Once
+	releaseGate := func() { gateOnce.Do(func() { close(gate) }) }
+	t.Cleanup(releaseGate)
 
-			var wg sync.WaitGroup
-			for i := range activeSlots {
-				wg.Add(1)
-				go func(i int) {
-					defer wg.Done()
-					r.ServeHTTP(httptest.NewRecorder(), chatReq(fmt.Sprintf("slot-%d", i)))
-				}(i)
-			}
-			filled := time.Now().Add(4 * time.Second)
-			for {
-				r.mu.Lock()
-				active := r.backends[0].active
-				r.mu.Unlock()
-				if active == activeSlots {
-					break
-				}
-				if time.Now().After(filled) {
-					t.Fatal("configured slots did not fill")
-				}
-				time.Sleep(5 * time.Millisecond)
-			}
+	key := filepath.Join(t.TempDir(), "key")
+	if err := os.WriteFile(key, []byte("current-fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := newRouter(config{
+		KeyFile: key,
+		Models:  map[string]modelConfig{modelID: {QueueLimit: queueLimit, QueueTimeoutMS: 30000}},
+		Backends: []backendConfig{{
+			Name: "0", URL: upstream.URL + "/v1", Model: "upstream", Route: modelID,
+			KeyFile: key, Limit: 1, Enabled: true,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.probe(r.backends[0])
+	// Saturate the forwarding budget before any chat arrives: one live handler
+	// will claim the last free token, leaving every later request in the queue.
+	r.buffering = make(chan struct{}, maxBufferedRequests)
+	for range maxBufferedRequests - 1 {
+		r.buffering <- struct{}{}
+	}
 
-			var completed atomic.Int32
-			codes := make([]int, queueLimit)
-			for i := range queueLimit {
-				wg.Add(1)
-				go func(i int) {
-					defer wg.Done()
-					rec := httptest.NewRecorder()
-					r.ServeHTTP(rec, chatReq(fmt.Sprintf("waiter-%d", i)))
-					codes[i] = rec.Code
-					completed.Add(1)
-				}(i)
+	held := make(chan int, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, chatReq("holder"))
+		held <- rec.Code
+	}()
+	filled := time.Now().Add(4 * time.Second)
+	for entered.Load() != 1 {
+		if time.Now().After(filled) {
+			t.Fatal("the holder never reached the gated upstream")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	var wg sync.WaitGroup
+	codes := make([]int, queueLimit)
+	for i := range queueLimit {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, chatReq(fmt.Sprintf("waiter-%d", i)))
+			codes[i] = rec.Code
+		}(i)
+	}
+	parked := time.Now().Add(4 * time.Second)
+	for len(r.models[modelID].waiting) < queueLimit {
+		if time.Now().After(parked) {
+			t.Fatalf("only %d of %d waiters enrolled in the queue budget", len(r.models[modelID].waiting), queueLimit)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// One more arrival beyond QueueLimit must be rejected outright instead of
+	// squeezing past the queue cap.
+	extra := make(chan int, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, chatReq("overflow"))
+		extra <- rec.Code
+	}()
+	select {
+	case code := <-extra:
+		if code != http.StatusTooManyRequests {
+			t.Fatalf("waiter beyond QueueLimit received %d instead of 429", code)
+		}
+	case <-time.After(4 * time.Second):
+		t.Fatal("waiter beyond QueueLimit was neither rejected nor parked")
+	}
+
+	releaseGate()
+	finished := make(chan struct{})
+	go func() { wg.Wait(); close(finished) }()
+	select {
+	case <-finished:
+	case <-time.After(10 * time.Second):
+		t.Fatal("queued waiters did not settle after the gate opened")
+	}
+	for i, code := range codes {
+		if code != http.StatusOK {
+			t.Fatalf("waiter %d received %d instead of 200", i, code)
+		}
+	}
+	select {
+	case code := <-held:
+		if code != http.StatusOK {
+			t.Fatalf("holder received %d instead of 200", code)
+		}
+	default:
+		t.Fatal("holder did not finish with the gate open")
+	}
+	r.mu.Lock()
+	active := r.backends[0].active
+	r.mu.Unlock()
+	if active != 0 || len(r.models[modelID].waiting) != 0 || len(r.queued) != 0 {
+		t.Fatalf("budget leaked after draining: active=%d waiting=%d queued=%d", active, len(r.models[modelID].waiting), len(r.queued))
+	}
+}
+
+// A waiter whose context was canceled or whose queue deadline passed must never
+// win promotion, even when the forwarding channel is momentarily ready; it hands
+// its queue token back so the budgets stay usable.
+func TestCanceledOrExpiredWaiterReturnsTokenWhenForwardingReady(t *testing.T) {
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, tc := range []struct {
+		name     string
+		ctx      context.Context
+		deadline time.Time
+	}{
+		{"canceled", canceled, time.Now().Add(time.Minute)},
+		{"expired", context.Background(), time.Now().Add(-time.Second)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := make(chan struct{}, maxBufferedRequests)
+			q := make(chan struct{}, maxQueuedRequests)
+			// The forwarding channel has room, so the send inside promote would
+			// succeed if the waiter were allowed to claim the token.
+			admit := &admission{buffering: buf, queued: q, inQueue: true}
+			q <- struct{}{}
+			if admit.promote(tc.ctx, tc.deadline, make(chan time.Time)) {
+				t.Fatal("dead waiter won promotion against a ready forwarding channel")
 			}
-			// Waiters must stay parked in the queue instead of being rejected
-			// for lack of forwarding budget or completing early with an error.
-			time.Sleep(300 * time.Millisecond)
-			if completed.Load() != 0 {
-				t.Fatalf("%d waiters settled before any slot freed", completed.Load())
+			if len(buf) != 0 {
+				t.Fatal("dead waiter claimed a forwarding token before dying")
 			}
-			releaseAll()
-			settled := time.Now().Add(10 * time.Second)
-			for completed.Load() < int32(queueLimit) && time.Now().Before(settled) {
-				time.Sleep(5 * time.Millisecond)
-			}
-			if completed.Load() != int32(queueLimit) {
-				t.Fatalf("only %d of %d waiters finished", completed.Load(), queueLimit)
-			}
-			for i, code := range codes {
-				if code != http.StatusOK {
-					t.Fatalf("waiter %d received %d instead of 200", i, code)
-				}
-			}
-			wg.Wait()
-			mu.Lock()
-			peakConcurrency := peak
-			mu.Unlock()
-			if peakConcurrency > activeSlots {
-				t.Fatalf("handler concurrency peaked at %d above %d configured slots", peakConcurrency, activeSlots)
-			}
-			r.mu.Lock()
-			active := r.backends[0].active
-			r.mu.Unlock()
-			if active != 0 {
-				t.Fatalf("%d slots stayed occupied after draining", active)
+			admit.release()
+			if admit.forwarding || admit.inQueue || len(buf) != 0 || len(q) != 0 {
+				t.Fatal("dead waiter leaked a budget token")
 			}
 		})
+	}
+	// Control: a live waiter within its deadline promotes onto the same channel.
+	buf := make(chan struct{}, 1)
+	q := make(chan struct{}, 1)
+	admit := &admission{buffering: buf, queued: q, inQueue: true}
+	q <- struct{}{}
+	if !admit.promote(context.Background(), time.Now().Add(time.Minute), make(chan time.Time)) {
+		t.Fatal("live waiter failed to promote onto a ready forwarding channel")
+	}
+	admit.release()
+	if len(buf) != 0 || len(q) != 0 {
+		t.Fatal("promoted waiter leaked a budget token")
 	}
 }
 
@@ -801,6 +858,16 @@ func TestGatewayConfirmationReservesIdleSlot(t *testing.T) {
 		t.Fatalf("chat squeezed onto the confirmed multi-slot backend with %d and reached upstream %d times", w.Code, reached)
 	}
 
+	// A previously pinned session must face the same exclusion as fresh ones.
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, chatReq("streak-session"))
+	mu.Lock()
+	reached = normalChats
+	mu.Unlock()
+	if w.Code != http.StatusTooManyRequests || reached != 0 {
+		t.Fatalf("pinned session squeezed onto the confirmed multi-slot backend with %d and reached upstream %d times", w.Code, reached)
+	}
+
 	// Release the catalogue; the confirmation inference begins under the same
 	// reservation and a second overflow attempt must stay rejected.
 	releaseCatalogue()
@@ -816,6 +883,16 @@ func TestGatewayConfirmationReservesIdleSlot(t *testing.T) {
 	mu.Unlock()
 	if w.Code != http.StatusTooManyRequests || reached != 0 {
 		t.Fatalf("confirmation-phase chat raced the reservation with %d and reached upstream %d times", w.Code, reached)
+	}
+
+	// The pinned session stays excluded through the whole confirmation window.
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, chatReq("streak-session"))
+	mu.Lock()
+	reached = normalChats
+	mu.Unlock()
+	if w.Code != http.StatusTooManyRequests || reached != 0 {
+		t.Fatalf("pinned session raced the confirmation with %d and reached upstream %d times", w.Code, reached)
 	}
 
 	releaseConfirmation()
