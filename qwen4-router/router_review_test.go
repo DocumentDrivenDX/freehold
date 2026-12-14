@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -381,5 +382,285 @@ func TestQueueTimeoutMSValidationBound(t *testing.T) {
 	}
 	if _, err := newModelRoute(modelConfig{QueueTimeoutMS: 30000}); err == nil {
 		t.Error("queue timeout without limit should be rejected")
+	}
+}
+
+func TestQueueLimitValidationBoundRaisedToSixtyFour(t *testing.T) {
+	for _, limit := range []int{1, 8, 16, 24, 64} {
+		route, err := newModelRoute(modelConfig{QueueLimit: limit, QueueTimeoutMS: 30000})
+		if err != nil {
+			t.Errorf("queue limit %d should be accepted, got %v", limit, err)
+			continue
+		}
+		if cap(route.waiting) != limit {
+			t.Errorf("queue limit %d became waiter capacity %d", limit, cap(route.waiting))
+		}
+	}
+	for _, limit := range []int{-1, -16, 65, 640} {
+		if _, err := newModelRoute(modelConfig{QueueLimit: limit, QueueTimeoutMS: 30000}); err == nil {
+			t.Errorf("queue limit %d should be rejected", limit)
+		}
+	}
+}
+
+// Active handlers hold forwarding tokens while queued waiters draw from the
+// separate queue budget, so a full queue cannot starve in-flight work and no
+// request is rejected merely for waiting.
+func TestQueuedWaitersDoNotStarveActiveHandlers(t *testing.T) {
+	const activeSlots = 13
+	for _, queueLimit := range []int{16, 24} {
+		t.Run(fmt.Sprintf("queueLimit%d", queueLimit), func(t *testing.T) {
+			var mu sync.Mutex
+			arrivals, peak, inHandler := 0, 0, 0
+			release := make(chan struct{})
+			key := filepath.Join(t.TempDir(), "key")
+			if err := os.WriteFile(key, []byte("current-fixture"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				if req.URL.Path == "/v1/models" {
+					fmt.Fprint(w, `{"data":[{"id":"upstream"}]}`)
+					return
+				}
+				_, _ = io.Copy(io.Discard, req.Body)
+				mu.Lock()
+				arrivals++
+				inHandler++
+				peak = max(peak, inHandler)
+				block := arrivals <= activeSlots
+				mu.Unlock()
+				if block {
+					<-release
+				}
+				mu.Lock()
+				inHandler--
+				mu.Unlock()
+				w.WriteHeader(http.StatusOK)
+			}))
+			t.Cleanup(upstream.Close)
+			r, err := newRouter(config{
+				KeyFile: key, QueueLimit: queueLimit, QueueTimeoutMS: 30000,
+				Backends: []backendConfig{{
+					Name: "0", URL: upstream.URL + "/v1", Model: "upstream", Route: modelID,
+					KeyFile: key, Limit: activeSlots, Enabled: true,
+				}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.probe(r.backends[0])
+
+			var wg sync.WaitGroup
+			for i := range activeSlots {
+				wg.Add(1)
+				go func(i int) {
+					defer wg.Done()
+					r.ServeHTTP(httptest.NewRecorder(), chatReq(fmt.Sprintf("slot-%d", i)))
+				}(i)
+			}
+			filled := time.Now().Add(4 * time.Second)
+			for {
+				r.mu.Lock()
+				active := r.backends[0].active
+				r.mu.Unlock()
+				if active == activeSlots {
+					break
+				}
+				if time.Now().After(filled) {
+					t.Fatal("configured slots did not fill")
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+
+			var completed atomic.Int32
+			codes := make([]int, queueLimit)
+			for i := range queueLimit {
+				wg.Add(1)
+				go func(i int) {
+					defer wg.Done()
+					rec := httptest.NewRecorder()
+					r.ServeHTTP(rec, chatReq(fmt.Sprintf("waiter-%d", i)))
+					codes[i] = rec.Code
+					completed.Add(1)
+				}(i)
+			}
+			// Waiters must stay parked in the queue instead of being rejected
+			// for lack of forwarding budget or completing early with an error.
+			time.Sleep(300 * time.Millisecond)
+			if completed.Load() != 0 {
+				t.Fatalf("%d waiters settled before any slot freed", completed.Load())
+			}
+			close(release)
+			settled := time.Now().Add(10 * time.Second)
+			for completed.Load() < int32(queueLimit) && time.Now().Before(settled) {
+				time.Sleep(5 * time.Millisecond)
+			}
+			if completed.Load() != int32(queueLimit) {
+				t.Fatalf("only %d of %d waiters finished", completed.Load(), queueLimit)
+			}
+			for i, code := range codes {
+				if code != http.StatusOK {
+					t.Fatalf("waiter %d received %d instead of 200", i, code)
+				}
+			}
+			wg.Wait()
+			mu.Lock()
+			peakConcurrency := peak
+			mu.Unlock()
+			if peakConcurrency > activeSlots {
+				t.Fatalf("handler concurrency peaked at %d above %d configured slots", peakConcurrency, activeSlots)
+			}
+			r.mu.Lock()
+			active := r.backends[0].active
+			r.mu.Unlock()
+			if active != 0 {
+				t.Fatalf("%d slots stayed occupied after draining", active)
+			}
+		})
+	}
+}
+
+func TestClientCancelIsNotChargedToBackend(t *testing.T) {
+	r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		_, _ = io.Copy(io.Discard, req.Body)
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprintln(w, "data: {}")
+		w.(http.Flusher).Flush()
+		<-req.Context().Done()
+	}))
+	s := httptest.NewServer(r)
+	defer s.Close()
+	conn, err := net.Dial("tcp", strings.TrimPrefix(s.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	req := chatReq("leaver")
+	req.URL.Scheme, req.URL.Host = "http", strings.TrimPrefix(s.URL, "http://")
+	if err := req.Write(conn); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buf := make([]byte, 0, 512)
+	chunk := make([]byte, 256)
+	for !bytes.Contains(buf, []byte("data: {}")) {
+		n, err := conn.Read(chunk)
+		if err != nil {
+			t.Fatalf("expected the first streamed event, got %v", err)
+		}
+		buf = append(buf, chunk[:n]...)
+	}
+	conn.Close() // Downstream client walks away mid-stream.
+	waitAttempt(t, r)
+
+	r.mu.Lock()
+	b := r.backends[0]
+	chats := b.telemetry.chats
+	healthy, failures := b.healthy, b.gatewayFailures
+	r.mu.Unlock()
+	if !healthy || failures != 0 {
+		t.Fatal("a client disconnect disturbed backend health or the gateway streak")
+	}
+	if chats[clientCanceled] != 1 || chats[otherFailure] != 0 || chats[succeeded] != 0 {
+		t.Fatalf("cancel charged as success=%d other_failure=%d client_canceled=%d", chats[succeeded], chats[otherFailure], chats[clientCanceled])
+	}
+
+	w := httptest.NewRecorder()
+	statusReq := httptest.NewRequest(http.MethodGet, "/v1/status", nil)
+	statusReq.Header.Set("Authorization", "Bearer current-fixture")
+	r.ServeHTTP(w, statusReq)
+	var snapshot struct {
+		Backends []struct {
+			Name  string            `json:"name"`
+			Chats map[string]uint64 `json:"chat_attempts"`
+		} `json:"backends"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Backends) != 1 {
+		t.Fatalf("expected one backend in status, got %d", len(snapshot.Backends))
+	}
+	attempts := snapshot.Backends[0].Chats
+	for bucket, want := range map[string]uint64{"client_canceled": 1, "other_failure": 0, "success": 0, "timeout": 0, "unreachable": 0} {
+		got, present := attempts[bucket]
+		if !present || got != want {
+			t.Fatalf("status bucket %s = %d (present %t), want %d", bucket, got, present, want)
+		}
+	}
+}
+
+// A confirmation probe reserves the idle slot before the catalogue call, so a
+// concurrent chat can neither race the verdict nor squeeze onto the backend.
+func TestGatewayConfirmationReservesIdleSlot(t *testing.T) {
+	var mode atomic.Int32 // 0 => dead engine, 1 => recovered
+	var normalChats atomic.Int32
+	confirmEntered := make(chan struct{}, 1)
+	releaseConfirm := make(chan struct{})
+	r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var payload struct {
+			MaxTokens int `json:"max_tokens"`
+		}
+		_ = json.NewDecoder(req.Body).Decode(&payload)
+		if payload.MaxTokens == 1 && mode.Load() == 1 {
+			select {
+			case confirmEntered <- struct{}{}:
+			default:
+			}
+			<-releaseConfirm
+			fmt.Fprint(w, `{"choices":[{}]}`)
+			return
+		}
+		if mode.Load() == 0 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		normalChats.Add(1)
+		fmt.Fprint(w, `{"choices":[{}]}`)
+	}))
+	b := r.backends[0]
+	mode.Store(0)
+	for range gatewayFailureThreshold {
+		r.ServeHTTP(httptest.NewRecorder(), chatReq("race-session"))
+	}
+	r.mu.Lock()
+	streak := b.gatewayFailures
+	r.mu.Unlock()
+	if streak != gatewayFailureThreshold || !b.healthy {
+		t.Fatalf("setup failed: streak=%d healthy=%t", streak, b.healthy)
+	}
+	mode.Store(1)
+	probeDone := make(chan struct{})
+	go func() {
+		defer close(probeDone)
+		r.probe(b)
+	}()
+	select {
+	case <-confirmEntered:
+	case <-time.After(4 * time.Second):
+		t.Fatal("gateway confirmation never reached the inference path")
+	}
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, chatReq("intruder"))
+	if w.Code != http.StatusTooManyRequests || normalChats.Load() != 0 {
+		t.Fatalf("concurrent chat raced the reserved slot with %d and reached the backend %d times", w.Code, normalChats.Load())
+	}
+	close(releaseConfirm)
+	select {
+	case <-probeDone:
+	case <-time.After(4 * time.Second):
+		t.Fatal("confirmation probe hung")
+	}
+	r.mu.Lock()
+	active, healthy, failures := b.active, b.healthy, b.gatewayFailures
+	r.mu.Unlock()
+	if active != 0 || !healthy || failures != 0 {
+		t.Fatalf("reservation left active=%d healthy=%t gateway_failures=%d", active, healthy, failures)
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, chatReq("afterward"))
+	if w.Code != http.StatusOK || normalChats.Load() != 1 {
+		t.Fatalf("confirmed backend served %d with %d normal chats", w.Code, normalChats.Load())
 	}
 }

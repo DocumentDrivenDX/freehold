@@ -23,12 +23,17 @@ import (
 )
 
 const (
-	modelID                 = "qwen4-35b-a3b"
-	pinTTL                  = 24 * time.Hour
-	maxPins                 = 65536
-	probeEvery              = 5 * time.Second
-	maxBodyBytes            = 1 << 20
+	modelID      = "qwen4-35b-a3b"
+	pinTTL       = 24 * time.Hour
+	maxPins      = 65536
+	probeEvery   = 5 * time.Second
+	maxBodyBytes = 1 << 20
+	// Active forwarding handlers and queued slot waiters draw from separate
+	// budgets so a full queue cannot starve in-flight backend work. Together
+	// they stay within the pids-limit 64 and 256m memory envelope.
 	maxBufferedRequests     = 24
+	maxQueuedRequests       = 64
+	maxQueueLimit           = 64
 	probeFailureThreshold   = 2
 	gatewayFailureThreshold = 3
 	gatewayFailureWindow    = 30 * time.Second
@@ -95,6 +100,7 @@ type modelRoute struct {
 type router struct {
 	keys            []string
 	buffering       chan struct{}
+	queued          chan struct{}
 	upstreamIdle    time.Duration
 	clientWriteIdle time.Duration
 	backends        []*backend
@@ -124,9 +130,9 @@ func readKey(path string) (string, error) {
 }
 
 func newModelRoute(cfg modelConfig) (*modelRoute, error) {
-	if cfg.QueueLimit < 0 || cfg.QueueLimit > 8 || cfg.QueueTimeoutMS < 0 || cfg.QueueTimeoutMS > 120000 ||
+	if cfg.QueueLimit < 0 || cfg.QueueLimit > maxQueueLimit || cfg.QueueTimeoutMS < 0 || cfg.QueueTimeoutMS > 120000 ||
 		(cfg.QueueLimit == 0) != (cfg.QueueTimeoutMS == 0) {
-		return nil, errors.New("queue requires both a limit of 1–8 requests and a timeout of 1–120000 ms, or zero for both")
+		return nil, fmt.Errorf("queue requires both a limit of 1–%d requests and a timeout of 1–120000 ms, or zero for both", maxQueueLimit)
 	}
 	if cfg.HeaderTimeoutSeconds < 0 || cfg.HeaderTimeoutSeconds > 3600 ||
 		cfg.FirstOutputTimeoutSeconds < 0 || cfg.FirstOutputTimeoutSeconds > 3600 ||
@@ -170,6 +176,7 @@ func newRouter(cfg config) (*router, error) {
 	r := &router{
 		keys:            keys,
 		buffering:       make(chan struct{}, maxBufferedRequests),
+		queued:          make(chan struct{}, maxQueuedRequests),
 		upstreamIdle:    90 * time.Second,
 		clientWriteIdle: 20 * time.Second,
 		startedAt:       time.Now(),
@@ -262,18 +269,20 @@ func (r *router) tryAcquire(route *modelRoute, session string, attempted map[*ba
 	return b, status, route.changed
 }
 
-func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session string, attempted map[*backend]bool, deadline time.Time) (*backend, int) {
+// queue enrolls the request in the global waiter budget and swaps its
+// forwarding token for a queue token once enrolled.
+func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session string, attempted map[*backend]bool, deadline time.Time, queue func() bool) (*backend, int) {
 	b, status, changed := r.tryAcquire(route, session, attempted)
 	if status != http.StatusTooManyRequests || !time.Now().Before(deadline) {
 		return b, status
 	}
-
-	select {
-	case route.waiting <- struct{}{}:
-		defer func() { <-route.waiting }()
-	default:
+	if !queue() {
 		return nil, http.StatusTooManyRequests
 	}
+	if !route.enroll() {
+		return nil, http.StatusTooManyRequests
+	}
+	defer route.unenroll()
 	timer := time.NewTimer(time.Until(deadline))
 	defer timer.Stop()
 	for {
@@ -293,6 +302,19 @@ func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session str
 		}
 	}
 }
+
+// The per-route waiting channel keeps each model queue at its configured
+// limit; enrolment adds the global waiter budget on top.
+func (route *modelRoute) enroll() bool {
+	select {
+	case route.waiting <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (route *modelRoute) unenroll() { <-route.waiting }
 
 // acquire and notify require r.mu. Capturing the change channel under the
 // same lock as admission prevents a release from being missed by a waiter.
@@ -362,19 +384,25 @@ func (r *router) setHealth(b *backend, healthy bool) {
 }
 
 func (r *router) probe(b *backend) {
-	r.mu.Lock()
-	generation := b.generation
-	cooldown := b.cooldownUntil
-	lastFailure := b.lastGatewayFailure
-	confirmGateway := cooldown.IsZero() && b.gatewayFailures >= gatewayFailureThreshold &&
-		b.active == 0 && time.Since(lastFailure) <= gatewayFailureWindow
-	r.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.base.JoinPath("models").String(), nil)
 	if err != nil {
 		return
 	}
+	r.mu.Lock()
+	generation := b.generation
+	cooldown := b.cooldownUntil
+	lastFailure := b.lastGatewayFailure
+	reserve := cooldown.IsZero() && b.gatewayFailures >= gatewayFailureThreshold &&
+		b.active == 0 && time.Since(lastFailure) <= gatewayFailureWindow
+	if reserve {
+		// Reserve the idle slot up front so concurrent chats cannot race the
+		// confirmation already in flight; the reservation is released under
+		// the same lock that applies the verdict.
+		b.active++
+	}
+	r.mu.Unlock()
 	req.Header.Set("Authorization", "Bearer "+b.key)
 	response, err := r.transport.RoundTrip(req)
 	result := otherFailure
@@ -400,13 +428,16 @@ func (r *router) probe(b *backend) {
 		response.Body.Close()
 	}
 	recoverGateway := !cooldown.IsZero() && !time.Now().Before(cooldown)
-	confirmGateway = confirmGateway && result == succeeded
+	confirmGateway := reserve && result == succeeded
 	var gatewayFailed bool
 	if result == succeeded && (recoverGateway || confirmGateway) {
 		result, gatewayFailed = r.probeGatewayEngine(b)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if reserve {
+		b.active--
+	}
 	b.telemetry.probes[result]++
 	healthy := result == succeeded
 	if healthy {
@@ -636,6 +667,12 @@ func (r *router) forward(w http.ResponseWriter, req *http.Request, b *backend, p
 				}
 			}
 			if clientContext.Err() != nil {
+				// The downstream client left; unless the backend itself already
+				// failed, charge the disconnect to its own bucket instead of
+				// other_failure so it cannot trip failure or health thresholds.
+				if !gatewayFailed && (result == otherFailure || result == unreachable) {
+					result = clientCanceled
+				}
 				return
 			}
 			var op *net.OpError
@@ -700,11 +737,33 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 	select {
 	case r.buffering <- struct{}{}:
-		defer func() { <-r.buffering }()
 	default:
 		apiError(w, http.StatusTooManyRequests, "router request buffering is full")
 		return
 	}
+	// A request forced to wait for a full backend hands its forwarding token
+	// to the queue budget, so queued waiters never starve active handlers.
+	queued := false
+	enterQueue := func() bool {
+		if queued {
+			return true
+		}
+		select {
+		case r.queued <- struct{}{}:
+			queued = true
+			<-r.buffering
+			return true
+		default:
+			return false
+		}
+	}
+	defer func() {
+		if queued {
+			<-r.queued
+		} else {
+			<-r.buffering
+		}
+	}()
 	body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, maxBodyBytes))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
@@ -741,7 +800,7 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		if req.Context().Err() != nil {
 			return
 		}
-		b, status := r.waitForSlot(req.Context(), route, session, attempted, queueDeadline)
+		b, status := r.waitForSlot(req.Context(), route, session, attempted, queueDeadline, enterQueue)
 		if b == nil {
 			if req.Context().Err() != nil {
 				return
@@ -831,6 +890,7 @@ type outcome string
 
 const (
 	succeeded           outcome = "success"
+	clientCanceled      outcome = "client_canceled"
 	timedOut            outcome = "timeout"
 	unreachable         outcome = "unreachable"
 	modelMissing        outcome = "model_missing"
@@ -839,7 +899,10 @@ const (
 )
 
 var probeOutcomes = []outcome{succeeded, timedOut, unreachable, modelMissing, otherFailure}
-var chatOutcomes = []outcome{succeeded, timedOut, unreachable, upstreamUnavailable, otherFailure}
+
+// client_canceled joins the legacy buckets in /v1/status without altering
+// them; a downstream disconnect is never charged to the backend.
+var chatOutcomes = []outcome{succeeded, clientCanceled, timedOut, unreachable, upstreamUnavailable, otherFailure}
 
 type backendTelemetry struct {
 	probes, chats map[outcome]uint64
@@ -958,6 +1021,9 @@ func (r *router) statusSnapshot() any {
 }
 
 func failureOutcome(err error) outcome {
+	if errors.Is(err, context.Canceled) {
+		return clientCanceled
+	}
 	var networkError net.Error
 	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &networkError) && networkError.Timeout() {
 		return timedOut
