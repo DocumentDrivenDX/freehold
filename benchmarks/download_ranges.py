@@ -33,6 +33,19 @@ def load_meta(path):
     return json.loads(Path(path).read_text())
 
 
+def discard_state(part, state):
+    """Remove resumable-download bookkeeping; missing or None paths are fine."""
+    for path in (state, part):
+        if path is None:
+            continue
+        try:
+            Path(path).unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            print(f'download_ranges: cannot remove {path}: {exc}', file=sys.stderr, flush=True)
+
+
 def _fsync_dir(directory):
     try:
         fd = os.open(str(directory), os.O_RDONLY)
@@ -46,7 +59,7 @@ def _fsync_dir(directory):
         os.close(fd)
 
 
-def check_existing(target, size, expected_sha):
+def check_existing(target, size, expected_sha, part=None, state=None):
     """True when the artifact is complete and acceptable; deletes corrupt copies."""
     if not target.exists() or target.stat().st_size != size:
         return False
@@ -67,6 +80,7 @@ def check_existing(target, size, expected_sha):
     print(f'Corrupt artifact deleted ({digest} != {expected_sha.lower()}): {target}',
           file=sys.stderr, flush=True)
     verify_weight.delete_corrupt(target)
+    discard_state(part, state)  # no resumable download survived this corruption
     return False
 
 
@@ -88,6 +102,10 @@ def finalize(target, expected_sha):
 
 def download(target, part, state, size, url, chunk=None):
     chunk = chunk or CHUNK_DEFAULT
+    if not part.exists():
+        # Nothing to resume from: a leftover .ranges.json must never be
+        # trusted or kept around when there is no partial download.
+        discard_state(None, state)
     done = set(json.loads(state.read_text())) if state.exists() and part.exists() else set()
     fd = os.open(part, os.O_CREAT | os.O_RDWR, 0o644)
     os.ftruncate(fd, size)
@@ -152,6 +170,12 @@ def main(argv=None):
                         help='published SHA-256 hex digest; verifies the download and stores a sidecar')
     args = parser.parse_args(argv)
 
+    try:
+        expected = verify_weight.normalize_sha256(args.sha256)
+    except ValueError as exc:
+        print(f'download_ranges: invalid --sha256: {exc}', file=sys.stderr, flush=True)
+        return 2  # reject before touching or deleting any file
+
     meta_path = Path(args.meta)
     if not meta_path.is_absolute():
         meta_path = ROOT / meta_path
@@ -160,13 +184,16 @@ def main(argv=None):
     part = target.with_suffix('.gguf.ranged-part')
     state = target.with_suffix('.gguf.ranges.json')
     size = meta['size']
-    expected = args.sha256.lower() if args.sha256 else None
     url = f'https://huggingface.co/{meta["repo"]}/resolve/{meta["revision"]}/{meta["file"]}'
 
-    if check_existing(target, size, expected):
+    if check_existing(target, size, expected, part, state):
         return 0
     download(target, part, state, size, url)
-    return 0 if finalize(target, expected) else 1
+    rc = 0 if finalize(target, expected) else 1
+    # Range-state bookkeeping must not survive a completed download (or one
+    # deleted after a post-download hash mismatch).
+    discard_state(part, state)
+    return rc
 
 
 if __name__ == '__main__':
