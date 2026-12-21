@@ -60,6 +60,12 @@ def running():
 
 def stop(active):
     pid=int(active['pid'])
+    # Without a recorded start_time a matching command line cannot prove this
+    # is the process we started, so leave it and the state file to the user.
+    if not active.get('start_time'):
+        raise SystemExit(f'Refusing to signal PID {pid}: {STATE} is a legacy state file with no '
+                         'start_time to verify it. Check the process and stop it manually, '
+                         f'then remove {STATE}.')
     # Check identity again right before signaling: the process may have exited
     # and the pid been reused since running() looked.
     if not is_service(dict(active,pid=pid)):

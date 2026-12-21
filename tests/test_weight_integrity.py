@@ -756,6 +756,25 @@ class BootstrapUpfrontValidationTests(unittest.TestCase):
                     self.assertIn('no lfs.sha256', proc.stderr)
                     self.assertFalse((root / 'side-effect').exists())
 
+    def test_raw_json_digest_value_is_validated_before_setup(self):
+        good = {'file': 'W.gguf', 'lfs': {'sha256': GOOD_SHA}}
+        for flag, meta_name in (('--with-qwen', 'qwen-model.json'), ('--with-glm', 'model.json')):
+            for sha in (int('1' * 64), GOOD_SHA + '\n'):
+                with self.subTest(flag=flag, sha=sha):
+                    root = self._build(good)
+                    (root / 'ds4/.git').rmdir()
+                    (root / 'benchmarks' / meta_name).write_text(
+                        json.dumps({'file': 'W.gguf', 'lfs': {'sha256': sha}}))
+                    for name in ('git', 'make'):
+                        (root / 'shim' / name).write_text(
+                            f'#!/bin/sh\ntouch "{root}/side-effect"\n')
+                    (root / '.venv/bin/python').write_text(
+                        f'#!/bin/sh\ntouch "{root}/side-effect"\n')
+                    proc = self._run(root, flag)
+                    self.assertNotEqual(proc.returncode, 0)
+                    self.assertIn('no lfs.sha256', proc.stderr)
+                    self.assertFalse((root / 'side-effect').exists())
+
 
 def _pid_gone(pid):
     """True when the pid no longer exists (zombies count as terminated)."""
@@ -833,6 +852,22 @@ class QwenServiceTests(unittest.TestCase):
         with self._ps_returns(mod, f'/bin/sh {mod.ROOT}/serve-qwen.sh'):
             self.assertEqual(mod.running(), {'pid': 4242})
 
+    def test_legacy_plain_pid_state_is_never_signaled_by_stop(self):
+        mod, root = self._load_module()
+        state = self._write_state(root, 4242)
+        state.write_text('4242\n')
+        with self._ps_returns(mod, f'/bin/sh {mod.ROOT}/serve-qwen.sh'), \
+                mock.patch.object(mod.os, 'killpg') as killpg, \
+                mock.patch.object(mod.os, 'kill') as kill:
+            with self.assertRaises(SystemExit) as caught:
+                mod.main(['stop'])
+        self.assertIsInstance(caught.exception.code, str)  # message, exit status 1
+        self.assertIn('manually', caught.exception.code)
+        self.assertIn(str(mod.STATE), caught.exception.code)
+        killpg.assert_not_called()
+        kill.assert_not_called()
+        self.assertEqual(state.read_text(), '4242\n')
+
     def test_reused_pid_is_never_signaled(self):
         mod, root = self._load_module()
         command = f'/bin/sh {mod.ROOT}/serve-qwen.sh'
@@ -860,12 +895,12 @@ class QwenServiceTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             with mock.patch.object(mod.os, 'killpg') as killpg, \
                     mock.patch.object(mod.os, 'kill') as kill:
-                mod.stop({'pid': 4242})
+                mod.stop({'pid': 4242, 'start_time': 'recorded'})
                 killpg.assert_called_once_with(4242, signal.SIGTERM)
                 kill.assert_not_called()
             with mock.patch.object(mod.os, 'killpg', side_effect=OSError), \
                     mock.patch.object(mod.os, 'kill') as kill:
-                mod.stop({'pid': '4242'})
+                mod.stop({'pid': '4242', 'start_time': 'recorded'})
                 kill.assert_called_once_with(4242, signal.SIGTERM)
 
     def test_double_start_blocked_and_stop_kills_whole_group(self):
