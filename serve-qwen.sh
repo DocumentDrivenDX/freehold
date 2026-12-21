@@ -29,12 +29,19 @@ for arg in "$@"; do
 done
 
 resolve_path() {
-    # Best-effort absolute path; does not follow symlinks.
+    # Canonical directory plus lexical file name, so it also works when the
+    # file or its directory is missing.
     dir=$(dirname -- "$1")
+    base=$(basename -- "$1")
     if [ -d "$dir" ]; then
-        printf '%s/%s\n' "$(CDPATH= cd -- "$dir" && pwd)" "$(basename -- "$1")"
+        dir=$(CDPATH= cd -P -- "$dir" && pwd -P)
     else
-        printf '%s\n' "$1"
+        dir=$(resolve_path "$dir")
+    fi
+    if [ "$base" = . ]; then
+        printf '%s\n' "$dir"
+    else
+        printf '%s/%s\n' "$dir" "$base"
     fi
 }
 
@@ -42,9 +49,14 @@ GATE_NEEDED=1
 if [ "$SKIP_GATE" = 1 ]; then
     GATE_NEEDED=0
 elif [ -n "$MODEL_OVERRIDE" ]; then
-    DEFAULT_ABS=$(resolve_path "$TASK_ROOT/ds4/$GGUF")
-    OVERRIDE_ABS=$(resolve_path "$MODEL_OVERRIDE")
-    if [ "$OVERRIDE_ABS" != "$DEFAULT_ABS" ]; then
+    # ds4-server runs from ds4/, so relative overrides resolve against it.
+    case "$MODEL_OVERRIDE" in
+        /*) OVERRIDE_PATH=$MODEL_OVERRIDE ;;
+        *) OVERRIDE_PATH=$TASK_ROOT/ds4/$MODEL_OVERRIDE ;;
+    esac
+    # -ef catches symlink aliases; the path comparison covers a missing file.
+    if ! [ "$OVERRIDE_PATH" -ef "$TASK_ROOT/ds4/$GGUF" ] &&
+        [ "$(resolve_path "$OVERRIDE_PATH")" != "$(resolve_path "$TASK_ROOT/ds4/$GGUF")" ]; then
         GATE_NEEDED=0
         printf 'serve-qwen: note: custom model override %s is unverified; skipping the weight gate\n' \
             "$MODEL_OVERRIDE" >&2

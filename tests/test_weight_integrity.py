@@ -482,11 +482,128 @@ class ServeScriptGateTests(unittest.TestCase):
             with self.subTest(script=script_name):
                 root = self._build(script_name)
                 weight = self._meta_and_weight(root, meta_rel, gguf_name, content=b'corrupt')
-                for override in (f'ds4/gguf/{gguf_name}', str(weight)):
+                for override in (f'gguf/{gguf_name}', f'./gguf/{gguf_name}', str(weight)):
                     proc, logged = self._run(root, script_name, ['-m', override])
                     self.assertEqual(proc.returncode, 1, f'override {override}: {proc.stderr}')
                     self.assertIn('refusing to start', proc.stderr)
                     self.assertNotIn('unverified', proc.stderr)
+
+    def _assert_refused(self, proc, logged):
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn('refusing to start', proc.stderr)
+        self.assertNotIn('unverified', proc.stderr)
+        self.assertIsNone(logged, 'ds4-server must not run when the gate refuses')
+
+    def test_ds4_relative_override_from_repo_root_is_gated(self):
+        for script_name, meta_rel, gguf_name in self.SCRIPTS:
+            with self.subTest(script=script_name):
+                root = self._build(script_name)
+                self._meta_and_weight(root, meta_rel, gguf_name, content=b'corrupt')
+                proc = subprocess.run(
+                    [f'./{script_name}', '-m', f'gguf/{gguf_name}'],
+                    capture_output=True, text=True, cwd=str(root), timeout=60)
+                log = root / 'server-args.log'
+                self._assert_refused(proc, log.read_text() if log.exists() else None)
+
+    def test_symlink_alias_to_default_is_gated(self):
+        for script_name, meta_rel, gguf_name in self.SCRIPTS:
+            with self.subTest(script=script_name):
+                root = self._build(script_name)
+                weight = self._meta_and_weight(root, meta_rel, gguf_name, content=b'corrupt')
+                (root / 'ds4/alias.gguf').symlink_to(weight)
+                self._assert_refused(*self._run(root, script_name, ['-m', 'alias.gguf']))
+
+    def test_missing_default_passed_explicitly_is_gated(self):
+        for script_name, meta_rel, gguf_name in self.SCRIPTS:
+            for gguf_dir_exists in (True, False):
+                with self.subTest(script=script_name, gguf_dir_exists=gguf_dir_exists):
+                    root = self._build(script_name)
+                    weight = self._meta_and_weight(root, meta_rel, gguf_name, content=None)
+                    if not gguf_dir_exists:
+                        weight.parent.rmdir()
+                    for override in (f'gguf/{gguf_name}', f'./gguf/{gguf_name}', str(weight)):
+                        self._assert_refused(
+                            *self._run(root, script_name, ['-m', override]))
+
+    def test_real_custom_model_still_starts(self):
+        for script_name, meta_rel, gguf_name in self.SCRIPTS:
+            with self.subTest(script=script_name):
+                root = self._build(script_name)
+                self._meta_and_weight(root, meta_rel, gguf_name, content=b'corrupt')
+                (root / 'ds4/gguf/custom.gguf').write_bytes(b'custom-model')
+                proc, logged = self._run(root, script_name, ['-m', 'gguf/custom.gguf'])
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertIn('unverified', proc.stderr)
+                self.assertIn('gguf/custom.gguf', logged or '')
+
+
+class MidHashMutationTests(unittest.TestCase):
+    """No sidecar may vouch for bytes that were not the ones hashed."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.target = Path(tmp.name) / 'w.gguf'
+        self.target.write_bytes(GOOD)
+
+    @contextlib.contextmanager
+    def _mutate_mid_hash(self):
+        real_read = os.read
+        mutated = []
+
+        def read_then_append(fd, n):
+            data = real_read(fd, n)
+            if data and not mutated:
+                mutated.append(True)
+                with open(str(self.target), 'ab') as handle:
+                    handle.write(b'x')
+            return data
+
+        with mock.patch.object(os, 'read', read_then_append), \
+                contextlib.redirect_stderr(io.StringIO()):
+            yield
+
+    def test_existing_artifact_mutated_mid_hash_fails_without_sidecar(self):
+        root = self.target.parent
+        (root / 'ds4/gguf').mkdir(parents=True)
+        self.target = self.target.rename(root / 'ds4/gguf/w.gguf')
+        meta = root / 'model.json'
+        meta.write_text(json.dumps({'repo': 'synthetic/test', 'revision': 'deadbeef',
+                                    'file': 'w.gguf', 'size': len(GOOD)}))
+        with mock.patch.object(dr, 'ROOT', root), \
+                mock.patch.object(dr, 'download') as download, \
+                self._mutate_mid_hash():
+            self.assertEqual(dr.main([str(meta), '--sha256', GOOD_SHA]), 1)
+        download.assert_not_called()
+        self.assertTrue(self.target.exists())
+        self.assertFalse(vw.sidecar_path(self.target).exists())
+
+    def test_downloaded_artifact_mutated_mid_hash_is_removed(self):
+        with self._mutate_mid_hash():
+            self.assertFalse(dr.finalize(self.target, GOOD_SHA))
+        self.assertFalse(self.target.exists())
+        self.assertFalse(vw.sidecar_path(self.target).exists())
+
+    def test_sidecar_records_the_hashed_stat(self):
+        real_stable = vw.sha256_file_stable
+
+        def hash_then_mutate(path):
+            result = real_stable(path)
+            self.target.write_bytes(GOOD + b'x')  # changes after the stability check
+            return result
+
+        for verify in (lambda: vw.check(self.target, GOOD_SHA),
+                       lambda: dr.finalize(self.target, GOOD_SHA),
+                       lambda: dr.check_existing(self.target, len(GOOD), GOOD_SHA)):
+            self.target.write_bytes(GOOD)
+            with contextlib.suppress(FileNotFoundError):
+                vw.sidecar_path(self.target).unlink()
+            with mock.patch.object(vw, 'sha256_file_stable', hash_then_mutate), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                verify()
+            record = json.loads(vw.sidecar_path(self.target).read_text())
+            self.assertEqual(record['size'], len(GOOD))
+            self.assertFalse(vw.sidecar_is_valid(self.target, GOOD_SHA))
 
 
 class BootstrapGateTests(unittest.TestCase):

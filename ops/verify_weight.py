@@ -71,6 +71,7 @@ def sha256_file_stable(weight):
     reading, and stats the path again afterwards; size, mtime_ns, and
     inode must agree everywhere. Raises FileChangedDuringHash otherwise,
     so callers never record a sidecar for a file that moved under them.
+    Returns (digest, stat) where stat is the verified state of the file.
     """
     weight = Path(weight)
     stat_before = weight.stat()
@@ -91,7 +92,7 @@ def sha256_file_stable(weight):
             or _stat_key(stat_after) != key_open:
         raise FileChangedDuringHash(
             f'{weight} changed (size/mtime/inode) during hashing; refusing to record a sidecar')
-    return digest.hexdigest()
+    return digest.hexdigest(), stat_after
 
 
 def _fsync_dir(directory):
@@ -107,7 +108,7 @@ def _fsync_dir(directory):
         os.close(fd)
 
 
-def write_verified_sidecar(weight, digest_hex):
+def write_verified_sidecar(weight, digest_hex, stat=None):
     """Record {sha256, size, mtime_ns} atomically after a passing check.
 
     Writes through a unique NamedTemporaryFile in the same directory and
@@ -115,12 +116,16 @@ def write_verified_sidecar(weight, digest_hex):
     instead of following it. If the directory is read-only or full, cleans
     up the temp file, warns on stderr, and returns False so the caller can
     still report the verified hash as a success.
+
+    Pass the stat returned by sha256_file_stable so a change made after
+    hashing leaves the sidecar stale instead of vouching for new content.
     """
     weight = Path(weight)
     sidecar = sidecar_path(weight)
     tmp_name = None
     try:
-        stat = weight.stat()
+        if stat is None:
+            stat = weight.stat()
         payload = json.dumps({'sha256': digest_hex.lower(),
                               'size': stat.st_size,
                               'mtime_ns': stat.st_mtime_ns}, indent=2) + '\n'
@@ -225,7 +230,7 @@ def check(weight, expected_sha=None, expected_size=None, delete_on_mismatch=True
     if sidecar_is_valid(weight, expected_sha):
         return True, f'sidecar-verified {weight} (fast path)'
     try:
-        digest = sha256_file_stable(weight)
+        digest, stat = sha256_file_stable(weight)
     except FileChangedDuringHash as exc:
         return False, str(exc)
     if expected_sha is not None and digest != expected_sha:
@@ -234,7 +239,7 @@ def check(weight, expected_sha=None, expected_size=None, delete_on_mismatch=True
             delete_corrupt(weight)
             detail += '; corrupt file and stale sidecar removed'
         return False, detail
-    if write_verified_sidecar(weight, digest):
+    if write_verified_sidecar(weight, digest, stat):
         return True, f'SHA-256 ok {weight}; sidecar written'
     return True, f'SHA-256 ok {weight}; sidecar could not be written (see warning)'
 
