@@ -26,6 +26,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from stat import S_ISREG
 
 SIDECAR_SUFFIX = '.sha256.verified'
 READ_CHUNK = 8 << 20
@@ -153,13 +154,29 @@ def write_verified_sidecar(weight, digest_hex, stat=None):
 
 
 def read_sidecar(weight):
+    """Return the sidecar record, or None when it is absent or untrustworthy.
+
+    Only a regular file is read; a symlinked (or otherwise special) sidecar
+    is invalid, which sends the caller to a full SHA-256.
+    """
     sidecar = sidecar_path(weight)
-    if not sidecar.exists():
+    if os.path.islink(sidecar):
+        return None
+    # O_NOFOLLOW closes the race after islink; O_NONBLOCK keeps a FIFO from hanging.
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+    try:
+        fd = os.open(str(sidecar), flags)
+    except OSError:
         return None
     try:
-        return json.loads(sidecar.read_text())
+        if not S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, 'rb', closefd=False) as handle:
+            return json.loads(handle.read())
     except (OSError, ValueError):
         return None
+    finally:
+        os.close(fd)
 
 
 def sidecar_is_valid(weight, expected_sha=None):
