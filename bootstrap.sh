@@ -68,6 +68,31 @@ for cmd in git python3 make; do
     fi
 done
 
+model_sha() {
+    # Published SHA-256 from a model metadata JSON file.
+    python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["lfs"]["sha256"])' "$1"
+}
+
+require_model_sha() {
+    # Fail before any clone, build, or install when a requested model has no
+    # usable published SHA-256.
+    sha=$(model_sha "$1" 2>/dev/null) || sha=''
+    case "$sha" in
+        *[!0-9a-fA-F]*) sha='' ;;
+    esac
+    if [ "${#sha}" -ne 64 ]; then
+        printf 'bootstrap: %s has no lfs.sha256 of 64 hex characters; refusing to continue\n' "$1" >&2
+        exit 1
+    fi
+}
+
+if [ "$WITH_QWEN" -eq 1 ]; then
+    require_model_sha benchmarks/qwen-model.json
+fi
+if [ "$WITH_GLM" -eq 1 ]; then
+    require_model_sha benchmarks/model.json
+fi
+
 DS4_COMMIT=$(python3 -c 'import json; print(json.load(open("benchmarks/m5-comparison.json"))["ds4_commit"])')
 
 if [ ! -d ds4/.git ]; then
@@ -106,11 +131,6 @@ if ! .venv/bin/python -m pip --version >/dev/null 2>&1; then
 fi
 .venv/bin/python -m pip install -r requirements.txt
 
-model_sha() {
-    # Published SHA-256 from a model metadata JSON file.
-    python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["lfs"]["sha256"])' "$1"
-}
-
 model_file() {
     # Weight filename from a model metadata JSON file.
     python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["file"])' "$1"
@@ -125,14 +145,8 @@ verify_model() {
 }
 
 run_model_gate() {
-    # Capture the published SHA-256 on its own line and fail fast when it is
-    # empty or missing, before download_ranges.py or verify_weight.py ever run.
     meta=$1
     expected_sha=$(model_sha "$meta")
-    if [ -z "$expected_sha" ]; then
-        printf 'bootstrap: %s has no lfs.sha256; refusing to download or verify\n' "$meta" >&2
-        return 1
-    fi
     python3 benchmarks/download_ranges.py "$meta" --sha256 "$expected_sha"
     verify_model "$meta" "$expected_sha"
 }

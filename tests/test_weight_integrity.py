@@ -182,6 +182,23 @@ class VerifyWeightTests(unittest.TestCase):
         self.assertTrue(secret.exists())
         self.assertEqual(secret.read_bytes(), b'keep-me')
 
+    def test_symlinked_sidecar_is_not_trusted(self):
+        path = self._write('w.gguf', BAD)
+        stat = path.stat()
+        forged = self._write('forged.json', json.dumps(
+            {'sha256': GOOD_SHA, 'size': stat.st_size, 'mtime_ns': stat.st_mtime_ns}).encode())
+        vw.sidecar_path(path).symlink_to(forged)
+        self.assertFalse(vw.sidecar_is_valid(path, GOOD_SHA))
+        ok, detail = vw.check(path, GOOD_SHA, delete_on_mismatch=False)
+        self.assertFalse(ok, detail)
+        self.assertIn('mismatch', detail)
+
+    @unittest.skipUnless(hasattr(os, 'mkfifo'), 'needs mkfifo')
+    def test_fifo_sidecar_is_invalid_without_hanging(self):
+        path = self._write('w.gguf', GOOD)
+        os.mkfifo(str(vw.sidecar_path(path)))
+        self.assertIsNone(vw.read_sidecar(path))
+
     def test_read_only_dir_sidecar_warning_but_exit_zero(self):
         if hasattr(os, 'geteuid') and os.geteuid() == 0:
             self.skipTest('root ignores directory permissions')
@@ -343,6 +360,20 @@ class DownloadRangesTests(unittest.TestCase):
         self.assertFalse(part.exists())
         self.assertFalse(state.exists())
         self.assertTrue(vw.sidecar_is_valid(self.target, GOOD_SHA))
+
+    def test_complete_artifact_early_return_removes_leftovers(self):
+        leftovers = [self.root / 'ds4/gguf/W.gguf.ranges.json',
+                     self.root / 'ds4/gguf/W.gguf.ranged-part']
+        self._forbid_network()
+        # no digest; full hash (writes the sidecar); sidecar fast path; no digest again
+        for args in ([], ['--sha256', GOOD_SHA], ['--sha256', GOOD_SHA], []):
+            with self.subTest(args=args):
+                if not self.target.exists():
+                    self.target.write_bytes(GOOD)
+                for path in leftovers:
+                    path.write_text('[0]')
+                self.assertEqual(dr.main(['benchmarks/model.json', *args]), 0)
+                self.assertEqual([p for p in leftovers if p.exists()], [])
 
     def test_invalid_or_empty_sha256_never_touches_files(self):
         self.target.write_bytes(GOOD)
@@ -537,6 +568,42 @@ class ServeScriptGateTests(unittest.TestCase):
                 self.assertIn('gguf/custom.gguf', logged or '')
 
 
+    def test_flag_shaped_option_values_do_not_subvert_the_gate(self):
+        cases = (
+            ['--api-key', '--help'], ['--host', '-h'], ['--alias', '--version'],
+            ['--host', '-m'], ['--trace', '--model=other.gguf'],
+            ['-p', '-m', 'other.gguf'], ['--ctx-size', '--help'],
+            ['--listen', '-h', '--version'], ['--', '--help'],
+            ['--', '-m', 'other.gguf'],
+        )
+        for script_name, meta_rel, gguf_name in self.SCRIPTS:
+            root = self._build(script_name)
+            self._meta_and_weight(root, meta_rel, gguf_name, content=b'corrupt')
+            for args in cases:
+                with self.subTest(script=script_name, args=args):
+                    self._assert_refused(*self._run(root, script_name, args))
+
+    def test_real_flags_after_option_values_still_apply(self):
+        for script_name, meta_rel, gguf_name in self.SCRIPTS:
+            root = self._build(script_name)
+            self._meta_and_weight(root, meta_rel, gguf_name, content=b'corrupt')
+            for args in (['--host', 'h', '--help'], ['-t', '4', '-m', 'other.gguf'],
+                         ['-m', 'other.gguf', '--', 'x']):
+                with self.subTest(script=script_name, args=args):
+                    proc, _ = self._run(root, script_name, args)
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_dangling_alias_of_missing_default_is_gated(self):
+        for script_name, meta_rel, gguf_name in self.SCRIPTS:
+            with self.subTest(script=script_name):
+                root = self._build(script_name)
+                weight = self._meta_and_weight(root, meta_rel, gguf_name, content=None)
+                (root / 'ds4/alias.gguf').symlink_to(weight)
+                (root / 'ds4/chain.gguf').symlink_to('alias.gguf')
+                for override in ('alias.gguf', 'chain.gguf', str(root / 'ds4/alias.gguf')):
+                    self._assert_refused(*self._run(root, script_name, ['-m', override]))
+
+
 class MidHashMutationTests(unittest.TestCase):
     """No sidecar may vouch for bytes that were not the ones hashed."""
 
@@ -641,11 +708,11 @@ class BootstrapGateTests(unittest.TestCase):
             (shim / name).chmod(0o755)
         return root
 
-    def _run(self, root):
+    def _run(self, root, flag='--with-qwen'):
         env = dict(os.environ,
                    PATH=f'{root / "shim"}:{os.environ["PATH"]}',
                    MODEL_SERVING_BACKEND='cuda')
-        return subprocess.run(['/bin/sh', str(root / 'bootstrap.sh'), '--with-qwen'],
+        return subprocess.run(['/bin/sh', str(root / 'bootstrap.sh'), flag],
                               capture_output=True, text=True, cwd=str(root),
                               env=env, timeout=120)
 
@@ -662,6 +729,32 @@ class BootstrapGateTests(unittest.TestCase):
         proc = self._run(root)
         self.assertNotEqual(proc.returncode, 0)
         self.assertFalse((root / 'ds4/gguf/W.gguf').exists())
+
+
+class BootstrapUpfrontValidationTests(unittest.TestCase):
+    """A bad digest stops bootstrap.sh before any setup side effect."""
+
+    _build = BootstrapGateTests._build
+    _run = BootstrapGateTests._run
+
+    def test_invalid_digest_fails_before_clone_build_or_install(self):
+        good = {'file': 'W.gguf', 'lfs': {'sha256': GOOD_SHA}}
+        for flag, meta_name in (('--with-qwen', 'qwen-model.json'), ('--with-glm', 'model.json')):
+            for sha in ('', 'abc123', 'z' * 64, GOOD_SHA + '0', None):
+                with self.subTest(flag=flag, sha=sha):
+                    root = self._build(good)
+                    (root / 'ds4/.git').rmdir()
+                    bad = {'file': 'W.gguf'} if sha is None else {'file': 'W.gguf', 'lfs': {'sha256': sha}}
+                    (root / 'benchmarks' / meta_name).write_text(json.dumps(bad))
+                    for name in ('git', 'make'):
+                        (root / 'shim' / name).write_text(
+                            f'#!/bin/sh\ntouch "{root}/side-effect"\n')
+                    (root / '.venv/bin/python').write_text(
+                        f'#!/bin/sh\ntouch "{root}/side-effect"\n')
+                    proc = self._run(root, flag)
+                    self.assertNotEqual(proc.returncode, 0)
+                    self.assertIn('no lfs.sha256', proc.stderr)
+                    self.assertFalse((root / 'side-effect').exists())
 
 
 def _pid_gone(pid):
@@ -701,38 +794,79 @@ class QwenServiceTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(root / 'ops/qwen-service.py'), *action],
                               capture_output=True, text=True, cwd=str(root), timeout=30)
 
-    def test_running_recognizes_server_and_startup_phase(self):
+    def _ps_returns(self, mod, command, lstart='Mon Jan  1 00:00:00 2001', returncode=0):
+        def fake(argv, **kwargs):
+            out = lstart if argv[-1] == 'lstart=' else command
+            return subprocess.CompletedProcess(argv, returncode, stdout=out + '\n')
+        return mock.patch.object(mod.subprocess, 'run', side_effect=fake)
+
+    def test_running_recognizes_only_this_checkouts_processes(self):
         mod, root = self._load_module()
-        self._write_state(root, 4242)
+        r = mod.ROOT
+        kv = f'--kv-disk-dir {r}/.cache/kv-qwen38'
         cases = {
-            '/bin/sh /work/serve-qwen.sh': True,
-            'python3 /work/ops/verify_weight.py /work/ds4/gguf/W.gguf --no-delete': True,
-            './ds4-server -m gguf/Q.gguf --port 18000 --ctx 131072': True,
+            f'/bin/sh {r}/serve-qwen.sh': True,
+            f'python3 {r}/ops/verify_weight.py {r}/ds4/gguf/W.gguf --no-delete': True,
+            f'./ds4-server -m gguf/Q.gguf --port 18000 {kv}': True,
             'sleep 60': False,
-            '/bin/sh /work/serve-glm.sh': False,
-            './ds4-server -m gguf/Q.gguf --port 18001': False,
+            '/bin/sh /elsewhere/serve-qwen.sh': False,
+            f'/bin/sh {r}/serve-glm.sh': False,
+            f'tail -f {r}/serve-qwen.sh': False,
+            'python3 /elsewhere/ops/verify_weight.py /elsewhere/ds4/gguf/W.gguf': False,
+            f'./ds4-server -m gguf/Q.gguf --port 18001 {kv}': False,
+            f'./ds4-server -m gguf/Q.gguf --port 180001 {kv}': False,
+            './ds4-server -m gguf/Q.gguf --port 18000': False,
         }
         for command, expected in cases.items():
             with self.subTest(command=command):
-                with mock.patch.object(
-                        mod.subprocess, 'run',
-                        return_value=subprocess.CompletedProcess([], 0, stdout=command + '\n')):
+                state = self._write_state(root, 4242)
+                with self._ps_returns(mod, command):
                     self.assertEqual(mod.running() is not None, expected)
-        with mock.patch.object(mod.subprocess, 'run',
-                               return_value=subprocess.CompletedProcess([], 1, stdout='')):
+                self.assertEqual(state.exists(), expected, 'stale state must be removed')
+        self._write_state(root, 4242)
+        with self._ps_returns(mod, '', returncode=1):
             self.assertIsNone(mod.running(), 'a dead recorded pid is not running')
+
+    def test_plain_pid_state_file_still_works(self):
+        mod, root = self._load_module()
+        self._write_state(root, 4242).write_text('4242\n')
+        with self._ps_returns(mod, f'/bin/sh {mod.ROOT}/serve-qwen.sh'):
+            self.assertEqual(mod.running(), {'pid': 4242})
+
+    def test_reused_pid_is_never_signaled(self):
+        mod, root = self._load_module()
+        command = f'/bin/sh {mod.ROOT}/serve-qwen.sh'
+        state = self._write_state(root, 4242)
+        state.write_text(json.dumps({'pid': 4242, 'start_time': 'original'}))
+        with self._ps_returns(mod, command), \
+                mock.patch.object(mod, 'start_time', return_value='different'):
+            self.assertIsNone(mod.running())
+        self.assertFalse(state.exists())
+        # The pid is reused between running() and stop().
+        state.write_text(json.dumps({'pid': 4242, 'start_time': 'original'}))
+        with self._ps_returns(mod, command), \
+                mock.patch.object(mod, 'start_time', side_effect=['original', 'different']), \
+                mock.patch.object(mod.os, 'killpg') as killpg, \
+                mock.patch.object(mod.os, 'kill') as kill, \
+                contextlib.redirect_stdout(io.StringIO()):
+            mod.stop(mod.running())
+        killpg.assert_not_called()
+        kill.assert_not_called()
+        self.assertFalse(state.exists())
 
     def test_stop_signals_group_then_falls_back_to_pid(self):
         mod, root = self._load_module()
-        with mock.patch.object(mod.os, 'killpg') as killpg, \
-                mock.patch.object(mod.os, 'kill') as kill:
-            mod.stop({'pid': 4242})
-            killpg.assert_called_once_with(4242, signal.SIGTERM)
-            kill.assert_not_called()
-        with mock.patch.object(mod.os, 'killpg', side_effect=OSError), \
-                mock.patch.object(mod.os, 'kill') as kill:
-            mod.stop({'pid': '4242'})
-            kill.assert_called_once_with(4242, signal.SIGTERM)
+        with mock.patch.object(mod, 'is_service', return_value=True), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.object(mod.os, 'killpg') as killpg, \
+                    mock.patch.object(mod.os, 'kill') as kill:
+                mod.stop({'pid': 4242})
+                killpg.assert_called_once_with(4242, signal.SIGTERM)
+                kill.assert_not_called()
+            with mock.patch.object(mod.os, 'killpg', side_effect=OSError), \
+                    mock.patch.object(mod.os, 'kill') as kill:
+                mod.stop({'pid': '4242'})
+                kill.assert_called_once_with(4242, signal.SIGTERM)
 
     def test_double_start_blocked_and_stop_kills_whole_group(self):
         tmp = tempfile.TemporaryDirectory()
@@ -753,7 +887,10 @@ class QwenServiceTests(unittest.TestCase):
             self.skipTest('port 18000 is busy on this machine')
         self.assertEqual(started.returncode, 0, started.stderr)
         self.assertIn('Started Qwen PID', started.stdout)
-        pid = json.loads((root / '.cache/qwen-service.json').read_text())['pid']
+        record = json.loads((root / '.cache/qwen-service.json').read_text())
+        pid = record['pid']
+        self.assertEqual(record['pgid'], pid)
+        self.assertTrue(record['start_time'])
         child_pid_file = root / '.cache/child.pid'
         deadline = time.time() + 5
         while not child_pid_file.exists():

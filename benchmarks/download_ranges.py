@@ -60,10 +60,14 @@ def _fsync_dir(directory):
 
 
 def check_existing(target, size, expected_sha, part=None, state=None):
-    """True when the artifact is complete and acceptable; deletes corrupt copies."""
+    """True when the artifact is complete and acceptable; deletes corrupt copies.
+
+    An accepted artifact also clears any leftover partial-download files.
+    """
     if not target.exists() or target.stat().st_size != size:
         return False
     if expected_sha is None:
+        discard_state(part, state)
         if verify_weight.sidecar_is_valid(target):
             print(f'Sidecar-verified artifact exists: {target}', flush=True)
             return True
@@ -71,11 +75,13 @@ def check_existing(target, size, expected_sha, part=None, state=None):
         return True
     if verify_weight.sidecar_is_valid(target, expected_sha):
         print(f'Sidecar-verified artifact exists: {target} (fast path)', flush=True)
+        discard_state(part, state)
         return True
     digest, stat = verify_weight.sha256_file_stable(target)
     if digest == expected_sha.lower():
         verify_weight.write_verified_sidecar(target, digest, stat)
         print(f'Full SHA-256 ok for existing artifact {target}; sidecar written', flush=True)
+        discard_state(part, state)
         return True
     print(f'Corrupt artifact deleted ({digest} != {expected_sha.lower()}): {target}',
           file=sys.stderr, flush=True)
