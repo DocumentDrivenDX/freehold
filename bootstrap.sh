@@ -106,30 +106,32 @@ if ! .venv/bin/python -m pip --version >/dev/null 2>&1; then
 fi
 .venv/bin/python -m pip install -r requirements.txt
 
+model_sha() {
+    # Published SHA-256 from a model metadata JSON file.
+    python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["lfs"]["sha256"])' "$1"
+}
+
+model_file() {
+    # Weight filename from a model metadata JSON file.
+    python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["file"])' "$1"
+}
+
 verify_model() {
-    python3 - "$1" <<'PY'
-import hashlib, json, sys
-from pathlib import Path
-meta = json.loads(Path(sys.argv[1]).read_text())
-target = Path("ds4/gguf") / meta["file"]
-expected = meta["lfs"]["sha256"]
-digest = hashlib.sha256()
-with target.open("rb") as handle:
-    for chunk in iter(lambda: handle.read(8 << 20), b""):
-        digest.update(chunk)
-got = digest.hexdigest()
-if got != expected:
-    raise SystemExit(f"SHA-256 mismatch for {target}: {got} != {expected}")
-print(f"SHA-256 ok {target}")
-PY
+    # Shared integrity gate: fast path on a valid sidecar, full SHA-256
+    # fallback otherwise; a mismatch deletes the corrupt file and stale
+    # sidecar so re-running bootstrap re-downloads instead of looping.
+    python3 ops/verify_weight.py "ds4/gguf/$(model_file "$1")" \
+        --sha256 "$(model_sha "$1")"
 }
 
 if [ "$WITH_QWEN" -eq 1 ]; then
-    python3 benchmarks/download_ranges.py benchmarks/qwen-model.json
+    python3 benchmarks/download_ranges.py benchmarks/qwen-model.json \
+        --sha256 "$(model_sha benchmarks/qwen-model.json)"
     verify_model benchmarks/qwen-model.json
 fi
 if [ "$WITH_GLM" -eq 1 ]; then
-    python3 benchmarks/download_ranges.py benchmarks/model.json
+    python3 benchmarks/download_ranges.py benchmarks/model.json \
+        --sha256 "$(model_sha benchmarks/model.json)"
     verify_model benchmarks/model.json
 fi
 
