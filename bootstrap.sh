@@ -120,19 +120,28 @@ verify_model() {
     # Shared integrity gate: fast path on a valid sidecar, full SHA-256
     # fallback otherwise; a mismatch deletes the corrupt file and stale
     # sidecar so re-running bootstrap re-downloads instead of looping.
-    python3 ops/verify_weight.py "ds4/gguf/$(model_file "$1")" \
-        --sha256 "$(model_sha "$1")"
+    # $1 is the model metadata JSON, $2 the already-validated published sha.
+    python3 ops/verify_weight.py "ds4/gguf/$(model_file "$1")" --sha256 "$2"
+}
+
+run_model_gate() {
+    # Capture the published SHA-256 on its own line and fail fast when it is
+    # empty or missing, before download_ranges.py or verify_weight.py ever run.
+    meta=$1
+    expected_sha=$(model_sha "$meta")
+    if [ -z "$expected_sha" ]; then
+        printf 'bootstrap: %s has no lfs.sha256; refusing to download or verify\n' "$meta" >&2
+        return 1
+    fi
+    python3 benchmarks/download_ranges.py "$meta" --sha256 "$expected_sha"
+    verify_model "$meta" "$expected_sha"
 }
 
 if [ "$WITH_QWEN" -eq 1 ]; then
-    python3 benchmarks/download_ranges.py benchmarks/qwen-model.json \
-        --sha256 "$(model_sha benchmarks/qwen-model.json)"
-    verify_model benchmarks/qwen-model.json
+    run_model_gate benchmarks/qwen-model.json
 fi
 if [ "$WITH_GLM" -eq 1 ]; then
-    python3 benchmarks/download_ranges.py benchmarks/model.json \
-        --sha256 "$(model_sha benchmarks/model.json)"
-    verify_model benchmarks/model.json
+    run_model_gate benchmarks/model.json
 fi
 
 echo "Bootstrap complete. Start the server with ./serve.sh"
