@@ -34,6 +34,7 @@ const (
 	maxBufferedRequests     = 24
 	maxQueuedRequests       = 64
 	maxQueueLimit           = 64
+	maxQueueTimeoutMS       = 300000
 	probeFailureThreshold   = 2
 	gatewayFailureThreshold = 3
 	gatewayFailureWindow    = 30 * time.Second
@@ -86,6 +87,20 @@ type pin struct {
 	touched time.Time
 }
 
+type rejectionReason string
+
+const (
+	reasonAdmissionFull rejectionReason = "admission_full"
+	reasonQueueTimeout  rejectionReason = "queue_timeout"
+	reasonQueueFull     rejectionReason = "queue_full"
+	reasonPinBusy       rejectionReason = "pin_busy"
+	reasonNoBackend     rejectionReason = "no_backend"
+)
+
+var rejectionReasons = []rejectionReason{
+	reasonAdmissionFull, reasonQueueTimeout, reasonQueueFull, reasonPinBusy, reasonNoBackend,
+}
+
 type modelRoute struct {
 	backends           []*backend
 	pins               map[string]pin
@@ -111,6 +126,8 @@ type router struct {
 	models          map[string]*modelRoute
 	transport       *http.Transport
 	mu              sync.Mutex
+	queueWait       timing
+	rejections      map[rejectionReason]uint64
 	startedAt       time.Time
 }
 
@@ -134,9 +151,9 @@ func readKey(path string) (string, error) {
 }
 
 func newModelRoute(cfg modelConfig) (*modelRoute, error) {
-	if cfg.QueueLimit < 0 || cfg.QueueLimit > maxQueueLimit || cfg.QueueTimeoutMS < 0 || cfg.QueueTimeoutMS > 120000 ||
+	if cfg.QueueLimit < 0 || cfg.QueueLimit > maxQueueLimit || cfg.QueueTimeoutMS < 0 || cfg.QueueTimeoutMS > maxQueueTimeoutMS ||
 		(cfg.QueueLimit == 0) != (cfg.QueueTimeoutMS == 0) {
-		return nil, fmt.Errorf("queue requires both a limit of 1–%d requests and a timeout of 1–120000 ms, or zero for both", maxQueueLimit)
+		return nil, fmt.Errorf("queue requires both a limit of 1–%d requests and a timeout of 1–%d ms, or zero for both", maxQueueLimit, maxQueueTimeoutMS)
 	}
 	if cfg.HeaderTimeoutSeconds < 0 || cfg.HeaderTimeoutSeconds > 3600 ||
 		cfg.FirstOutputTimeoutSeconds < 0 || cfg.FirstOutputTimeoutSeconds > 3600 ||
@@ -185,6 +202,7 @@ func newRouter(cfg config) (*router, error) {
 		clientWriteIdle: 20 * time.Second,
 		startedAt:       time.Now(),
 		models:          make(map[string]*modelRoute),
+		rejections:      make(map[rejectionReason]uint64),
 		transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 2 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			TLSHandshakeTimeout:   3 * time.Second,
@@ -266,11 +284,11 @@ func newRouter(cfg config) (*router, error) {
 	return r, nil
 }
 
-func (r *router) tryAcquire(route *modelRoute, session string, attempted map[*backend]bool) (*backend, int, <-chan struct{}) {
+func (r *router) tryAcquire(route *modelRoute, session string, attempted map[*backend]bool) (*backend, int, <-chan struct{}, rejectionReason) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	b, status := route.acquire(session, attempted)
-	return b, status, route.changed
+	b, status, reason := route.acquire(session, attempted)
+	return b, status, route.changed, reason
 }
 
 // admission tracks which budget token a chat request holds while it moves
@@ -366,35 +384,57 @@ func (a *admission) promote(ctx context.Context, deadline time.Time, expired <-c
 // QueueLimit returns 429 instead of parking. Whatever path delivers a slot,
 // the request holds a valid forwarding token by the time it returns, so
 // forward never runs without one.
-func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session string, attempted map[*backend]bool, deadline time.Time, admit *admission) (*backend, int) {
+func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session string, attempted map[*backend]bool, deadline time.Time, admit *admission) (*backend, int, rejectionReason) {
+	start := time.Now()
+	waited := false
+	defer func() {
+		if waited {
+			r.recordQueueWait(time.Since(start))
+		}
+	}()
 	timer := time.NewTimer(time.Until(deadline))
 	defer timer.Stop()
+	denial := rejectionReason("")
+	timeoutReason := func() rejectionReason {
+		if denial == reasonPinBusy {
+			return reasonPinBusy
+		}
+		return reasonQueueTimeout
+	}
+	noteDenial := func(reason rejectionReason) {
+		if reason == reasonPinBusy {
+			denial = reasonPinBusy
+		} else {
+			denial = ""
+		}
+	}
 	// park waits for a slot change, promotes, then reserves. Losing the race
 	// demotes back onto the queue budget before the next wait, so the request
 	// is never parked on a forwarding token or on no token at all.
-	park := func(changed <-chan struct{}) (*backend, int) {
+	park := func(changed <-chan struct{}) (*backend, int, rejectionReason) {
 		for {
 			select {
 			case <-ctx.Done():
-				return nil, http.StatusTooManyRequests
+				return nil, http.StatusTooManyRequests, timeoutReason()
 			case <-timer.C:
-				return nil, http.StatusTooManyRequests
+				return nil, http.StatusTooManyRequests, timeoutReason()
 			case <-changed:
 				if ctx.Err() != nil || !time.Now().Before(deadline) {
-					return nil, http.StatusTooManyRequests
+					return nil, http.StatusTooManyRequests, timeoutReason()
 				}
 				// Claim the forwarding budget before reserving any backend
 				// slot. A parked waiter must never hold a reservation while
 				// it lacks a forwarding token.
 				if !admit.promote(ctx, deadline, timer.C) {
-					return nil, http.StatusTooManyRequests
+					return nil, http.StatusTooManyRequests, timeoutReason()
 				}
-				b, status, next := r.tryAcquire(route, session, attempted)
+				b, status, next, reason := r.tryAcquire(route, session, attempted)
 				if status != http.StatusTooManyRequests {
-					return b, status
+					return b, status, reason
 				}
+				noteDenial(reason)
 				if !admit.enterQueue() {
-					return nil, http.StatusTooManyRequests
+					return nil, http.StatusTooManyRequests, reasonQueueFull
 				}
 				changed = next
 			}
@@ -404,31 +444,44 @@ func (r *router) waitForSlot(ctx context.Context, route *modelRoute, session str
 		// Queue-budget waiter: enroll first and claim the forwarding budget
 		// before acquiring a backend slot. A miss demotes before parking, so
 		// the waiter does not keep the forwarding token while it waits.
-		if ctx.Err() != nil || !time.Now().Before(deadline) || !route.enroll() {
-			return nil, http.StatusTooManyRequests
+		if ctx.Err() != nil || !time.Now().Before(deadline) {
+			return nil, http.StatusTooManyRequests, timeoutReason()
 		}
+		if !route.enroll() {
+			return nil, http.StatusTooManyRequests, reasonQueueFull
+		}
+		waited = true
 		defer route.unenroll()
 		if !admit.promote(ctx, deadline, timer.C) {
-			return nil, http.StatusTooManyRequests
+			return nil, http.StatusTooManyRequests, timeoutReason()
 		}
-		b, status, changed := r.tryAcquire(route, session, attempted)
+		b, status, changed, reason := r.tryAcquire(route, session, attempted)
 		if status != http.StatusTooManyRequests {
-			return b, status
+			return b, status, reason
 		}
+		noteDenial(reason)
 		if !admit.enterQueue() {
-			return nil, http.StatusTooManyRequests
+			return nil, http.StatusTooManyRequests, reasonQueueFull
 		}
 		return park(changed)
 	}
-	b, status, changed := r.tryAcquire(route, session, attempted)
+	b, status, changed, reason := r.tryAcquire(route, session, attempted)
 	if status != http.StatusTooManyRequests {
-		return b, status
+		return b, status, reason
 	}
+	noteDenial(reason)
 	// Direct arrival: the slot is busy. Leave the forwarding budget before
 	// parking. 429 when the queue budget is full or QueueLimit is reached.
-	if !time.Now().Before(deadline) || !admit.enterQueue() || !route.enroll() {
-		return nil, http.StatusTooManyRequests
+	if !time.Now().Before(deadline) {
+		return nil, http.StatusTooManyRequests, timeoutReason()
 	}
+	if !admit.enterQueue() {
+		return nil, http.StatusTooManyRequests, reasonQueueFull
+	}
+	if !route.enroll() {
+		return nil, http.StatusTooManyRequests, reasonQueueFull
+	}
+	waited = true
 	defer route.unenroll()
 	return park(changed)
 }
@@ -453,7 +506,7 @@ func (route *modelRoute) notify() {
 	route.changed = make(chan struct{})
 }
 
-func (route *modelRoute) acquire(session string, attempted map[*backend]bool) (*backend, int) {
+func (route *modelRoute) acquire(session string, attempted map[*backend]bool) (*backend, int, rejectionReason) {
 	now := time.Now()
 	old, pinned := route.pins[session]
 	keepPin := pinned && now.Sub(old.touched) < pinTTL && old.backend.healthy
@@ -461,10 +514,10 @@ func (route *modelRoute) acquire(session string, attempted map[*backend]bool) (*
 		route.pins[session] = pin{old.backend, now}
 		if !attempted[old.backend] {
 			if old.backend.confirming || old.backend.active >= old.backend.Limit {
-				return nil, http.StatusTooManyRequests
+				return nil, http.StatusTooManyRequests, reasonPinBusy
 			}
 			old.backend.active++
-			return old.backend, 0
+			return old.backend, 0, ""
 		}
 	}
 
@@ -484,19 +537,38 @@ func (route *modelRoute) acquire(session string, attempted map[*backend]bool) (*
 	}
 	if best == nil {
 		if healthy {
-			return nil, http.StatusTooManyRequests
+			return nil, http.StatusTooManyRequests, ""
 		}
-		return nil, http.StatusServiceUnavailable
+		return nil, http.StatusServiceUnavailable, reasonNoBackend
 	}
 	if session != "" && !keepPin {
 		if !pinned && len(route.pins) >= maxPins {
-			return nil, http.StatusTooManyRequests
+			return nil, http.StatusTooManyRequests, ""
 		}
 		route.pins[session] = pin{best, now}
 	}
 	best.active++
 	route.next = (index + 1) % len(route.backends)
-	return best, 0
+	return best, 0, ""
+}
+
+func (r *router) recordQueueWait(elapsed time.Duration) {
+	r.mu.Lock()
+	r.queueWait.add(elapsed)
+	r.mu.Unlock()
+}
+
+func (r *router) recordRejection(reason rejectionReason, status int, model string) {
+	r.mu.Lock()
+	if r.rejections == nil {
+		r.rejections = make(map[rejectionReason]uint64)
+	}
+	r.rejections[reason]++
+	r.mu.Unlock()
+	if model == "" {
+		model = "-"
+	}
+	log.Printf("chat rejected status=%d reason=%s model=%s", status, reason, model)
 }
 
 func (r *router) setHealth(b *backend, healthy bool) {
@@ -891,6 +963,7 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			admit.inQueue = true
 		default:
 			apiError(w, http.StatusTooManyRequests, "router request buffering is full")
+			r.recordRejection(reasonAdmissionFull, http.StatusTooManyRequests, "")
 			return
 		}
 	}
@@ -926,17 +999,25 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 	attempted := make(map[*backend]bool)
-	queueDeadline := time.Now().Add(route.queueWait)
 	for range min(len(route.backends), 2) {
 		if req.Context().Err() != nil {
 			return
 		}
-		b, status := r.waitForSlot(req.Context(), route, session, attempted, queueDeadline, admit)
+		queueDeadline := time.Now().Add(route.queueWait)
+		b, status, reason := r.waitForSlot(req.Context(), route, session, attempted, queueDeadline, admit)
 		if b == nil {
 			if req.Context().Err() != nil {
 				return
 			}
+			if reason == "" {
+				if status == http.StatusServiceUnavailable {
+					reason = reasonNoBackend
+				} else {
+					reason = reasonQueueTimeout
+				}
+			}
 			apiError(w, status, "no backend slot available")
+			r.recordRejection(reason, status, model)
 			return
 		}
 		if !r.forward(w, req, b, payload) {
@@ -946,6 +1027,7 @@ func (r *router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		w.Header().Del("X-Qwen-Backend")
 	}
 	apiError(w, http.StatusServiceUnavailable, "no backend available for "+model)
+	r.recordRejection(reasonNoBackend, http.StatusServiceUnavailable, model)
 }
 
 func checkOutputLimit(payload map[string]json.RawMessage, limit int) bool {
@@ -1111,15 +1193,29 @@ func outcomeSnapshot(counts map[outcome]uint64, outcomes []outcome) map[outcome]
 	return snapshot
 }
 
+type queueStatus struct {
+	Wait       timingStatus      `json:"wait"`
+	Rejections map[string]uint64 `json:"rejections"`
+}
+
 func (r *router) statusSnapshot() any {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := time.Now()
+	rejections := make(map[string]uint64, len(rejectionReasons))
+	for _, reason := range rejectionReasons {
+		rejections[string(reason)] = r.rejections[reason]
+	}
 	status := struct {
 		StartedAt  time.Time       `json:"started_at"`
 		ObservedAt time.Time       `json:"observed_at"`
+		Queue      queueStatus     `json:"queue"`
 		Backends   []backendStatus `json:"backends"`
-	}{StartedAt: r.startedAt, ObservedAt: now, Backends: make([]backendStatus, 0, len(r.backends))}
+	}{
+		StartedAt: r.startedAt, ObservedAt: now,
+		Queue:    queueStatus{Wait: r.queueWait.status(), Rejections: rejections},
+		Backends: make([]backendStatus, 0, len(r.backends)),
+	}
 	for _, b := range r.backends {
 		t := b.telemetry
 		s := backendStatus{

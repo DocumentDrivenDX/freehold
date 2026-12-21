@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -359,7 +360,7 @@ func TestGatewaySteeringExcluded(t *testing.T) {
 }
 
 func TestQueueTimeoutMSValidationBound(t *testing.T) {
-	for _, ms := range []int{1, 8000, 10000, 30000, 45000, 60000, 120000} {
+	for _, ms := range []int{1, 8000, 10000, 30000, 45000, 60000, 120000, 120001, 150000, 180000, 300000} {
 		route, err := newModelRoute(modelConfig{QueueLimit: 1, QueueTimeoutMS: ms})
 		if err != nil {
 			t.Errorf("queue timeout %d ms should be accepted, got %v", ms, err)
@@ -369,7 +370,7 @@ func TestQueueTimeoutMSValidationBound(t *testing.T) {
 			t.Errorf("queue timeout %d ms became %v", ms, route.queueWait)
 		}
 	}
-	for _, ms := range []int{-1, -30000, 120001, 1200010} {
+	for _, ms := range []int{-1, -30000, 300001, 3000000} {
 		if _, err := newModelRoute(modelConfig{QueueLimit: 1, QueueTimeoutMS: ms}); err == nil {
 			t.Errorf("queue timeout %d ms should be rejected", ms)
 		}
@@ -401,6 +402,362 @@ func TestQueueLimitValidationBoundRaisedToSixtyFour(t *testing.T) {
 		if _, err := newModelRoute(modelConfig{QueueLimit: limit, QueueTimeoutMS: 30000}); err == nil {
 			t.Errorf("queue limit %d should be rejected", limit)
 		}
+	}
+}
+
+func setRouteQueue(r *router, limit int, timeout time.Duration) *modelRoute {
+	route := r.models[modelID]
+	route.waiting = make(chan struct{}, limit)
+	route.queueWait = timeout
+	return route
+}
+
+func fetchQueueStatus(t *testing.T, r *router) queueStatus {
+	t.Helper()
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/v1/status", nil)
+	req.Header.Set("Authorization", "Bearer current-fixture")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status returned %d", w.Code)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(w.Body.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"started_at", "observed_at", "queue", "backends"} {
+		if _, ok := raw[key]; !ok {
+			t.Fatalf("status omitted legacy field %s", key)
+		}
+	}
+	var snapshot struct {
+		StartedAt  string            `json:"started_at"`
+		ObservedAt string            `json:"observed_at"`
+		Backends   []json.RawMessage `json:"backends"`
+		Queue      queueStatus       `json:"queue"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.StartedAt == "" || snapshot.ObservedAt == "" || len(snapshot.Backends) != len(r.backends) {
+		t.Fatal("status lost legacy timestamps or backend entries")
+	}
+	if len(snapshot.Queue.Rejections) != len(rejectionReasons) {
+		t.Fatalf("status returned %d rejection reasons, want %d", len(snapshot.Queue.Rejections), len(rejectionReasons))
+	}
+	for _, reason := range rejectionReasons {
+		if _, ok := snapshot.Queue.Rejections[string(reason)]; !ok {
+			t.Fatalf("status omitted rejection reason %s", reason)
+		}
+	}
+	return snapshot.Queue
+}
+
+func captureRejectionLog(t *testing.T, fn func()) string {
+	t.Helper()
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	defer log.SetOutput(prev)
+	fn()
+	return buf.String()
+}
+
+func TestStatusQueueWaitAndRejectionReasons(t *testing.T) {
+	t.Run("initial", func(t *testing.T) {
+		r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		q := fetchQueueStatus(t, r)
+		if q.Wait.Samples != 0 || q.Wait.TotalMS != 0 || q.Wait.MaxMS != 0 {
+			t.Fatalf("fresh queue wait stats nonzero: %+v", q.Wait)
+		}
+		for _, reason := range rejectionReasons {
+			if q.Rejections[string(reason)] != 0 {
+				t.Fatalf("fresh rejection %s=%d", reason, q.Rejections[string(reason)])
+			}
+		}
+	})
+
+	t.Run("admission_full", func(t *testing.T) {
+		r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		r.buffering = make(chan struct{}, 1)
+		r.buffering <- struct{}{}
+		r.queued = make(chan struct{}, 1)
+		r.queued <- struct{}{}
+		w := httptest.NewRecorder()
+		logged := captureRejectionLog(t, func() { r.ServeHTTP(w, chatReq("admit")) })
+		if w.Code != http.StatusTooManyRequests {
+			t.Fatalf("full admission returned %d", w.Code)
+		}
+		q := fetchQueueStatus(t, r)
+		if q.Rejections[string(reasonAdmissionFull)] != 1 {
+			t.Fatalf("admission_full=%d", q.Rejections[string(reasonAdmissionFull)])
+		}
+		if !strings.Contains(logged, "status=429 reason=admission_full model=-") {
+			t.Fatalf("missing structured rejection log: %q", logged)
+		}
+	})
+
+	t.Run("queue_full", func(t *testing.T) {
+		r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		route := setRouteQueue(r, 1, 2*time.Second)
+		r.mu.Lock()
+		r.backends[0].active = r.backends[0].Limit
+		r.mu.Unlock()
+
+		first := make(chan int, 1)
+		go func() {
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, chatReq("waiter"))
+			first <- rec.Code
+		}()
+		deadline := time.Now().Add(2 * time.Second)
+		for len(route.waiting) != 1 {
+			if time.Now().After(deadline) {
+				t.Fatal("first waiter never enrolled in the queue")
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+		w := httptest.NewRecorder()
+		logged := captureRejectionLog(t, func() { r.ServeHTTP(w, chatReq("overflow")) })
+		if w.Code != http.StatusTooManyRequests {
+			t.Fatalf("overflow waiter returned %d", w.Code)
+		}
+		q := fetchQueueStatus(t, r)
+		if q.Rejections[string(reasonQueueFull)] != 1 {
+			t.Fatalf("queue_full=%d", q.Rejections[string(reasonQueueFull)])
+		}
+		if !strings.Contains(logged, "status=429 reason=queue_full model="+modelID) {
+			t.Fatalf("missing structured queue_full log: %q", logged)
+		}
+		r.mu.Lock()
+		r.backends[0].active--
+		route.notify()
+		r.mu.Unlock()
+		select {
+		case code := <-first:
+			if code != http.StatusOK {
+				t.Fatalf("parked waiter returned %d after release", code)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("parked waiter did not finish after release")
+		}
+	})
+
+	t.Run("queue_timeout_and_wait_stats", func(t *testing.T) {
+		r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		setRouteQueue(r, 2, 80*time.Millisecond)
+		r.mu.Lock()
+		r.backends[0].active = r.backends[0].Limit
+		r.mu.Unlock()
+		w := httptest.NewRecorder()
+		logged := captureRejectionLog(t, func() { r.ServeHTTP(w, chatReq("timeout")) })
+		if w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "no backend slot available") {
+			t.Fatalf("timed-out wait returned %d %s", w.Code, w.Body.String())
+		}
+		q := fetchQueueStatus(t, r)
+		if q.Rejections[string(reasonQueueTimeout)] != 1 {
+			t.Fatalf("queue_timeout=%d", q.Rejections[string(reasonQueueTimeout)])
+		}
+		if q.Wait.Samples != 1 || q.Wait.TotalMS <= 0 || q.Wait.MaxMS < q.Wait.TotalMS {
+			t.Fatalf("timed-out queue wait stats wrong: %+v", q.Wait)
+		}
+		if !strings.Contains(logged, "status=429 reason=queue_timeout model="+modelID) {
+			t.Fatalf("missing structured queue_timeout log: %q", logged)
+		}
+	})
+
+	t.Run("successful_queue_wait", func(t *testing.T) {
+		r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		route := setRouteQueue(r, 2, 2*time.Second)
+		r.mu.Lock()
+		r.backends[0].active = r.backends[0].Limit
+		r.mu.Unlock()
+		done := make(chan int, 1)
+		go func() {
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, chatReq("waiter-ok"))
+			done <- rec.Code
+		}()
+		deadline := time.Now().Add(2 * time.Second)
+		for len(route.waiting) != 1 {
+			if time.Now().After(deadline) {
+				t.Fatal("waiter never enrolled")
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+		time.Sleep(20 * time.Millisecond)
+		r.mu.Lock()
+		r.backends[0].active--
+		route.notify()
+		r.mu.Unlock()
+		select {
+		case code := <-done:
+			if code != http.StatusOK {
+				t.Fatalf("waiter returned %d", code)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("waiter did not finish")
+		}
+		q := fetchQueueStatus(t, r)
+		if q.Wait.Samples != 1 || q.Wait.TotalMS <= 0 || q.Wait.MaxMS < q.Wait.TotalMS {
+			t.Fatalf("successful queue wait stats wrong: %+v", q.Wait)
+		}
+		for _, reason := range rejectionReasons {
+			if q.Rejections[string(reason)] != 0 {
+				t.Fatalf("successful wait counted rejection %s=%d", reason, q.Rejections[string(reason)])
+			}
+		}
+	})
+
+	t.Run("pin_busy", func(t *testing.T) {
+		r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		route := setRouteQueue(r, 2, 60*time.Millisecond)
+		warm := httptest.NewRecorder()
+		r.ServeHTTP(warm, chatReq("pinned"))
+		if warm.Code != http.StatusOK {
+			t.Fatalf("pin warmup returned %d", warm.Code)
+		}
+		r.mu.Lock()
+		if route.pins["pinned"].backend != r.backends[0] {
+			r.mu.Unlock()
+			t.Fatal("warmup did not pin backend 0")
+		}
+		r.backends[0].active = r.backends[0].Limit
+		r.mu.Unlock()
+		w := httptest.NewRecorder()
+		logged := captureRejectionLog(t, func() { r.ServeHTTP(w, chatReq("pinned")) })
+		if w.Code != http.StatusTooManyRequests {
+			t.Fatalf("busy pin returned %d", w.Code)
+		}
+		q := fetchQueueStatus(t, r)
+		if q.Rejections[string(reasonPinBusy)] != 1 || q.Rejections[string(reasonQueueTimeout)] != 0 {
+			t.Fatalf("pin rejection counts wrong: %+v", q.Rejections)
+		}
+		if !strings.Contains(logged, "status=429 reason=pin_busy model="+modelID) {
+			t.Fatalf("missing structured pin_busy log: %q", logged)
+		}
+	})
+
+	t.Run("no_backend", func(t *testing.T) {
+		r, _ := testRouter(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		r.mu.Lock()
+		r.backends[0].healthy = false
+		r.mu.Unlock()
+		w := httptest.NewRecorder()
+		logged := captureRejectionLog(t, func() { r.ServeHTTP(w, chatReq("down")) })
+		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "no backend slot available") {
+			t.Fatalf("down pool returned %d %s", w.Code, w.Body.String())
+		}
+		q := fetchQueueStatus(t, r)
+		if q.Rejections[string(reasonNoBackend)] != 1 {
+			t.Fatalf("no_backend=%d", q.Rejections[string(reasonNoBackend)])
+		}
+		if !strings.Contains(logged, "status=503 reason=no_backend model="+modelID) {
+			t.Fatalf("missing structured no_backend log: %q", logged)
+		}
+	})
+
+	t.Run("no_backend_after_failover", func(t *testing.T) {
+		r, _ := testRouter(t,
+			http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				w.WriteHeader(http.StatusBadGateway)
+			}),
+			http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				w.WriteHeader(http.StatusBadGateway)
+			}),
+		)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, chatReq("exhausted"))
+		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "no backend available") {
+			t.Fatalf("exhausted pool returned %d %s", w.Code, w.Body.String())
+		}
+		q := fetchQueueStatus(t, r)
+		if q.Rejections[string(reasonNoBackend)] != 1 {
+			t.Fatalf("exhausted no_backend=%d", q.Rejections[string(reasonNoBackend)])
+		}
+	})
+}
+
+func TestFailoverGetsFreshQueueDeadline(t *testing.T) {
+	firstReached := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	r, _ := testRouter(t,
+		http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			_, _ = io.Copy(io.Discard, req.Body)
+			close(firstReached)
+			<-releaseFirst
+			w.WriteHeader(http.StatusBadGateway)
+		}),
+		http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			_, _ = io.Copy(io.Discard, req.Body)
+			w.WriteHeader(http.StatusOK)
+		}),
+	)
+	route := setRouteQueue(r, 2, 100*time.Millisecond)
+	type result struct {
+		code    int
+		backend string
+	}
+	done := make(chan result, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, chatReq("failover"))
+		done <- result{rec.Code, rec.Header().Get("X-Qwen-Backend")}
+	}()
+	select {
+	case <-firstReached:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first attempt never reached upstream")
+	}
+	// Occupy the alternate slot while the first attempt outlives the original
+	// queue deadline, so the retry must wait under a refreshed deadline.
+	r.mu.Lock()
+	r.backends[1].active = r.backends[1].Limit
+	r.mu.Unlock()
+	time.Sleep(250 * time.Millisecond)
+	close(releaseFirst)
+
+	parked := time.Now().Add(2 * time.Second)
+	for len(route.waiting) != 1 {
+		select {
+		case res := <-done:
+			t.Fatalf("failover did not get a fresh queue deadline; finished %d via %q", res.code, res.backend)
+		default:
+		}
+		if time.Now().After(parked) {
+			t.Fatal("failover retry never parked behind the occupied alternate")
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	r.mu.Lock()
+	r.backends[1].active--
+	route.notify()
+	r.mu.Unlock()
+	select {
+	case res := <-done:
+		if res.code != http.StatusOK || res.backend != "1" {
+			t.Fatalf("refreshed-deadline retry returned %d via %q", res.code, res.backend)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("refreshed-deadline retry did not finish")
+	}
+	q := fetchQueueStatus(t, r)
+	if q.Wait.Samples != 1 || q.Rejections[string(reasonQueueTimeout)] != 0 {
+		t.Fatalf("failover telemetry wrong: wait=%+v rejections=%+v", q.Wait, q.Rejections)
 	}
 }
 
@@ -639,7 +996,7 @@ func TestQueueEntryWaiterPromotesBeforeReservingSlot(t *testing.T) {
 		}
 		results := make(chan slotResult, 1)
 		go func() {
-			slot, status := r.waitForSlot(ctx, route, "", map[*backend]bool{}, time.Now().Add(30*time.Second), admit)
+			slot, status, _ := r.waitForSlot(ctx, route, "", map[*backend]bool{}, time.Now().Add(30*time.Second), admit)
 			results <- slotResult{slot, status}
 		}()
 		synctest.Wait()
