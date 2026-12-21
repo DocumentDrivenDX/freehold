@@ -69,18 +69,19 @@ for cmd in git python3 make; do
 done
 
 model_sha() {
-    # Published SHA-256 from a model metadata JSON file.
-    python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["lfs"]["sha256"])' "$1"
+    # Published SHA-256 from a model metadata JSON file. The raw JSON value is
+    # validated in Python: shell command substitution would strip newlines.
+    python3 -c 'import json,sys
+v = json.load(open(sys.argv[1]))["lfs"]["sha256"]
+if not (isinstance(v, str) and len(v) == 64 and all(c in "0123456789abcdefABCDEF" for c in v)):
+    sys.exit(1)
+print(v)' "$1"
 }
 
 require_model_sha() {
     # Fail before any clone, build, or install when a requested model has no
     # usable published SHA-256.
-    sha=$(model_sha "$1" 2>/dev/null) || sha=''
-    case "$sha" in
-        *[!0-9a-fA-F]*) sha='' ;;
-    esac
-    if [ "${#sha}" -ne 64 ]; then
+    if ! model_sha "$1" >/dev/null 2>&1; then
         printf 'bootstrap: %s has no lfs.sha256 of 64 hex characters; refusing to continue\n' "$1" >&2
         exit 1
     fi
