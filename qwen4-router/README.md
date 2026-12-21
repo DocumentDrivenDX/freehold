@@ -238,6 +238,13 @@ Send `GET /v1/status` with the same bearer key as a chat request. The response
 includes `started_at` and `observed_at`. Counters start over with each router
 process, and intentionally sleeping or powered-off backends appear as down.
 
+The top-level `queue` object reports slot-wait timings and router-only
+rejection counts. `queue.wait` has `samples`, `total_ms`, and `max_ms` for
+requests that parked waiting for a backend slot, including failed waits.
+`queue.rejections` reports `admission_full`, `queue_timeout`, `queue_full`,
+`pin_busy`, and `no_backend` counts for HTTP 429/503 responses. Each rejection
+also logs `chat rejected status=<code> reason=<reason> model=<handle>`.
+
 For each enabled backend the endpoint reports:
 
 - Up status, last successful model probe, current down interval start, and
@@ -250,7 +257,8 @@ For each enabled backend the endpoint reports:
   when a request fails over. Router-only queue rejections are excluded.
 - First upstream body byte and total attempt timings, each with a sample
   count, sum, and maximum in milliseconds. Attempts that receive no body
-  are excluded from first-byte timings. Queue time is excluded from both.
+  are excluded from first-byte timings. Queue time is excluded from both and
+  reported separately under the top-level `queue.wait` timings.
 - Prompt, output, and total token counts from successful responses with
   reported usage. When present, `prompt_tokens_details.cached_tokens` is
   summed separately. The snapshot counts known and unknown cache reports
