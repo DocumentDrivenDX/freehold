@@ -13,7 +13,7 @@ def save(path,obj,json_format=True):
 def load(path):return json.loads(path.read_text()) if path.exists() else {}
 p=USER/'.pi/agent/models.json';d=load(p)
 for provider,base in BASES.items():
-    d.setdefault('providers',{})[provider]={'baseUrl':base,'api':'openai-completions','apiKey':'HEL_GATEWAY_API_KEY','authHeader':True,'compat':{'supportsStore':False,'supportsDeveloperRole':False,'supportsReasoningEffort':False,'supportsStrictMode':False,'maxTokensField':'max_tokens'},'models':[{'id':MODEL,'name':'Qwen3.8 27B (hel'+(' IP fallback' if provider=='hel-ip' else '')+')','reasoning':True,'input':['text'],'contextWindow':65536,'maxTokens':32768,'cost':{'input':0,'output':0,'cacheRead':0,'cacheWrite':0}}]}
+    d.setdefault('providers',{})[provider]={'baseUrl':base,'api':'openai-completions','apiKey':'$HEL_GATEWAY_API_KEY','authHeader':True,'compat':{'supportsStore':False,'supportsDeveloperRole':False,'supportsReasoningEffort':False,'supportsStrictMode':False,'maxTokensField':'max_tokens'},'models':[{'id':MODEL,'name':'Qwen3.8 27B (hel'+(' IP fallback' if provider=='hel-ip' else '')+')','reasoning':True,'input':['text'],'contextWindow':65536,'maxTokens':32768,'cost':{'input':0,'output':0,'cacheRead':0,'cacheWrite':0}}]}
 save(p,d)
 p=USER/'.config/opencode/config.json';d=load(p);providers=d.setdefault('provider',{})
 # Preserve the previous, unrelated llama-server endpoint under an explicit ID.
