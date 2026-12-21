@@ -72,9 +72,9 @@ def check_existing(target, size, expected_sha, part=None, state=None):
     if verify_weight.sidecar_is_valid(target, expected_sha):
         print(f'Sidecar-verified artifact exists: {target} (fast path)', flush=True)
         return True
-    digest = verify_weight.sha256_file(target)
+    digest, stat = verify_weight.sha256_file_stable(target)
     if digest == expected_sha.lower():
-        verify_weight.write_verified_sidecar(target, digest)
+        verify_weight.write_verified_sidecar(target, digest, stat)
         print(f'Full SHA-256 ok for existing artifact {target}; sidecar written', flush=True)
         return True
     print(f'Corrupt artifact deleted ({digest} != {expected_sha.lower()}): {target}',
@@ -89,13 +89,19 @@ def finalize(target, expected_sha):
     if expected_sha is None:
         print('Download complete; benchmark runner will verify full SHA-256.', flush=True)
         return True
-    digest = verify_weight.sha256_file(target)
+    try:
+        digest, stat = verify_weight.sha256_file_stable(target)
+    except verify_weight.FileChangedDuringHash as exc:
+        print(f'Post-download verification failed; deleting {target}: {exc}',
+              file=sys.stderr, flush=True)
+        verify_weight.delete_corrupt(target)
+        return False
     if digest != expected_sha.lower():
         print(f'Post-download SHA-256 mismatch; deleting {target}: '
               f'{digest} != {expected_sha.lower()}', file=sys.stderr, flush=True)
         verify_weight.delete_corrupt(target)
         return False
-    verify_weight.write_verified_sidecar(target, digest)
+    verify_weight.write_verified_sidecar(target, digest, stat)
     print(f'Download complete; SHA-256 verified; sidecar written: {target}', flush=True)
     return True
 
@@ -186,8 +192,13 @@ def main(argv=None):
     size = meta['size']
     url = f'https://huggingface.co/{meta["repo"]}/resolve/{meta["revision"]}/{meta["file"]}'
 
-    if check_existing(target, size, expected, part, state):
-        return 0
+    try:
+        if check_existing(target, size, expected, part, state):
+            return 0
+    except verify_weight.FileChangedDuringHash as exc:
+        # Something else is writing the artifact: leave it alone and fail.
+        print(f'download_ranges: {exc}', file=sys.stderr, flush=True)
+        return 1
     download(target, part, state, size, url)
     rc = 0 if finalize(target, expected) else 1
     # Range-state bookkeeping must not survive a completed download (or one
