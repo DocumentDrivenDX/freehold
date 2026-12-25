@@ -1,5 +1,9 @@
 # Model and DwarfStar4 audit — October 16, 2026
 
+Statements below that Qwen Q4 is untested predate the pilot recorded in
+[Repository pilot follow-up](#repository-pilot-follow-up-2026-10-16), which
+supersedes them.
+
 GLM-5.3-Flash is a current, credible candidate for this Mac. Our installed Q2
 artifact has demonstrated useful throughput and basic tool compatibility. Its
 coding quality, particularly after aggressive quantization, has not established
@@ -8,7 +12,7 @@ Flash Next Q4 and a resource-qualified DeepSeek V4.1 Flash Q2 run.
 
 ## Checkout and artifact freshness
 
-A fresh `git fetch origin --prune --tags` and an independent live GitHub API
+As of 2026-10-16, a fresh `git fetch origin --prune --tags` and an independent live GitHub API
 lookup both returned upstream main
 `fc80bd695da76ee14bcb86820bf900a5cdfda806`, committed October 7. HEAD is zero
 commits ahead and zero behind. There are no published GitHub releases or tags
