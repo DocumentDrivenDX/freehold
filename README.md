@@ -238,7 +238,7 @@ memory samples are in `benchmarks/context-128k/result.json`; server timing is
 in the adjacent `server.log`. These are single runs at different prompt lengths,
 not an isolated measurement of the cost of allocating a larger context.
 
-For the M5 Max, place a separate clone of this checkout anywhere on that
+For the M5 Max, clone this repository anywhere on that
 machine. Rebuild DS4 there and provide the model at
 `ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf`. Use the DS4 commit and model revision/checksum
 pinned in `benchmarks/m5-comparison.json`. Recreate Python environments on the
