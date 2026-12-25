@@ -32,8 +32,10 @@ Qwen3.8-Flash-Next Q4K file into `ds4/gguf/` and checks its published SHA-256.
 for the client-catalog commands. Those edit the current user's Pi, OpenCode,
 and Omnigent configs and are not part of the default bootstrap.
 
-This rebuilds the engine the launchers below actually run. Later notes in
-`reports/` describe a different serving plan that has not been measured here.
+This rebuilds the engine the launchers below actually run. The M2 Ultra
+llama.cpp plan in `reports/M2 Ultra local serving.md` is not what these scripts
+build. `reports/Qwen4 RTX 3090 Ti QEngine serving.md` is measured on its own
+machine and stack.
 The repository-pilot source trees under `benchmarks/repo-eval/repos/` stay on
 the machine that ran them; their commits are pinned in
 `benchmarks/repo-eval/tasks.json` and `PROTOCOL.md`.
@@ -137,7 +139,7 @@ the source commit and environment, runs a short smoke prompt, then performs
 three ordinary-decoding sweeps from 2K through 64K context and alternating
 plain/MTP coding-prompt comparisons. It never runs two model processes at once.
 Raw CSVs, commands, wall times, output, and diagnostic logs go in
-`benchmarks/results/`. The human-readable summary is `benchmarks/REPORT.md`.
+`benchmarks/results/`. `benchmarks/REPORT.md` is the generated GLM baseline summary.
 
 The context sweep measures incremental prefill and forced-length generation;
 it is not a cold time-to-first-token benchmark or a coding capability score.
@@ -159,7 +161,7 @@ Qwen3.8-Flash-Next Q4K is installed at
 `ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf` (177,280,286,720 bytes); its complete
 published SHA-256 is verified in `benchmarks/repo-eval/verified-qwen.json`.
 The pinned artifact metadata is `benchmarks/qwen-model.json`. DS4 keeps its
-95.37 GiB original BF16 n-gram table on SSD; resident weights are about 69.74 GiB.
+95.37 GiB original BF16 n-gram table on SSD; resident weights are about 69.73 GiB.
 The default-model symlink selects Qwen.
 
 From the workspace root, launch against a repository of your choice:

@@ -79,7 +79,7 @@ from the environment. No gateway key is written into the config files.
 
 ## Fit
 
-Qwen3.8-Flash-Next Q4K keeps about 69.74 GiB of weights resident and leaves
+Qwen3.8-Flash-Next Q4K keeps about 69.73 GiB of weights resident and leaves
 its 95.37 GiB n-gram table on SSD. The measured plan on the 192 GiB M2 Ultra
 was about 83 GiB at 131072 context. GLM-5.3-Flash Q2 is about 90 GiB before
 runtime allocations. A GPU or unified-memory machine that cannot hold the
