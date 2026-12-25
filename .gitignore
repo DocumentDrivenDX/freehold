@@ -18,3 +18,4 @@ __pycache__/
 
 # Local image, not part of the serving workspace.
 /Deschutes River Birthday Techscape.png
+/benchmarks/research/metal-budget
