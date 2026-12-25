@@ -15,9 +15,10 @@ Run Qwen3.8-Flash-Next Q4K in the current directory, or in REPO_DIRECTORY.
   local-code /path/to/repo -p "Investigate the failing tests"
   local-code --non-interactive -p "Explain this repository"
 
-Uses the host backend (Metal, CUDA or ROCm; see SETUP.md), 128K context, thinking, and ordinary decoding (MTP off).
+Uses the host backend (Metal, CUDA or ROCm; see SETUP.md), 128K context,
+thinking, and ordinary decoding (MTP off).
 Stop any other local model process before launching. Exit with /quit.
-Options after REPO_DIRECTORY go to ds4-agent; 'local-code . --help' shows its options.
+Other options go to ds4-agent; 'local-code . --help' lists them.
 EOF
         exit 0
         fi

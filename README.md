@@ -84,7 +84,9 @@ without a running server; stop any other model server or agent before starting.
 
 The checkout launcher is `./local-code`; the shell function delegates to it,
 so future launcher updates apply automatically. `agent-qwen.sh` remains the
-explicit Qwen launcher. Weights and runtime assets stay inside this checkout.
+explicit Qwen launcher. Weights, the DS4 build and the server prefix cache stay
+inside this checkout; `ds4-agent` keeps saved sessions in `~/.ds4/kvcache` and
+chat logs in `~/.ds4/chatlogs/`.
 Any previously installed PATH wrappers on the M2 Ultra are machine-specific;
 create the functions above on the M5 instead of copying those wrappers.
 
@@ -103,7 +105,7 @@ After the model is downloaded and verified:
 ```
 
 The server binds to localhost port 18000, allocates 128K context for one session,
-and uses an 8 GiB disk prefix-cache budget in this workspace. It runs in the
+and uses an 8 GiB disk prefix-cache budget in this checkout. It runs in the
 foreground. Stop it before running model benchmarks. No background login service
 is needed. After defining the shell function above, `local-code-serve` runs the
 same default Qwen server from any directory.
@@ -163,7 +165,7 @@ The pinned artifact metadata is `benchmarks/qwen-model.json`. DS4 keeps its
 95.37 GiB original BF16 n-gram table on SSD; resident weights are about 69.74 GiB.
 The default-model symlink selects Qwen.
 
-From the workspace root, launch against a repository of your choice:
+From the checkout root, launch against a repository of your choice:
 
 ```sh
 ./local-code /path/to/target-repo
@@ -236,7 +238,7 @@ memory samples are in `benchmarks/context-128k/result.json`; server timing is
 in the adjacent `server.log`. These are single runs at different prompt lengths,
 not an isolated measurement of the cost of allocating a larger context.
 
-For the M5 Max, place a separate copy of this workspace anywhere on that
+For the M5 Max, place a separate clone of this checkout anywhere on that
 machine. Rebuild DS4 there and provide the model at
 `ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf`. Use the DS4 commit and model revision/checksum
 pinned in `benchmarks/m5-comparison.json`. Recreate Python environments on the
@@ -244,7 +246,7 @@ M5 rather than copying the M2 virtual environments, which contain absolute
 interpreter paths. Historical logs retain original paths as provenance; they
 are not setup instructions.
 
-From that machine's workspace root, repeat the unchanged scripts. Their paths
+From that machine's checkout root, repeat the unchanged scripts. Their paths
 are resolved relative to the scripts; shell functions and PATH wrappers are
 not required:
 
@@ -295,7 +297,7 @@ Pi/Pi-native inference bindings, and an OpenCode model default. Other providers
 remain configured. Existing conversations can retain their selected model;
 these defaults apply to new sessions.
 
-From the workspace root:
+From the checkout root:
 
 ```sh
 python3 ops/qwen-service.py status
@@ -311,7 +313,7 @@ agent was disabled. Start it again with the command above after a reboot.
 
 Client config updates are reproducible with `ops/install-local-model.py`, run
 using a Python environment with PyYAML (the installed Omnigent environment has
-it). It resolves this workspace and the current user's home dynamically,
+it). It resolves this checkout and the current user's home dynamically,
 preserves other providers, and backs up replaced files beside their originals
 with a `.before-qwen-TIMESTAMP` suffix. Tailscale naming and forwarding must be
 configured for each machine separately.
