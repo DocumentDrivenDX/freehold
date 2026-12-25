@@ -77,7 +77,7 @@ identify their generation; they are not inferred from third-party rankings.
 | Candidate | Current evidence and generation | Place in this Mac comparison |
 | --- | --- | --- |
 | **GLM-5.3-Flash Q2** | August; official card reports 63.4 DeepSWE and 84.3 Terminal-Bench 2.1 | Installed baseline; about 90 GiB weights and measured 28 t/s short-prompt MTP serving. Qualify Q2 fidelity and real issue-solving next |
-| **Qwen3.8-Flash-Next Q4K** | August; official card reports 62.5 SWE-bench Pro and 81.0 Multilingual | Essential DS4 comparator; about 69.74 GiB resident weights plus 95.37 GiB disk n-grams. A less aggressively quantized candidate |
+| **Qwen3.8-Flash-Next Q4K** | August; official card reports 62.5 SWE-bench Pro and 81.0 Multilingual | Essential DS4 comparator; about 69.74 GiB resident weights by the upstream guide (69.73 GiB in local engine logs) plus 95.37 GiB disk n-grams. A less aggressively quantized candidate |
 | **DeepSeek-V4.1-Flash Q2** | September; official card reports 74.2 DeepSWE v1.1 and 90.6 Terminal-Bench 2.1 | Newer quality contender; 152 GiB main weights plus 189 GiB disk Engram. Resource/admission gate before a full test; streaming fallback may affect latency substantially |
 | **DeepSeek V4 Flash 0731 Q4** | July checkpoint; supported by DS4 | Useful higher-precision control if the newer V4.1 path is too constrained. Verify actual file and runtime allocation before downloading |
 

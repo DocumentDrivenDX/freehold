@@ -33,10 +33,11 @@ Qwen3.8-Flash-Next Q4K file into `ds4/gguf/` and checks its published SHA-256.
 for the client-catalog commands. Those edit the current user's Pi, OpenCode,
 and Omnigent configs and are not part of the default bootstrap.
 
-This rebuilds the engine the launchers below actually run. The M2 Ultra
-llama.cpp plan in `reports/M2 Ultra local serving.md` is not what these scripts
-build. `reports/Qwen4 RTX 3090 Ti QEngine serving.md` is measured on its own
-machine and stack.
+This rebuilds the engine the DS4 launchers below actually run;
+`serve-qwen4.sh` fetches its own stack. The M2 Ultra llama.cpp plan in
+`reports/M2 Ultra local serving.md` is not what these scripts build.
+`reports/Qwen4 RTX 3090 Ti QEngine serving.md` is measured on its own machine
+and stack.
 The repository-pilot source trees under `benchmarks/repo-eval/repos/` stay on
 the machine that ran them; their commits are pinned in
 `benchmarks/repo-eval/tasks.json` and `PROTOCOL.md`.
