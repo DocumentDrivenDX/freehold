@@ -28,12 +28,18 @@ def check(root):
             if (root / name).is_file():
                 (copy / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(root / name, copy / name)
+        for name in OUTPUTS:
+            (copy / name).unlink()
         for generator in GENERATORS:
             subprocess.run([sys.executable, '-I', str(copy / generator)], cwd=str(copy),
                            check=True, stdout=subprocess.DEVNULL)
         drift = []
         for name in OUTPUTS:
             committed = (root / name).read_text().splitlines(keepends=True)
+            if not (copy / name).exists():
+                drift.append(name)
+                print(f'{name}: not written by its generator')
+                continue
             regenerated = (copy / name).read_text().splitlines(keepends=True)
             if committed != regenerated:
                 drift.append(name)
@@ -45,7 +51,8 @@ def check(root):
 def main(argv):
     drift = check(argv[1] if len(argv) > 1 else Path(__file__).resolve().parents[1])
     if drift:
-        print('check-reports: regenerate with the benchmark summarize scripts: ' + ', '.join(drift),
+        print('check-reports: out of date: ' + ', '.join(drift) + '. Regenerate with '
+              'python3 benchmarks/summarize.py and python3 benchmarks/repo-eval/summarize.py',
               file=sys.stderr)
         return 1
     print(f'check-reports: {len(OUTPUTS)} generated files match')
