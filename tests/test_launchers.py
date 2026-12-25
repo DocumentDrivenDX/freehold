@@ -1,0 +1,239 @@
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def stub(directory, name, body):
+    path = Path(directory) / name
+    path.write_text('#!/bin/sh\n' + body)
+    path.chmod(0o755)
+    return path
+
+
+class Sandbox:
+    def __init__(self, case):
+        tmp = tempfile.TemporaryDirectory()
+        case.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        self.log = self.root / 'calls.log'
+
+    def link(self, *names):
+        for name in names:
+            os.symlink(shutil.which(name, path='/usr/bin:/bin'), self.bin / name)
+
+    def run(self, argv, env=None, cwd=None):
+        environment = {'PATH': str(self.bin), 'HOME': str(self.root), 'LOG': str(self.log)}
+        environment.update(env or {})
+        return subprocess.run(argv, env=environment, cwd=str(cwd or self.root),
+                              capture_output=True, text=True, timeout=30)
+
+    def calls(self):
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+
+class BackendDetectionTests(unittest.TestCase):
+    def detect(self, system, tools=(), env=None):
+        box = Sandbox(self)
+        stub(box.bin, 'uname', f'echo {system}\n')
+        stub(box.bin, 'nproc', 'echo 7\n')
+        stub(box.bin, 'sysctl', 'echo 9\n')
+        for name, body in tools:
+            stub(box.bin, name, body)
+        script = ('. "$1"; ds4_detect_backend || exit $?; '
+                  'printf "%s %s %s" "$DS4_BACKEND" "$DS4_GPU_FLAG" "$DS4_JOBS"')
+        return box.run(['/bin/sh', '-c', script, 'sh', str(REPO / 'ops/backend.sh')], env)
+
+    def test_macos_selects_metal(self):
+        proc = self.detect('Darwin')
+        self.assertEqual((proc.returncode, proc.stdout), (0, 'metal --metal 9'), proc.stderr)
+
+    def test_linux_with_visible_nvidia_gpu_selects_cuda(self):
+        proc = self.detect('Linux', [('nvidia-smi', 'exit 0\n'), ('rocminfo', 'exit 0\n')])
+        self.assertEqual((proc.returncode, proc.stdout), (0, 'cuda --cuda 7'), proc.stderr)
+
+    def test_linux_with_rocm_and_no_visible_nvidia_gpu_selects_rocm(self):
+        for tools in ([('rocminfo', 'exit 0\n')], [('hipcc', 'exit 0\n')],
+                      [('nvidia-smi', 'exit 1\n'), ('rocminfo', 'exit 0\n')]):
+            with self.subTest(tools=[name for name, _ in tools]):
+                proc = self.detect('Linux', tools)
+                self.assertEqual((proc.returncode, proc.stdout), (0, 'rocm --rocm 7'), proc.stderr)
+
+    def test_nvcc_without_visible_gpu_is_refused(self):
+        proc = self.detect('Linux', [('nvcc', 'exit 0\n'), ('nvidia-smi', 'exit 1\n')])
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn('MODEL_SERVING_BACKEND=cuda', proc.stderr)
+
+    def test_no_toolchain_is_refused(self):
+        proc = self.detect('Linux')
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn('no Metal, CUDA, or ROCm toolchain', proc.stderr)
+
+    def test_override_selects_backend(self):
+        proc = self.detect('Linux', env={'MODEL_SERVING_BACKEND': 'cuda'})
+        self.assertEqual((proc.returncode, proc.stdout), (0, 'cuda --cuda 7'), proc.stderr)
+        proc = self.detect('Linux', [('nvidia-smi', 'exit 0\n')],
+                           env={'MODEL_SERVING_BACKEND': 'rocm'})
+        self.assertEqual((proc.returncode, proc.stdout), (0, 'rocm --rocm 7'), proc.stderr)
+
+    def test_override_rejects_impossible_or_unknown_backends(self):
+        for system, backend in (('Linux', 'metal'), ('Darwin', 'cuda'),
+                                ('Darwin', 'rocm'), ('Linux', 'vulkan')):
+            with self.subTest(system=system, backend=backend):
+                proc = self.detect(system, env={'MODEL_SERVING_BACKEND': backend})
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(proc.stdout, '')
+
+
+class BackendMakeTests(unittest.TestCase):
+    def make(self, backend, env=None):
+        box = Sandbox(self)
+        stub(box.bin, 'make', 'printf "%s\\n" "$*" >> "$LOG"\n')
+        script = '. "$1"; DS4_BACKEND=$2; DS4_JOBS=3; ds4_make'
+        proc = box.run(['/bin/sh', '-c', script, 'sh', str(REPO / 'ops/backend.sh'), backend], env)
+        return proc, box.calls()
+
+    def test_targets_follow_backend_and_overrides(self):
+        cases = (
+            ('metal', {}, '-C ds4 -j 3'),
+            ('cuda', {}, '-C ds4 -j 3 cuda-generic'),
+            ('cuda', {'CUDA_ARCH': 'sm_90'}, '-C ds4 -j 3 cuda CUDA_ARCH=sm_90'),
+            ('cuda', {'MODEL_SERVING_CUDA_TARGET': 'spark', 'CUDA_ARCH': 'sm_90'},
+             '-C ds4 -j 3 cuda-spark'),
+            ('rocm', {}, '-C ds4 -j 3 rocm'),
+            ('rocm', {'ROCM_ARCH': 'gfx942'}, '-C ds4 -j 3 rocm ROCM_ARCH=gfx942'),
+        )
+        for backend, env, expected in cases:
+            with self.subTest(backend=backend, env=env):
+                proc, calls = self.make(backend, env)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(calls, [expected])
+
+    def test_make_without_detection_is_refused(self):
+        proc, calls = self.make('')
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, [])
+
+
+class MacWireLimitTests(unittest.TestCase):
+    def run_script(self, args, system='Darwin'):
+        box = Sandbox(self)
+        stub(box.bin, 'uname', f'echo {system}\n')
+        stub(box.bin, 'sysctl', 'if [ "$1" = -n ]; then echo 0; else echo "set $1" >> "$LOG"; fi\n')
+        stub(box.bin, 'sudo', 'exec "$@"\n')
+        proc = box.run(['/bin/sh', str(REPO / 'ops/mac-wire-limit.sh'), *args])
+        return proc, box.calls()
+
+    def test_show_only_changes_nothing(self):
+        proc, calls = self.run_script([])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('iogpu.wired_limit_mb=0', proc.stdout)
+        self.assertEqual(calls, [])
+
+    def test_apply_defaults_to_96_gib(self):
+        proc, calls = self.run_script(['--apply'])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ['set iogpu.wired_limit_mb=98304'])
+
+    def test_apply_accepts_explicit_mebibytes(self):
+        for value in ('65536', '0'):
+            with self.subTest(value=value):
+                proc, calls = self.run_script(['--apply', value])
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(calls, [f'set iogpu.wired_limit_mb={value}'])
+
+    def test_apply_rejects_non_numeric_limits(self):
+        for value in ('64G', '-1', '1.5'):
+            with self.subTest(value=value):
+                proc, calls = self.run_script(['--apply', value])
+                self.assertEqual(proc.returncode, 2)
+                self.assertEqual(calls, [])
+
+    def test_unknown_argument_prints_usage(self):
+        proc, calls = self.run_script(['--bogus'])
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn('Usage:', proc.stderr)
+        self.assertEqual(calls, [])
+
+    def test_non_macos_is_refused(self):
+        proc, calls = self.run_script(['--apply'], system='Linux')
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, [])
+
+
+class LocalCodeTests(unittest.TestCase):
+    def setUp(self):
+        self.box = Sandbox(self)
+        self.box.link('dirname', 'cat')
+        self.checkout = self.box.root / 'checkout'
+        self.checkout.mkdir()
+        shutil.copy(REPO / 'local-code', self.checkout / 'local-code')
+        stub(self.checkout, 'agent-qwen.sh',
+             'pwd >> "$LOG"; for arg in "$@"; do printf "arg:%s\\n" "$arg" >> "$LOG"; done\n')
+        self.repo = self.box.root / 'target repo'
+        self.repo.mkdir()
+
+    def run_launcher(self, args, cwd=None):
+        proc = self.box.run(['/bin/sh', str(self.checkout / 'local-code'), *args], cwd=cwd)
+        return proc, self.box.calls()
+
+    def test_help_alone_prints_usage_without_launching(self):
+        proc, calls = self.run_launcher(['--help'])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('Usage: local-code', proc.stdout)
+        self.assertEqual(calls, [])
+
+    def test_directory_argument_becomes_the_working_directory(self):
+        proc, calls = self.run_launcher([str(self.repo), '-p', 'hi there'])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, [str(self.repo.resolve()), 'arg:-p', 'arg:hi there'])
+
+    def test_options_without_directory_run_in_the_current_directory(self):
+        proc, calls = self.run_launcher(['--help', 'extra'], cwd=self.repo)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, [str(self.repo.resolve()), 'arg:--help', 'arg:extra'])
+
+    def test_directory_then_help_forwards_help(self):
+        proc, calls = self.run_launcher([str(self.repo), '--help'])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, [str(self.repo.resolve()), 'arg:--help'])
+
+    def test_missing_directory_exits_2_without_launching(self):
+        proc, calls = self.run_launcher([str(self.box.root / 'absent')])
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn('directory does not exist', proc.stderr)
+        self.assertEqual(calls, [])
+
+
+class AgentQwenTests(unittest.TestCase):
+    def test_agent_runs_from_ds4_with_backend_flag_and_caller_directory(self):
+        box = Sandbox(self)
+        box.link('dirname')
+        checkout = box.root / 'checkout'
+        (checkout / 'ops').mkdir(parents=True)
+        (checkout / 'ds4').mkdir()
+        shutil.copy(REPO / 'agent-qwen.sh', checkout / 'agent-qwen.sh')
+        (checkout / 'ops/backend.sh').write_text('ds4_detect_backend() { DS4_GPU_FLAG=--stub; }\n')
+        stub(checkout / 'ds4', 'ds4-agent',
+             'pwd >> "$LOG"; for arg in "$@"; do printf "%s\\n" "$arg" >> "$LOG"; done\n')
+        workdir = box.root / 'work'
+        workdir.mkdir()
+        proc = box.run(['/bin/sh', str(checkout / 'agent-qwen.sh'), '-p', 'go'], cwd=workdir)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        calls = box.calls()
+        self.assertEqual(calls[0], str((checkout / 'ds4').resolve()))
+        args = calls[1:]
+        self.assertEqual(args[args.index('-m') + 1], 'gguf/Qwen3.8-Flash-Next-Q4.gguf')
+        self.assertIn('--stub', args)
+        self.assertEqual(args[args.index('--chdir') + 1], str(workdir.resolve()))
+        self.assertEqual(args[-2:], ['-p', 'go'])
+
+
+if __name__ == '__main__':
+    unittest.main()
