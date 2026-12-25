@@ -40,7 +40,8 @@ command-line tools. On Linux it also needs the CUDA toolkit or ROCm.
 Client catalogs are separate:
 
   .venv/bin/python ops/install-local-model.py
-  .venv/bin/python ops/install-hel-model.py
+  FREEHOLD_GATEWAY_URL=http://<host>:4000/v1 \
+    .venv/bin/python ops/install-gateway-model.py
 
 Those edit the current user's Pi, OpenCode, and Omnigent configs.
 EOF

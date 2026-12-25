@@ -10,10 +10,16 @@ import yaml
 OPS = pathlib.Path(__file__).resolve().parents[1] / "ops"
 
 
-def run(script, home):
+GATEWAY = {
+    "FREEHOLD_GATEWAY_URL": "http://gateway.example:4000/v1",
+    "FREEHOLD_GATEWAY_FALLBACK_URL": "http://192.0.2.10:4000/v1",
+}
+
+
+def run(script, home, extra=None):
     return subprocess.run(
         [sys.executable, str(OPS / script)],
-        env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
+        env={"HOME": str(home), "PATH": "/usr/bin:/bin", **(extra or {})},
         capture_output=True,
         text=True,
     )
@@ -39,10 +45,39 @@ class ClientInstallerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.check_configs(["dwarfstar4"])
 
-    def test_hel_installer_without_omnigent(self):
-        result = run("install-hel-model.py", self.home)
+    def test_gateway_installer_without_omnigent(self):
+        result = run("install-gateway-model.py", self.home, GATEWAY)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.check_configs(["hel", "hel-ip"])
+        self.check_configs(["gateway", "gateway-fallback"])
+
+    def test_gateway_installer_refuses_without_url_and_writes_nothing(self):
+        result = run("install-gateway-model.py", self.home, {"FREEHOLD_GATEWAY_FALLBACK_URL": GATEWAY["FREEHOLD_GATEWAY_FALLBACK_URL"]})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FREEHOLD_GATEWAY_URL", result.stderr)
+        self.assertEqual(list(self.home.rglob("*")), [])
+
+    def test_gateway_installer_omits_fallback_when_unset(self):
+        extra = {"FREEHOLD_GATEWAY_URL": GATEWAY["FREEHOLD_GATEWAY_URL"], "FREEHOLD_GATEWAY_NAME": "lab"}
+        result = run("install-gateway-model.py", self.home, extra)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.check_configs(["lab"])
+        pi = json.loads((self.home / ".pi/agent/models.json").read_text())
+        oc = json.loads((self.home / ".config/opencode/config.json").read_text())
+        og = yaml.safe_load((self.home / ".omnigent/config.yaml").read_text())
+        for providers in (pi["providers"], oc["provider"], og["providers"]):
+            self.assertEqual(sorted(providers), ["lab"])
+        self.assertEqual(pi["providers"]["lab"]["baseUrl"], GATEWAY["FREEHOLD_GATEWAY_URL"])
+
+    def test_gateway_installer_keeps_unrelated_provider_as_legacy(self):
+        cfg = self.home / ".config/opencode/config.json"
+        cfg.parent.mkdir(parents=True)
+        old = {"options": {"baseURL": "http://127.0.0.1:8080/v1"}}
+        cfg.write_text(json.dumps({"provider": {"gateway": old}}))
+        result = run("install-gateway-model.py", self.home, GATEWAY)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        providers = json.loads(cfg.read_text())["provider"]
+        self.assertEqual(providers["gateway-legacy"], old)
+        self.assertEqual(providers["gateway"]["options"]["baseURL"], GATEWAY["FREEHOLD_GATEWAY_URL"])
 
     def test_local_installer_clears_previous_default(self):
         cfg = self.home / ".omnigent/config.yaml"

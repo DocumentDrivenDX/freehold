@@ -278,14 +278,17 @@ To override the new default: `local-code --ctx 65536` (64K) or
 
 ## Running service and client catalogs
 
-On the M2 Ultra host (`vidar`), Qwen runs as a detached background process with
+On the M2 Ultra host, Qwen runs as a detached background process with
 Metal, 131,072 context tokens, 8,192 default output tokens, MTP off, and an
 8 GiB prefix-cache disk budget. DS4 binds only to `127.0.0.1:18000`.
 Tailscale Serve forwards tailnet-only TCP port 18000 to that HTTP listener:
 
 - Local API base: `http://127.0.0.1:18000/v1`
-- Tailnet API base: `http://vidar.zubron-orfe.ts.net:18000/v1`
-- Tailnet IP API base: `http://100.70.199.113:18000/v1`
+- Tailnet API base: `http://<host>.<tailnet-name>.ts.net:18000/v1`
+- Tailnet IP API base: `http://<tailnet-ip>:18000/v1`
+
+The host, tailnet name and tailnet IP are configured per machine; substitute
+your own.
 
 The API is accessible to tailnet clients permitted by the tailnet ACLs. The
 client catalogs use `ds4-local` as a placeholder key; DS4 does not enforce it.
@@ -324,31 +327,39 @@ configured for each machine separately.
 OpenCode's custom provider uses its documented OpenAI-compatible adapter:
 https://opencode.ai/docs/providers/#custom-provider
 
-## hel gateway catalog
+## Remote gateway catalog
 
-Pi, OpenCode, and Omnigent also register `hel` with model `qwen3.8-27b`:
+Pi, OpenCode, and Omnigent can also register an OpenAI-compatible remote
+gateway with model `qwen3.8-27b`. The gateway is configured per machine with
+environment variables:
 
-- Primary: `http://hel.zubron-orfe.ts.net:4000/v1`
-- Explicit fallback provider `hel-ip`: `http://100.109.167.61:4000/v1`
+- `FREEHOLD_GATEWAY_URL` (required): primary base URL, for example
+  `http://<host>:4000/v1`. The installer exits without changing any file when
+  it is unset.
+- `FREEHOLD_GATEWAY_FALLBACK_URL` (optional): a second base URL, for example
+  `http://<tailnet-ip>:4000/v1`, registered as provider `<name>-fallback`.
+- `FREEHOLD_GATEWAY_NAME` (optional, default `gateway`): the provider name.
+- `FREEHOLD_GATEWAY_API_KEY`: bearer key, read by the clients at run time; no
+  gateway key is stored in these config files. Launch the clients/Omnigent
+  daemon with this variable available. An already-running daemon will not
+  inherit variables newly exported in a terminal.
 - Context: 65,536 tokens; maximum output: 32,768 tokens.
-- Bearer key: `HEL_GATEWAY_API_KEY` environment variable; no gateway key is
-  stored in these config files. Launch the clients/Omnigent daemon with this
-  variable available. An already-running daemon will not inherit variables
-  newly exported in a terminal.
 
 ```sh
-pi --model hel/qwen3.8-27b
-opencode --model hel/qwen3.8-27b
-# Select the IP fallback explicitly when required:
-pi --model hel-ip/qwen3.8-27b
-opencode --model hel-ip/qwen3.8-27b
+FREEHOLD_GATEWAY_URL=http://<host>:4000/v1 .venv/bin/python ops/install-gateway-model.py
+pi --model gateway/qwen3.8-27b
+opencode --model gateway/qwen3.8-27b
+# Select the fallback explicitly when required:
+pi --model gateway-fallback/qwen3.8-27b
+opencode --model gateway-fallback/qwen3.8-27b
 ```
 
 The fallback is a separate selectable provider, not automatic failover.
 The local `dwarfstar4` defaults remain unchanged. Omnigent's provider catalog
-contains both routes; Pi/Pi-native inference bindings still select local Qwen.
-The former OpenCode `hel` llama-server entry is retained as `hel-legacy`.
-Reapply the hel entries with `ops/install-hel-model.py` using Python with PyYAML.
+contains every configured route; Pi/Pi-native inference bindings still select
+local Qwen. An existing OpenCode provider with the same name and a different
+base URL is retained as `<name>-legacy`. Reapply the entries with
+`ops/install-gateway-model.py` using Python with PyYAML.
 
 Catalog loading and token limits were validated. Authenticated inference has
 not been verified: no gateway key was available in this session, and connection
