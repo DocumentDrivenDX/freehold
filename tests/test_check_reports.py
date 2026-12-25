@@ -41,5 +41,16 @@ class CheckReportsTests(unittest.TestCase):
                 self.assertEqual(drift, [name])
                 self.assertIn('-hand edit', diff.getvalue())
 
+    def test_generator_that_stops_writing_an_output_is_reported(self):
+        generator = self.root / 'benchmarks/summarize.py'
+        source = generator.read_text()
+        write = "(ROOT / 'REPORT.md').write_text('\\n'.join(lines))"
+        self.assertIn(write, source)
+        generator.write_text(source.replace(write, 'pass'))
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            drift = check_reports.check(self.root)
+        self.assertEqual(drift, ['benchmarks/REPORT.md'])
+        self.assertIn('not written by its generator', output.getvalue())
+
 if __name__ == '__main__':
     unittest.main()
