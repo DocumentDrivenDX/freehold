@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Shell syntax
-        run: git ls-files -z '*.sh' local-code | xargs -0 -n1 sh -n
+        run: git ls-files -z '*.sh' local-code | xargs -0 -n1 bash -n
       - name: Python compile
         run: git ls-files -z '*.py' | xargs -0 uv run python -m py_compile
       - name: Tests
