@@ -57,7 +57,7 @@ class BackendDetectionTests(unittest.TestCase):
     def test_macos_never_probes_for_cuda_or_rocm(self):
         probes = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, probes)
-        tools = [(name, f'touch "{probes}/{name}"; exit 0\n')
+        tools = [(name, f': > "{probes}/{name}"; exit 0\n')
                  for name in ('nvidia-smi', 'rocminfo', 'hipcc', 'nvcc')]
         proc = self.detect('Darwin', tools)
         self.assertEqual((proc.returncode, proc.stdout), (0, 'metal --metal 9'), proc.stderr)
