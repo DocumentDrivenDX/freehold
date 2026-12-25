@@ -171,6 +171,41 @@ Launchers pass `--rocm`. Some 128 GB Strix Halo machines expose only about
 host-specific; read that guide before changing boot options. Confirm the
 pool with `rocminfo` before downloading a 70 GiB resident model.
 
+## Weight integrity
+
+`serve-qwen.sh` and `serve-glm.sh` (and so `serve.sh`) check the default
+GGUF against the `lfs.sha256` in `benchmarks/qwen-model.json` or
+`benchmarks/model.json` before they start `ds4-server`. A missing file or a
+digest mismatch stops the launch with a nonzero exit. The launchers pass
+`--no-delete`, so a corrupt file stays in place for inspection.
+`./bootstrap.sh --with-qwen` and `--with-glm` behave differently: a mismatch
+deletes the file and its sidecar, and the next run downloads it again.
+
+A passing check writes `ds4/gguf/<file>.gguf.sha256.verified`, a JSON record
+of the digest, file size, and mtime. A start whose size and mtime still match
+the sidecar, with the expected digest, skips hashing. A missing or stale
+sidecar forces a full SHA-256 of the file, which takes a while on a
+100 GB weight. The download writes the sidecar, so the first start after a
+completed `bootstrap.sh` takes the fast path.
+
+The gate is skipped for `-h`, `--help`, and `--version`. It is also skipped
+when `-m` or `--model` names a different file; the launcher prints a note to
+stderr. A symlink or alias to the default GGUF stays gated.
+
+To verify by hand:
+
+```sh
+python3 ops/verify_weight.py ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf \
+    --sha256 <lfs.sha256 from benchmarks/qwen-model.json> --no-delete
+```
+
+Exit 0 means verified, 1 a mismatch, 2 a missing file or bad argument.
+Without `--no-delete` a mismatch removes the file. `--size <bytes>` adds a
+size check.
+
+`./local-code` and `agent-qwen.sh` do not run this gate. `agent-qwen.sh`
+starts `ds4-agent` directly, so a corrupt weight is not caught there.
+
 ## What this setup leaves alone
 
 `reports/M2 Ultra local serving.md` describes a later plan: Unsloth's
