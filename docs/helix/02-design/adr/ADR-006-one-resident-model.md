@@ -7,7 +7,7 @@ ddx:
 
 # ADR-006: Run one resident model process at a time
 
-Status: Accepted. Decided 2026-12-11 in commit `6622650`.
+Status: Accepted. Recorded 2026-12-11 in commit `6622650`.
 
 ## Problem
 

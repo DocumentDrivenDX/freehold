@@ -7,7 +7,7 @@ ddx:
 
 # ADR-004: Run the Qwen3.8 and GLM launchers on a pinned DS4 build
 
-Status: Accepted. Decided 2026-12-11 in commit `6622650`.
+Status: Accepted. Recorded 2026-12-11 in commit `6622650`.
 
 ## Problem
 
