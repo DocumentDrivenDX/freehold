@@ -507,6 +507,17 @@ class ServeScriptGateTests(unittest.TestCase):
                 proc, logged = self._run(root, script_name, ['-m', str(weight)])
                 self.assertEqual(proc.returncode, 0, proc.stderr)
 
+    def test_servers_bind_localhost_port_18000(self):
+        for script_name, meta_rel, gguf_name in self.SCRIPTS:
+            with self.subTest(script=script_name):
+                root = self._build(script_name)
+                self._meta_and_weight(root, meta_rel, gguf_name)
+                proc, logged = self._run(root, script_name)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                args = (logged or '').splitlines()
+                self.assertEqual(args[args.index('--host') + 1], '127.0.0.1')
+                self.assertEqual(args[args.index('--port') + 1], '18000')
+
     def test_override_pointing_at_default_still_gated(self):
         for script_name, meta_rel, gguf_name in self.SCRIPTS:
             with self.subTest(script=script_name):
