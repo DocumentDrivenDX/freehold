@@ -23,7 +23,7 @@ if 'hel' in providers and providers['hel'].get('options',{}).get('baseURL') not 
 for provider,base in BASES.items():
     providers[provider]={'npm':'@ai-sdk/openai-compatible','name':'hel gateway'+(' (IP fallback)' if provider=='hel-ip' else ''),'options':{'baseURL':base,'apiKey':'{env:HEL_GATEWAY_API_KEY}'},'models':{MODEL:{'name':'Qwen3.8 27B (hel)','reasoning':True,'tool_call':True,'interleaved':{'field':'reasoning_content'},'limit':{'context':65536,'output':32768}}}}
 save(p,d)
-p=USER/'.omnigent/config.yaml';d=yaml.safe_load(p.read_text()) or {}
+p=USER/'.omnigent/config.yaml';d=(yaml.safe_load(p.read_text()) if p.exists() else None) or {}
 for provider,base in BASES.items():
     d.setdefault('providers',{})[provider]={'kind':'local','openai':{'base_url':base,'api_key_ref':'env:HEL_GATEWAY_API_KEY','wire_api':'chat','models':{'default':MODEL},'context_window':65536,'max_output_tokens':32768,'pricing':{'input_per_million':0,'output_per_million':0,'cache_read_per_million':0,'cache_write_per_million':0}}}
 save(p,d,False)
