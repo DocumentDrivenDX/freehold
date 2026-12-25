@@ -7,7 +7,7 @@ ddx:
 
 # ADR-002: Verify weights by SHA-256 at download and at serve time
 
-Status: Accepted. Decided 2026-12-21 in commit `9f983a0`.
+Status: Accepted. Recorded 2026-12-21 in commit `9f983a0`.
 
 ## Problem
 

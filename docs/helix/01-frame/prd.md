@@ -16,7 +16,7 @@ Freehold is a set of shell and Python scripts that lets an operator serve one op
 
 ### Problem
 
-Running a large open-weight model locally needs an engine build, a 70 to 177 GB weight download and client configuration. Done by hand these steps drift between machines and a corrupted download can start silently.
+Running a large open-weight model locally needs an engine build, a 97 to 177 GB weight download and client configuration. Done by hand these steps drift between machines and a corrupted download can start silently.
 
 ### Goals
 
@@ -119,7 +119,7 @@ Running a large open-weight model locally needs an engine build, a 70 to 177 GB 
 
 | Risk | Probability | Impact | Mitigation |
 |------|-------------|--------|------------|
-| Upstream pin becomes unfetchable | Med | High | Alignment queue tracks a fetchability check |
+| Upstream pin becomes unfetchable | Med | High | The weekly pins workflow, `.github/workflows/pins.yml`, fetches each pin and checks its patch applies |
 | Weight host changes a file | Low | High | SHA-256 gate refuses the file |
 
 ## Open Questions

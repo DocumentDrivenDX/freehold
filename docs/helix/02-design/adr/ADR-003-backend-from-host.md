@@ -7,7 +7,7 @@ ddx:
 
 # ADR-003: Select the build backend from the host
 
-Status: Accepted. Decided 2026-12-11 in commit `864c608`.
+Status: Accepted. Recorded 2026-12-11 in commit `864c608`.
 
 ## Problem
 

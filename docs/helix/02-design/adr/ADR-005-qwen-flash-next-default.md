@@ -7,7 +7,7 @@ ddx:
 
 # ADR-005: Make Qwen3.8-Flash-Next Q4K the default model
 
-Status: Accepted. Decided 2026-12-11 in commit `6622650`.
+Status: Accepted. Recorded 2026-12-11 in commit `6622650`.
 
 ## Problem
 

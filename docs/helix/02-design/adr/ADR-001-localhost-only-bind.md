@@ -7,7 +7,7 @@ ddx:
 
 # ADR-001: Bind the server to localhost and forward per machine
 
-Status: Accepted. Decided 2026-12-11 in commit `6622650`.
+Status: Accepted. Recorded 2026-12-11 in commit `6622650`.
 
 ## Problem
 
