@@ -2,6 +2,8 @@
 
 Base: `origin/main` at `c24bebb`. In flight elsewhere: branch `easel/qwen4-router` (adds `qwen4-router/`, edits `.gitignore`). It is not touched here. There were no open pull requests or issues at alignment time; the slices built since are listed by number in the queue.
 
+This is a dated snapshot. File:line references and test counts are as of `c24bebb`.
+
 ## Governing artifacts
 
 The repository has no HELIX artifacts: no `.helix.yml`, no `docs/helix/`, no vision, PRD, feature specs, ADRs, designs, test plan or roadmap. Desired state was taken from `README.md`, `SETUP.md` and `AGENTS.md`. The decisions those files record are:
@@ -42,7 +44,7 @@ Implementation was taken from the scripts, `tests/`, the recorded evidence under
 - F5. Launcher text is wrong in three places:
   - README "starts … with Metal" and `local-code:18` "Uses Metal": the backend is chosen from the host.
   - `local-code:20` "Pass --help runtime" is garbled.
-  - README calls the root "your `model-serving` workspace", and its opening says `ds4/` and `.venv/` are present in what is a fresh clone.
+  - README calls the root by an old workspace name, and its opening says `ds4/` and `.venv/` are present in what is a fresh clone.
 - F6. Stale or contradicted prose:
   - README:35-37 says `reports/` is unmeasured, but the 3090 Ti report is measured.
   - README calls `benchmarks/REPORT.md` "the human-readable summary" without saying it covers only the GLM baseline.
@@ -87,15 +89,15 @@ Each slice is one PR against `main` with no stacking. Sizes: S is under 2 hours,
 
 | # | Slice | Closes | Proof | Size | Model | Depends | Files | Status |
 |---|---|---|---|---|---|---|---|---|
-| 1 | CI workflow plus `make test` that installs `requirements.txt` and runs unittest, `check-comments`, `sh -n` and `py_compile` | F15, F16 | workflow green on the PR; `make test` passes locally | S | Sonnet | – | `.github/workflows/ci.yml`, `Makefile` | draft PR #7 |
-| 2 | Client installers treat a missing Omnigent config as empty, with a test for each installer on a home directory that has no Omnigent | F1, part of F11 | new tests fail before the fix and pass after | S | Sonnet | – | `ops/install-local-model.py`, `ops/install-hel-model.py`, `tests/test_client_installers.py` | draft PR #6 |
-| 3 | Document the serve-time weight gate in SETUP | F4 | the doc matches `serve-qwen.sh:51-84` and `ops/verify_weight.py` | S | Sonnet | – | `SETUP.md` | draft PR #4 |
-| 4 | Make launcher help and README launch text backend-neutral, fix `--help` wording, fix the workspace name and the fresh-clone framing | F5 | text matches `agent-qwen.sh` and `ops/backend.sh` | S | Sonnet | – | `local-code`, `README.md` (intro and Launch sections) | draft PR #5 |
-| 5 | Correct stale claims: the reports framing, the GLM-only label on REPORT.md, 69.73 GiB, MODEL_AUDIT superseded and dated | F6 | each sentence cites the evidence file | S | Sonnet | – | `README.md` (Bootstrap, Benchmark, Qwen sections), `benchmarks/MODEL_AUDIT.md` | draft PR #3 |
-| 6 | `serve-glm.sh` binds `--host 127.0.0.1 --port 18000` explicitly, with a test asserting both serve scripts pass them | F3 | a stubbed `ds4-server` argv test | S | Sonnet | – | `serve-glm.sh`, `tests/test_weight_integrity.py` | draft PR #9 |
-| 7 | Tests that the duplicated pins agree | F12 | the new test | S | Sonnet | – | `tests/test_pins.py` | draft PR #8 |
-| 8 | Stubbed-binary tests for `ops/backend.sh`, `ops/mac-wire-limit.sh` and `local-code` argument parsing | part of F11 | the new tests | M | Sonnet | 1 | `tests/test_launchers.py` | after #7 merges |
-| 9 | Bootstrap idempotence tests with fake git and a fake `ds4/` | part of F11 | the new tests | M | Sonnet | 1 | `tests/test_bootstrap.py` | after #7 merges |
+| 1 | CI workflow plus `make test` that installs `requirements.txt` and runs unittest, `check-comments`, a shell syntax check by shebang (`sh -n` or `bash -n`) and `py_compile` | F15, F16 | workflow green on the PR; `make test` passes locally | S | Sonnet | – | `.github/workflows/ci.yml`, `Makefile` | merged #7 |
+| 2 | Client installers treat a missing Omnigent config as empty, with a test for each installer on a home directory that has no Omnigent | F1, part of F11 | new tests fail before the fix and pass after | S | Sonnet | – | `ops/install-local-model.py`, `ops/install-hel-model.py`, `tests/test_client_installers.py` | merged #6 |
+| 3 | Document the serve-time weight gate in SETUP | F4 | the doc matches `serve-qwen.sh:51-84` and `ops/verify_weight.py` | S | Sonnet | – | `SETUP.md` | merged #4 |
+| 4 | Make launcher help and README launch text backend-neutral, fix `--help` wording, fix the workspace name and the fresh-clone framing | F5 | text matches `agent-qwen.sh` and `ops/backend.sh` | S | Sonnet | – | `local-code`, `README.md` (intro and Launch sections) | merged #5 |
+| 5 | Correct stale claims: the reports framing, the GLM-only label on REPORT.md, 69.73 GiB, MODEL_AUDIT superseded and dated | F6 | each sentence cites the evidence file | S | Sonnet | – | `README.md` (Bootstrap, Benchmark, Qwen sections), `benchmarks/MODEL_AUDIT.md` | merged #3 |
+| 6 | `serve-glm.sh` binds `--host 127.0.0.1 --port 18000` explicitly, with a test asserting both serve scripts pass them | F3 | a stubbed `ds4-server` argv test | S | Sonnet | – | `serve-glm.sh`, `tests/test_weight_integrity.py` | merged #9 |
+| 7 | Tests that the duplicated pins agree | F12 | the new test | S | Sonnet | – | `tests/test_pins.py` | merged #8 |
+| 8 | Stubbed-binary tests for `ops/backend.sh`, `ops/mac-wire-limit.sh` and `local-code` argument parsing | part of F11 | the new tests | M | Sonnet | 1 | `tests/test_launchers.py` | merged #11 |
+| 9 | Bootstrap idempotence tests with fake git and a fake `ds4/` | part of F11 | the new tests | M | Sonnet | 1 | `tests/test_bootstrap.py` | merged #12 |
 | 10 | One shared gated launcher used by `serve-qwen.sh`, `serve-glm.sh` and `agent-qwen.sh` | F2 | the existing gate tests run against all three scripts | M | Opus | 6 | `ops/gate.sh` (new), `serve-*.sh`, `agent-qwen.sh`, tests | held until review of #3–#7 |
 | 11 | Cite the `qwen-combo` M2 Ultra measurements and qualify the "unmeasured" sentences | F7 | the numbers match `oq3e.json`, `oq4e.json` and `ds4-*.log` | S | Sonnet | 5 | `reports/M2 Ultra local serving.md`, `README.md`, `SETUP.md` | ready after 5 |
 | 12 | `make check-reports`: regenerate into a temp copy, diff, and add it to CI | F14 | target green; fails when the prose is hand-edited | S | Sonnet | 1 | `Makefile`, CI | ready after 1 |
