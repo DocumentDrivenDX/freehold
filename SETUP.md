@@ -180,3 +180,5 @@ the Qwen3.8 launchers were measured with.
 
 The repository-pilot trees under `benchmarks/repo-eval/repos/` are not in
 git. Their commits are in `benchmarks/repo-eval/tasks.json`.
+
+Run `make test` to run the test suite; it needs `uv`.
