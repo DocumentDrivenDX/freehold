@@ -84,4 +84,5 @@ if [ "$GATE_NEEDED" = 1 ]; then
 fi
 cd "$TASK_ROOT/ds4"
 exec ./ds4-server -m "$GGUF" "$DS4_GPU_FLAG" --ctx 32768 \
+    --host 127.0.0.1 --port 18000 \
     --kv-disk-dir "$TASK_ROOT/.cache/kv-glm53" --kv-disk-space-mb 8192 "$@"
