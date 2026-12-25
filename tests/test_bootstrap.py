@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -16,6 +17,8 @@ GIT_ENV = {
     'GIT_COMMITTER_NAME': 'test',
     'GIT_COMMITTER_EMAIL': 'test@example.invalid',
 }
+INHERITED_GIT_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
+                           'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR')
 PATCH = '''diff --git a/server.c b/server.c
 --- a/server.c
 +++ b/server.c
@@ -30,7 +33,11 @@ class BootstrapRerunTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
-        self.env = dict(os.environ, **GIT_ENV)
+        home = self.tmp / 'home'
+        home.mkdir()
+        self.env = {key: value for key, value in os.environ.items()
+                    if key not in INHERITED_GIT_VARIABLES}
+        self.env.update(GIT_ENV, HOME=str(home), GIT_ALLOW_PROTOCOL='file')
         self.upstream = self.tmp / 'upstream'
         self.upstream.mkdir()
         self.git(self.upstream, 'init', '-q', '-b', 'main')
@@ -127,6 +134,25 @@ class BootstrapRerunTests(unittest.TestCase):
         self.assertIn('does not apply', proc.stderr)
         self.assertEqual(calls, [])
 
+
+    def test_missing_ds4_cannot_reach_the_network(self):
+        shutil.rmtree(self.ds4)
+        proc, calls = self.bootstrap()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("transport 'https' not allowed", proc.stderr)
+        self.assertFalse((self.ds4 / '.git').exists())
+        self.assertEqual(calls, [])
+
+    def test_inherited_git_hook_variables_do_not_leak_into_bootstrap(self):
+        hook_env = {'GIT_DIR': str(self.upstream / '.git'),
+                    'GIT_WORK_TREE': str(self.upstream),
+                    'GIT_INDEX_FILE': str(self.upstream / '.git/index')}
+        with mock.patch.dict(os.environ, hook_env):
+            self.setUp()
+            proc, _ = self.bootstrap()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.ds4_state()[0], self.pinned)
+        self.assertEqual(self.git(self.upstream, 'rev-parse', 'HEAD'), self.later)
 
 if __name__ == '__main__':
     unittest.main()
