@@ -2,6 +2,19 @@
 
 As of 11 December 2026, serve **Qwen4-35B-A3B** as Unsloth’s **UD-Q4_K_XL** GGUF on **llama.cpp**, with the **11.5 GB** IQ4 n-gram left on the internal SSD, context held at **131072**, and the macOS GPU wire limit lowered to **96 GiB** before the server starts. That package’s accelerator weights are about **24.7 GB**, so the process lands far under the ceiling that keeps a 192 GB M2 Ultra usable for browsers and compiles. DwarfStar4 (antirez/ds4) stays the server for its own files only: its Qwen4 GGUF is a different **61.70 GiB** pack whose **38.15 GiB** n-gram stays on disk, and its automatic budget still aims at Metal’s working set, measured at **161.3 GB** on this class of machine, not at half of RAM. The DeepSWE 1.1 listing of **61.8** versus **58.7** for Qwen3.8-Flash-Next is too narrow, and partly self-reported, to be the reason to move; the memory margin is the reason. GLM-5.3-Flash Q2 and a resident DeepSeek V4.1 do not fit 96 GB, and no December tokens-per-second figure for Qwen4 or for a resident Qwen3.8 exists on this M2 Ultra.
 
+## Measured on this M2 Ultra later on 11 December
+
+After this report was written, short runs on this Mac were recorded in `benchmarks/qwen-combo/` (commit `5abdc8d`). They replace "no tokens-per-second figure exists" for these two configurations only:
+
+| Model and engine | Prompt | Decode, tokens/s | Record |
+| --- | --- | --- | --- |
+| Qwen4-35B-A3B oQ4e with MTP on oMLX | 150 tokens, 128 generated | 141.8 and 152.3 (warmup 52.1) | `oq4e.json` |
+| Qwen4-35B-A3B oQ3e with MTP on oMLX | 150 tokens, 128 generated | 140.4 and 129.3 (warmup 16.5) | `oq3e.json` |
+| Qwen3.8-Flash-Next Q4K on DS4, ordinary decoding, 8192 context | 149 tokens | 34.40 (prefill 103.45) | `ds4-plain.log` |
+| Qwen3.8-Flash-Next Q4K on DS4 with `--mtp`, 8192 context | 149 tokens | 49.64 (prefill 183.79) | `ds4-mtp.log` |
+
+These are single short prompts. They are not 32k or 128k figures, not a resident-memory sample, and not a quality comparison. The oMLX runs use oMLX's own quantized files, not the Unsloth GGUF on llama.cpp that this report recommends. The ordinary DS4 run planned 77.36 GiB at 8192 context, 69.73 GiB of it resident weights. Where the sections below say no M2 Ultra tokens-per-second figure exists for Qwen4 or resident Qwen3.8, they describe the state before these runs. The other items listed as unmeasured remain unmeasured.
+
 ## A 96 GiB cap is stricter than the fit guides, and the defaults ignore it
 
 Apple’s only documented GPU budget is `recommendedMaxWorkingSetSize`, an advisory performance threshold, not a hard cap and not a published fraction of RAM ([Apple Developer Documentation](https://developer.apple.com/documentation/metal/mtldevice/recommendedmaxworkingsetsize)). On a 192 GB M2 Ultra running macOS 26.6.2 that threshold measures **161.3 GB**, **84 percent** of installed memory, the same share C.W.K. recorded on 128 GB M3, M4, and M5 Max machines and well above the older “three quarters” rule that would have put this Mac at 144 GiB ([C.W.K. MLX Quest](https://www.creativeworksofknowledge.com/en/cwk-quests/mlx-quest/prod/lesson2/)). About **31 GB** sits outside that hint. It is not spare application RAM. Wired GPU pages cannot be compressed or swapped, and jetsam does not reclaim them, so filling the ceiling leaves roughly one desktop session of pageable memory ([Locara](https://locara.dev/docs/notes/macos-memory-management)). A normal session with a browser, an editor, and a handful of helpers already held **27.18 GB** before any model, and that figure comes from a 48 GB M5 Pro, a different Mac ([Searoom](https://searoom.app/blog/unified-memory-gpu/)). A compile on top of a desktop of that size does not fit in the 31 GB Metal reserve. It does fit beside a model that is held to half the machine.
