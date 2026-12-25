@@ -3,8 +3,9 @@
 Serve an open-weight model on a machine you operate. The setup is public. The
 weights stay on that machine, and the server binds to localhost.
 
-This workspace contains DwarfStar4 in `ds4/`, a workspace-local Hugging Face CLI
-in `.venv/`, and reproducible benchmarks in `benchmarks/`. The scripts and docs
+After `./bootstrap.sh`, this repository contains DwarfStar4 in `ds4/` and a
+checkout-local Hugging Face CLI in `.venv/`; reproducible benchmarks are in
+`benchmarks/`. The scripts and docs
 are MIT, copyright DocumentDrivenDX. DwarfStar4, the model files, and the
 upstream task sources keep their own licenses.
 
@@ -40,7 +41,7 @@ the machine that ran them; their commits are pinned in
 
 ## Launch against any repository
 
-Run these commands from the root of your `model-serving` workspace, wherever
+Run these commands from the root of the Freehold checkout, wherever
 you placed it on this machine. All paths below are relative to that root unless
 explicitly described otherwise. The M2 measurements are baseline results;
 installation state and PATH commands do not carry over to another machine.
@@ -53,7 +54,7 @@ You can launch directly without installing a command:
 ```
 
 For short commands from any repository, define these functions in your current
-shell while you are still at the workspace root:
+shell while you are still at the checkout root:
 
 ```sh
 export MODEL_SERVING_ROOT="$(pwd -P)"
@@ -61,9 +62,9 @@ local-code() { "$MODEL_SERVING_ROOT/local-code" "$@"; }
 local-code-serve() { "$MODEL_SERVING_ROOT/serve.sh" "$@"; }
 ```
 
-The functions capture this machine's workspace location. Re-run that block in
+The functions capture this machine's checkout location. Re-run that block in
 a new shell, or save it in your shell configuration using this machine's actual
-workspace location. Then:
+checkout location. Then:
 
 ```sh
 cd /path/to/repo
@@ -75,15 +76,15 @@ local-code /path/to/repo -p "Investigate the failing tests"
 local-code /path/to/repo --non-interactive -p "Explain this repository"
 ```
 
-The agent starts in the selected directory with Metal, 128K context, thinking,
-and ordinary decoding. The original repository pilot used 32K context. It can edit files and run
+The agent starts in the selected directory with the host's backend (Metal, CUDA or ROCm; see
+[SETUP.md](SETUP.md)), 128K context, thinking, and ordinary decoding. The original repository pilot used 32K context. It can edit files and run
 commands there. Use `/quit` to exit, `/save` to save a session, and `local-code
 --help` for usage. Additional DS4 options are forwarded. The launcher works
 without a running server; stop any other model server or agent before starting.
 
-The workspace launcher is `./local-code`; the shell function delegates to it,
+The checkout launcher is `./local-code`; the shell function delegates to it,
 so future launcher updates apply automatically. `agent-qwen.sh` remains the
-explicit Qwen launcher. Weights and runtime assets stay inside this workspace.
+explicit Qwen launcher. Weights and runtime assets stay inside this checkout.
 Any previously installed PATH wrappers on the M2 Ultra are machine-specific;
 create the functions above on the M5 instead of copying those wrappers.
 
