@@ -1,0 +1,42 @@
+name: pins
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - benchmarks/m5-comparison.json
+      - bootstrap.sh
+      - benchmarks/dwarfstar-glm-tool-types.patch
+      - qwen4-3090ti/lib.sh
+      - qwen4-3090ti/patches/**
+      - .github/workflows/pins.yml
+
+permissions:
+  contents: read
+
+jobs:
+  upstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Pinned commits fetch and local patches apply
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() {
+            dir=$(mktemp -d)
+            git -C "$dir" init -q
+            git -C "$dir" fetch -q --depth 1 "$1" "$2"
+            git -C "$dir" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$dir" rev-parse HEAD)" = "$2"
+            git -C "$dir" apply --check "$GITHUB_WORKSPACE/$3"
+            echo "$1 $2: fetched, $3 applies"
+          }
+          ds4_commit=$(python3 -c 'import json; print(json.load(open("benchmarks/m5-comparison.json"))["ds4_commit"])')
+          ds4_url=$(sed -n 's/^DS4_URL=//p' bootstrap.sh)
+          check "$ds4_url" "$ds4_commit" benchmarks/dwarfstar-glm-tool-types.patch
+          qwen4=$(bash -c '. qwen4-3090ti/lib.sh && printf "%s %s" "$QWEN4_REPO" "$QWEN4_PIN"')
+          check ${qwen4% *} ${qwen4#* } qwen4-3090ti/patches/pi-setup-qwen4.patch
