@@ -3,8 +3,9 @@
 Serve an open-weight model on a machine you operate. The setup is public. The
 weights stay on that machine, and the server binds to localhost.
 
-This workspace contains DwarfStar4 in `ds4/`, a workspace-local Hugging Face CLI
-in `.venv/`, and reproducible benchmarks in `benchmarks/`. The scripts and docs
+After `./bootstrap.sh`, this repository contains DwarfStar4 in `ds4/` and a
+checkout-local Hugging Face CLI in `.venv/`; reproducible benchmarks are in
+`benchmarks/`. The scripts and docs
 are MIT, copyright DocumentDrivenDX. DwarfStar4, the model files, and the
 upstream task sources keep their own licenses.
 
@@ -42,7 +43,7 @@ the machine that ran them; their commits are pinned in
 
 ## Launch against any repository
 
-Run these commands from the root of your `model-serving` workspace, wherever
+Run these commands from the root of the Freehold checkout, wherever
 you placed it on this machine. All paths below are relative to that root unless
 explicitly described otherwise. The M2 measurements are baseline results;
 installation state and PATH commands do not carry over to another machine.
@@ -55,7 +56,7 @@ You can launch directly without installing a command:
 ```
 
 For short commands from any repository, define these functions in your current
-shell while you are still at the workspace root:
+shell while you are still at the checkout root:
 
 ```sh
 export MODEL_SERVING_ROOT="$(pwd -P)"
@@ -63,9 +64,9 @@ local-code() { "$MODEL_SERVING_ROOT/local-code" "$@"; }
 local-code-serve() { "$MODEL_SERVING_ROOT/serve.sh" "$@"; }
 ```
 
-The functions capture this machine's workspace location. Re-run that block in
+The functions capture this machine's checkout location. Re-run that block in
 a new shell, or save it in your shell configuration using this machine's actual
-workspace location. Then:
+checkout location. Then:
 
 ```sh
 cd /path/to/repo
@@ -77,15 +78,17 @@ local-code /path/to/repo -p "Investigate the failing tests"
 local-code /path/to/repo --non-interactive -p "Explain this repository"
 ```
 
-The agent starts in the selected directory with Metal, 128K context, thinking,
-and ordinary decoding. The original repository pilot used 32K context. It can edit files and run
+The agent starts in the selected directory with the host's backend (Metal, CUDA or ROCm; see
+[SETUP.md](SETUP.md)), 128K context, thinking, and ordinary decoding. The original repository pilot used 32K context. It can edit files and run
 commands there. Use `/quit` to exit, `/save` to save a session, and `local-code
 --help` for usage. Additional DS4 options are forwarded. The launcher works
 without a running server; stop any other model server or agent before starting.
 
-The workspace launcher is `./local-code`; the shell function delegates to it,
+The checkout launcher is `./local-code`; the shell function delegates to it,
 so future launcher updates apply automatically. `agent-qwen.sh` remains the
-explicit Qwen launcher. Weights and runtime assets stay inside this workspace.
+explicit Qwen launcher. Weights, the DS4 build and the server prefix cache stay
+inside this checkout; `ds4-agent` keeps saved sessions in `~/.ds4/kvcache` and
+chat logs in `~/.ds4/chatlogs/`.
 Any previously installed PATH wrappers on the M2 Ultra are machine-specific;
 create the functions above on the M5 instead of copying those wrappers.
 
@@ -104,7 +107,7 @@ After the model is downloaded and verified:
 ```
 
 The server binds to localhost port 18000, allocates 128K context for one session,
-and uses an 8 GiB disk prefix-cache budget in this workspace. It runs in the
+and uses an 8 GiB disk prefix-cache budget in this checkout. It runs in the
 foreground. Stop it before running model benchmarks. No background login service
 is needed. After defining the shell function above, `local-code-serve` runs the
 same default Qwen server from any directory.
@@ -164,7 +167,7 @@ The pinned artifact metadata is `benchmarks/qwen-model.json`. DS4 keeps its
 95.37 GiB original BF16 n-gram table on SSD; resident weights are about 69.73 GiB.
 The default-model symlink selects Qwen.
 
-From the workspace root, launch against a repository of your choice:
+From the checkout root, launch against a repository of your choice:
 
 ```sh
 ./local-code /path/to/target-repo
@@ -237,7 +240,7 @@ memory samples are in `benchmarks/context-128k/result.json`; server timing is
 in the adjacent `server.log`. These are single runs at different prompt lengths,
 not an isolated measurement of the cost of allocating a larger context.
 
-For the M5 Max, place a separate copy of this workspace anywhere on that
+For the M5 Max, clone this repository anywhere on that
 machine. Rebuild DS4 there and provide the model at
 `ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf`. Use the DS4 commit and model revision/checksum
 pinned in `benchmarks/m5-comparison.json`. Recreate Python environments on the
@@ -245,7 +248,7 @@ M5 rather than copying the M2 virtual environments, which contain absolute
 interpreter paths. Historical logs retain original paths as provenance; they
 are not setup instructions.
 
-From that machine's workspace root, repeat the unchanged scripts. Their paths
+From that machine's checkout root, repeat the unchanged scripts. Their paths
 are resolved relative to the scripts; shell functions and PATH wrappers are
 not required:
 
@@ -296,7 +299,7 @@ Pi/Pi-native inference bindings, and an OpenCode model default. Other providers
 remain configured. Existing conversations can retain their selected model;
 these defaults apply to new sessions.
 
-From the workspace root:
+From the checkout root:
 
 ```sh
 python3 ops/qwen-service.py status
@@ -312,7 +315,7 @@ agent was disabled. Start it again with the command above after a reboot.
 
 Client config updates are reproducible with `ops/install-local-model.py`, run
 using a Python environment with PyYAML (the installed Omnigent environment has
-it). It resolves this workspace and the current user's home dynamically,
+it). It resolves this checkout and the current user's home dynamically,
 preserves other providers, and backs up replaced files beside their originals
 with a `.before-qwen-TIMESTAMP` suffix. Tailscale naming and forwarding must be
 configured for each machine separately.
