@@ -25,7 +25,7 @@ p=USER/'.config/opencode/config.json';d=loadj(p)
 d.setdefault('provider',{})[PROVIDER]={'npm':'@ai-sdk/openai-compatible','name':'DwarfStar4 (local Qwen Q4K)','options':{'baseURL':BASE,'apiKey':'ds4-local'},'models':{m['id']:{'name':m['name'],'reasoning':m['reasoning'],'tool_call':True,'limit':{'context':131072,'output':8192},'options':{'temperature':1,'topP':0.95},**({'interleaved':{'field':'reasoning_content'}} if m['reasoning'] else {})} for m in models}}
 d['model']=PROVIDER+'/'+MODEL;d['small_model']=PROVIDER+'/'+CHAT
 savej(p,d)
-p=USER/'.omnigent/config.yaml';d=yaml.safe_load(p.read_text()) or {}
+p=USER/'.omnigent/config.yaml';d=(yaml.safe_load(p.read_text()) if p.exists() else None) or {}
 providers=d.setdefault('providers',{})
 for v in providers.values():
     if v.get('default')=='pi':v.pop('default')
