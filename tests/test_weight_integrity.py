@@ -3,9 +3,9 @@
 
 Uses tiny synthetic files in temp directories only: no real weights, no
 network access, and the install-hel-model test runs against an isolated
-HOME so the real ~/.pi is never touched. Stdlib only, so bare
-``python3 -m unittest discover -s tests`` works. Run with:
-    python3 -m unittest discover -s tests -v
+HOME so the real ~/.pi is never touched. It needs the packages in
+requirements.txt, so run it with:
+    make test
 """
 import contextlib
 import hashlib
@@ -406,7 +406,6 @@ class InstallHelModelTests(unittest.TestCase):
             for provider in ('hel', 'hel-ip'):
                 self.assertEqual(opencode['provider'][provider]['options']['apiKey'],
                                  '{env:HEL_GATEWAY_API_KEY}')
-            # Stdlib-only check of the YAML catalog: no PyYAML import needed.
             omnigent_text = (home_path / '.omnigent/config.yaml').read_text()
             for provider in ('hel', 'hel-ip'):
                 self.assertIn(provider + ':', omnigent_text)
