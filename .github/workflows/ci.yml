@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Shell syntax
+        run: git ls-files -z '*.sh' local-code | xargs -0 -n1 sh -n
+      - name: Python compile
+        run: git ls-files -z '*.py' | xargs -0 uv run python -m py_compile
+      - name: Tests
+        run: make test
+      - name: Comment contract
+        if: github.event_name == 'pull_request'
+        run: make check-comments BASE=origin/${{ github.base_ref }}
