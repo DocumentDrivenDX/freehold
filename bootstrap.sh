@@ -1,8 +1,4 @@
 #!/bin/sh
-# Rebuild the local serving workspace on macOS or Linux.
-# Weights and the DS4 tree are not in git. This script clones the pinned
-# engine, applies the local GLM tool-type patch, builds the host backend,
-# and creates .venv. See SETUP.md.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -69,8 +65,6 @@ for cmd in git python3 make; do
 done
 
 model_sha() {
-    # Published SHA-256 from a model metadata JSON file. The raw JSON value is
-    # validated in Python: shell command substitution would strip newlines.
     python3 -c 'import json,sys
 v = json.load(open(sys.argv[1]))["lfs"]["sha256"]
 if not (isinstance(v, str) and len(v) == 64 and all(c in "0123456789abcdefABCDEF" for c in v)):
@@ -79,8 +73,6 @@ print(v)' "$1"
 }
 
 require_model_sha() {
-    # Fail before any clone, build, or install when a requested model has no
-    # usable published SHA-256.
     if ! model_sha "$1" >/dev/null 2>&1; then
         printf 'bootstrap: %s has no lfs.sha256 of 64 hex characters; refusing to continue\n' "$1" >&2
         exit 1
@@ -133,15 +125,10 @@ fi
 .venv/bin/python -m pip install -r requirements.txt
 
 model_file() {
-    # Weight filename from a model metadata JSON file.
     python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["file"])' "$1"
 }
 
 verify_model() {
-    # Shared integrity gate: fast path on a valid sidecar, full SHA-256
-    # fallback otherwise; a mismatch deletes the corrupt file and stale
-    # sidecar so re-running bootstrap re-downloads instead of looping.
-    # $1 is the model metadata JSON, $2 the already-validated published sha.
     python3 ops/verify_weight.py "ds4/gguf/$(model_file "$1")" --sha256 "$2"
 }
 

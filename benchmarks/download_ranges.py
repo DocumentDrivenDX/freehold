@@ -23,10 +23,10 @@ ROOT = Path(__file__).resolve().parent.parent
 OPS = ROOT / 'ops'
 if str(OPS) not in sys.path:
     sys.path.insert(0, str(OPS))
-import verify_weight  # noqa: E402  (shared portable helper, stdlib only)
+import verify_weight  # noqa: E402 -- imported after the sys.path insert for ops/
 
 CHUNK_DEFAULT = 32 << 20
-URLOPEN = urllib.request.urlopen  # module-level indirection so tests can patch
+URLOPEN = urllib.request.urlopen
 
 
 def load_meta(path):
@@ -86,7 +86,7 @@ def check_existing(target, size, expected_sha, part=None, state=None):
     print(f'Corrupt artifact deleted ({digest} != {expected_sha.lower()}): {target}',
           file=sys.stderr, flush=True)
     verify_weight.delete_corrupt(target)
-    discard_state(part, state)  # no resumable download survived this corruption
+    discard_state(part, state)
     return False
 
 
@@ -115,8 +115,6 @@ def finalize(target, expected_sha):
 def download(target, part, state, size, url, chunk=None):
     chunk = chunk or CHUNK_DEFAULT
     if not part.exists():
-        # Nothing to resume from: a leftover .ranges.json must never be
-        # trusted or kept around when there is no partial download.
         discard_state(None, state)
     done = set(json.loads(state.read_text())) if state.exists() and part.exists() else set()
     fd = os.open(part, os.O_CREAT | os.O_RDWR, 0o644)
@@ -186,7 +184,7 @@ def main(argv=None):
         expected = verify_weight.normalize_sha256(args.sha256)
     except ValueError as exc:
         print(f'download_ranges: invalid --sha256: {exc}', file=sys.stderr, flush=True)
-        return 2  # reject before touching or deleting any file
+        return 2
 
     meta_path = Path(args.meta)
     if not meta_path.is_absolute():
@@ -202,13 +200,10 @@ def main(argv=None):
         if check_existing(target, size, expected, part, state):
             return 0
     except verify_weight.FileChangedDuringHash as exc:
-        # Something else is writing the artifact: leave it alone and fail.
         print(f'download_ranges: {exc}', file=sys.stderr, flush=True)
         return 1
     download(target, part, state, size, url)
     rc = 0 if finalize(target, expected) else 1
-    # Range-state bookkeeping must not survive a completed download (or one
-    # deleted after a post-download hash mismatch).
     discard_state(part, state)
     return rc
 
