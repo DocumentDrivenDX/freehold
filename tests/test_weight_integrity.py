@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Focused unit tests for the weight-integrity gate and install-hel-model fix.
+"""Focused unit tests for the weight-integrity gate and install-gateway-model fix.
 
 Uses tiny synthetic files in temp directories only: no real weights, no
-network access, and the install-hel-model test runs against an isolated
+network access, and the install-gateway-model test runs against an isolated
 HOME so the real ~/.pi is never touched. It needs the packages in
 requirements.txt, so run it with:
     make test
@@ -387,29 +387,32 @@ class DownloadRangesTests(unittest.TestCase):
         self.assertEqual(self.network_calls, [], 'invalid --sha256 must not reach the network')
 
 
-class InstallHelModelTests(unittest.TestCase):
+class InstallGatewayModelTests(unittest.TestCase):
     def test_pi_apikey_uses_env_expansion_syntax(self):
         with tempfile.TemporaryDirectory() as home:
             home_path = Path(home)
             (home_path / '.omnigent').mkdir()
             (home_path / '.omnigent/config.yaml').write_text('{}\n')
-            env = dict(os.environ, HOME=str(home_path))
+            env = dict(os.environ, HOME=str(home_path),
+                       FREEHOLD_GATEWAY_URL='http://gateway.example:4000/v1',
+                       FREEHOLD_GATEWAY_FALLBACK_URL='http://192.0.2.10:4000/v1')
+            env.pop('FREEHOLD_GATEWAY_NAME', None)
             proc = subprocess.run(
-                [sys.executable, str(REPO / 'ops/install-hel-model.py')],
+                [sys.executable, str(REPO / 'ops/install-gateway-model.py')],
                 env=env, cwd=str(REPO), capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             models = json.loads((home_path / '.pi/agent/models.json').read_text())
-            for provider in ('hel', 'hel-ip'):
+            for provider in ('gateway', 'gateway-fallback'):
                 self.assertEqual(models['providers'][provider]['apiKey'],
-                                 '$HEL_GATEWAY_API_KEY')
+                                 '$FREEHOLD_GATEWAY_API_KEY')
             opencode = json.loads((home_path / '.config/opencode/config.json').read_text())
-            for provider in ('hel', 'hel-ip'):
+            for provider in ('gateway', 'gateway-fallback'):
                 self.assertEqual(opencode['provider'][provider]['options']['apiKey'],
-                                 '{env:HEL_GATEWAY_API_KEY}')
+                                 '{env:FREEHOLD_GATEWAY_API_KEY}')
             omnigent_text = (home_path / '.omnigent/config.yaml').read_text()
-            for provider in ('hel', 'hel-ip'):
+            for provider in ('gateway', 'gateway-fallback'):
                 self.assertIn(provider + ':', omnigent_text)
-            self.assertIn('api_key_ref: env:HEL_GATEWAY_API_KEY', omnigent_text)
+            self.assertIn('api_key_ref: env:FREEHOLD_GATEWAY_API_KEY', omnigent_text)
 
 
 class ServeScriptGateTests(unittest.TestCase):

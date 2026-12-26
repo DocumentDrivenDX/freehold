@@ -70,12 +70,15 @@ After the server answers, register it with the current user's clients:
 
 ```sh
 .venv/bin/python ops/install-local-model.py
-.venv/bin/python ops/install-hel-model.py
+FREEHOLD_GATEWAY_URL=http://<host>:4000/v1 .venv/bin/python ops/install-gateway-model.py
 ```
 
 Those rewrite Pi, OpenCode, and Omnigent config in the home directory and
-back up the files they replace. The hel catalog reads `HEL_GATEWAY_API_KEY`
-from the environment. No gateway key is written into the config files.
+back up the files they replace. The gateway installer is optional and needs
+`FREEHOLD_GATEWAY_URL`; `FREEHOLD_GATEWAY_FALLBACK_URL` and
+`FREEHOLD_GATEWAY_NAME` (default `gateway`) are optional. The clients read
+`FREEHOLD_GATEWAY_API_KEY` from the environment. No gateway key is written
+into the config files.
 
 ## Fit
 
