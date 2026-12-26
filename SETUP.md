@@ -216,6 +216,44 @@ the Qwen3.8 launchers were measured with.
 The repository-pilot trees under `benchmarks/repo-eval/repos/` are not in
 git. Their commits are in `benchmarks/repo-eval/tasks.json`.
 
+## Qwen4 on an RTX 3090 Ti
+
+`qwen4-3090ti/serve.sh` serves Qwen4-35B-A3B through the pinned club-3090
+QEngine stack (Apache-2.0, https://github.com/noonghunna/club-3090; its
+LICENSE travels with the clone, and nothing from it is vendored here). It
+needs Docker with the NVIDIA Container Toolkit, git, python3, and room for
+about 45 GB of weights plus a 3 GB image. Re-runs skip completed steps.
+`pi-local.sh` drives the result and `agent-bench.sh` benchmarks it; each
+prints usage with `--help`.
+
+The checkout and the weight caches live under `$FREEHOLD_QWEN4_HOME`
+(default `~/.local/share/freehold/qwen4-3090ti`), never inside this
+repository. The checkout is pinned to one upstream commit. If it is at
+another commit and has local changes, the scripts refuse to continue;
+commit or stash them, or point `FREEHOLD_QWEN4_HOME` elsewhere.
+`patches/pi-setup-qwen4.patch` is applied once. It gives pi-setup the
+model's thinking-level map, because the Qwen4 chat template accepts only
+`xhigh`, `high`, `low` and `off`.
+
+The scripts create `.venv` in the repository from `requirements.txt`, which
+installs `huggingface_hub` and `PyYAML` for club-3090's fetchers.
+
+`REASONING_EFFORT` defaults to `high`. club-3090's env file carries `medium`
+for its other engines, but this compose accepts only `low`, `high` and
+`xhigh`, and QEngine maps `medium` onto `high`. `QE_EXTRA_ARGS` defaults to
+`--max-ctx 458752`, the 16-slot window a 3090 Ti fits beside a compositor;
+asking for 524288 with 16 slots is lowered to it. The arguments are appended
+after the compose's own flags, so the last `--max-ctx` wins.
+
+The agent settings come from measurement (see `reports/Qwen4 RTX 3090 Ti
+QEngine serving.md`): thinking at `low` budgets 8192 tokens, the reply cap
+is 32768, and the server effort default is `high`. The card is shared with a
+desktop. QEngine keeps the n-gram table and any experts that miss the card
+in host RAM; the slug wants at least 30 GB, and on the measured host with
+125 GiB, 4.32 GB of experts ended up host-backed. `agent-bench.sh` runs the
+bench with thinking off, then on at `low`, and writes
+`qwen4-3090ti/logs/agent-bench.log`.
+
 ## Tests
 
 `make test` runs the test suite. It needs `uv`, and no GPU, weights or
