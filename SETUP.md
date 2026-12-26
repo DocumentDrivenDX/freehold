@@ -176,9 +176,10 @@ pool with `rocminfo` before downloading a 70 GiB resident model.
 
 ## Weight integrity
 
-`serve-qwen.sh` and `serve-glm.sh` (and so `serve.sh`) check the default
+`serve-qwen.sh`, `serve-glm.sh` and `agent-qwen.sh` (and so `serve.sh` and
+`./local-code`) share one check in `ops/gate.sh`. Each checks its default
 GGUF against the `lfs.sha256` in `benchmarks/qwen-model.json` or
-`benchmarks/model.json` before they start `ds4-server`. A missing file or a
+`benchmarks/model.json` before it starts `ds4-server` or `ds4-agent`. A missing file or a
 digest mismatch stops the launch with a nonzero exit. The launchers pass
 `--no-delete`, so a corrupt file stays in place for inspection.
 `./bootstrap.sh --with-qwen` and `--with-glm` behave differently: a mismatch
@@ -205,9 +206,6 @@ python3 ops/verify_weight.py ds4/gguf/Qwen3.8-Flash-Next-Q4.gguf \
 Exit 0 means verified, 1 a mismatch, 2 a missing file or bad argument.
 Without `--no-delete` a mismatch removes the file. `--size <bytes>` adds a
 size check.
-
-`./local-code` and `agent-qwen.sh` do not run this gate. `agent-qwen.sh`
-starts `ds4-agent` directly, so a corrupt weight is not caught there.
 
 ## What this setup leaves alone
 
