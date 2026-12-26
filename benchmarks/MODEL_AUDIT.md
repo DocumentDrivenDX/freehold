@@ -89,7 +89,9 @@ Scores above are vendor evaluations, with differing harnesses, budgets and
 precision. They are not a head-to-head ranking, nor scores for these GGUFs.
 
 The actual device reports a **161.28 GiB recommended Metal working set**, below
-its 192 GiB physical memory. Our probe is saved in `research/metal-budget.txt`.
+its 192 GiB physical memory. Our probe is saved in `research/metal-budget.txt`. Rebuild it on macOS with
+`clang -fobjc-arc -framework Foundation -framework Metal research/metal-budget.m -o research/metal-budget`;
+the binary is not tracked.
 V4.1's main weights leave only about 9 GiB inside that recommendation before
 runtime state and safety reserves. DS4's guide validates larger resident hosts;
 192 GiB residency is not established here. Use the normal memory guard and
