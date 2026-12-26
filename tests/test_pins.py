@@ -11,13 +11,28 @@ def load(relative):
     return json.loads((REPO / relative).read_text())
 
 
+def exec_line(relative):
+    lines = (REPO / relative).read_text().splitlines()
+    start = next(index for index, line in enumerate(lines) if line.startswith('exec ./ds4-'))
+    joined = []
+    for line in lines[start:]:
+        joined.append(line.rstrip('\\').strip())
+        if not line.endswith('\\'):
+            break
+    return ' '.join(joined)
+
+
 def script_gguf(relative):
-    match = re.search(r'gguf/([\w.-]+\.gguf)', (REPO / relative).read_text())
+    text = (REPO / relative).read_text()
+    assigned = re.search(r'^GGUF=gguf/(\S+\.gguf)$', text, re.MULTILINE)
+    if assigned and '-m "$GGUF"' in exec_line(relative):
+        return assigned.group(1)
+    match = re.search(r' -m gguf/(\S+\.gguf) ', exec_line(relative))
     return match.group(1) if match else None
 
 
 def script_ctx(relative):
-    match = re.search(r'--ctx (\d+)', (REPO / relative).read_text())
+    match = re.search(r' --ctx (\d+) ', exec_line(relative))
     return int(match.group(1)) if match else None
 
 

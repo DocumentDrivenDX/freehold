@@ -54,6 +54,15 @@ class BackendDetectionTests(unittest.TestCase):
         proc = self.detect('Darwin')
         self.assertEqual((proc.returncode, proc.stdout), (0, 'metal --metal 9'), proc.stderr)
 
+    def test_macos_never_probes_for_cuda_or_rocm(self):
+        probes = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, probes)
+        tools = [(name, f': > "{probes}/{name}"; exit 0\n')
+                 for name in ('nvidia-smi', 'rocminfo', 'hipcc', 'nvcc')]
+        proc = self.detect('Darwin', tools)
+        self.assertEqual((proc.returncode, proc.stdout), (0, 'metal --metal 9'), proc.stderr)
+        self.assertEqual(sorted(path.name for path in probes.iterdir()), [])
+
     def test_linux_with_visible_nvidia_gpu_selects_cuda(self):
         proc = self.detect('Linux', [('nvidia-smi', 'exit 0\n'), ('rocminfo', 'exit 0\n')])
         self.assertEqual((proc.returncode, proc.stdout), (0, 'cuda --cuda 7'), proc.stderr)
