@@ -229,6 +229,7 @@ class AgentQwenTests(unittest.TestCase):
         (checkout / 'ds4').mkdir()
         shutil.copy(REPO / 'agent-qwen.sh', checkout / 'agent-qwen.sh')
         (checkout / 'ops/backend.sh').write_text('ds4_detect_backend() { DS4_GPU_FLAG=--stub; }\n')
+        (checkout / 'ops/gate.sh').write_text('ds4_weight_gate() { echo "gate $*" >> "$LOG"; }\n')
         stub(checkout / 'ds4', 'ds4-agent',
              'pwd >> "$LOG"; for arg in "$@"; do printf "%s\\n" "$arg" >> "$LOG"; done\n')
         workdir = box.root / 'work'
@@ -236,8 +237,10 @@ class AgentQwenTests(unittest.TestCase):
         proc = box.run(['/bin/sh', str(checkout / 'agent-qwen.sh'), '-p', 'go'], cwd=workdir)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         calls = box.calls()
-        self.assertEqual(calls[0], str((checkout / 'ds4').resolve()))
-        args = calls[1:]
+        self.assertEqual(calls[0], 'gate local-code gguf/Qwen3.8-Flash-Next-Q4.gguf '
+                                   'benchmarks/qwen-model.json -p go')
+        self.assertEqual(calls[1], str((checkout / 'ds4').resolve()))
+        args = calls[2:]
         self.assertEqual(args[args.index('-m') + 1], 'gguf/Qwen3.8-Flash-Next-Q4.gguf')
         self.assertIn('--stub', args)
         self.assertEqual(args[args.index('--chdir') + 1], str(workdir.resolve()))
