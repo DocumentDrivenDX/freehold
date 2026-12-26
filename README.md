@@ -133,6 +133,12 @@ Flash Next Q4K has now been tested in the matched repository pilot below. A
 resource-qualified DeepSeek V4.1 Flash Q2 remains untested. No overall best-model
 coding-quality result has been established.
 
+`benchmarks/run.py` is a frozen record of the October GLM-5.3-Flash Q2 baseline
+on the M2 Ultra. It is GLM-only and macOS-only (`--metal`, `/usr/bin/time -l`)
+and is kept so its results stay reproducible, not for new measurements. New
+model comparisons go through the repository-evaluation protocol in
+`benchmarks/repo-eval/PROTOCOL.md`, described in the next section.
+
 ```sh
 .venv/bin/python benchmarks/run.py
 .venv/bin/python benchmarks/summarize.py
