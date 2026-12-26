@@ -218,11 +218,12 @@ git. Their commits are in `benchmarks/repo-eval/tasks.json`.
 
 ## Qwen4 on an RTX 3090 Ti
 
-`qwen4-3090ti/serve.sh` serves Qwen4-35B-A3B through the pinned club-3090
-QEngine stack (Apache-2.0, https://github.com/noonghunna/club-3090; its
-LICENSE travels with the clone, and nothing from it is vendored here). It
-needs Docker with the NVIDIA Container Toolkit, git, python3, and room for
-about 45 GB of weights plus a 3 GB image. Re-runs skip completed steps.
+`qwen4-3090ti/serve.sh` serves Qwen4-35B-A3B through the upstream club-3090
+QEngine stack pinned in `qwen4-3090ti/lib.sh` (`QWEN4_REPO`). The stack is
+Apache-2.0; its LICENSE travels with the clone, and nothing from it is
+vendored here. The script needs Docker with the NVIDIA Container Toolkit,
+git, python3, and room for about 45 GB of weights plus a 3 GB image. Re-runs
+skip completed steps.
 `pi-local.sh` drives the result and `agent-bench.sh` benchmarks it; each
 prints usage with `--help`.
 
