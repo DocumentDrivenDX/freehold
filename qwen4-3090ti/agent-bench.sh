@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
-# Canonical club-3090 bench of the running Qwen4 server: thinking off first,
-# then thinking on at effort low (the agent setting). Requires a server started
-# by serve.sh; resolves the same pinned checkout automatically. Full output
-# stays in logs/agent-bench.log next to this script.
+case "${1-}" in
+  -h|--help)
+    cat <<'EOF'
+Usage: qwen4-3090ti/agent-bench.sh
+
+Run the club-3090 bench against the running Qwen4 server: thinking off, then
+thinking on at effort low. Needs a server started by serve.sh. Full output
+goes to qwen4-3090ti/logs/agent-bench.log (override with LOG).
+EOF
+    exit 0
+    ;;
+esac
 set -uo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib.sh"

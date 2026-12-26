@@ -1,27 +1,24 @@
 #!/usr/bin/env bash
-# Serve Qwen4-35B-A3B locally for agentic work: one command, no prerequisites
-# beyond Docker with the NVIDIA Container Toolkit, git, python3, and disk room
-# for ~45 GB of weights plus a 3 GB image.
-#
-#   ./qwen4-3090ti/serve.sh          # fetch what is missing, then launch
-#
-# Everything it needs is resolved here: a pinned checkout of the serving stack
-# is cloned into $FREEHOLD_QWEN4_HOME (default ~/.local/share/freehold/
-# qwen4-3090ti, never inside this repository), weights are downloaded with SHA
-# verification, and pi is configured against the local gateway. Re-runs are
-# idempotent and skip completed steps.
-#
-# When ready, the engine answers OpenAI requests on http://127.0.0.1:8232 and
-# the LiteLLM gateway on http://127.0.0.1:4000. Drive it with pi-local.sh:
-#
-#   ./qwen4-3090ti/pi-local.sh -p "Explain this repository"
-#
-# Agent settings chosen by measurement (see reports/Qwen4 RTX 3090 Ti QEngine
-# serving.md): thinking low budgets 8192 tokens, reply cap 32768, server effort
-# default high. One RTX 3090 Ti shared with a desktop; QEngine keeps the n-gram
-# table and any experts that miss the card in host RAM (the slug wants >= 30 GB;
-# 125 GiB was measured here, 4.32 GB of experts ended up host-backed).
 set -euo pipefail
+case "${1-}" in
+  -h|--help)
+    cat <<'EOF'
+Usage: qwen4-3090ti/serve.sh
+
+Serve Qwen4-35B-A3B on one RTX 3090 Ti: fetch what is missing, then launch.
+Needs Docker with the NVIDIA Container Toolkit, git, python3, and about
+45 GB for weights plus a 3 GB image. Re-runs skip completed steps.
+
+Ready endpoints: engine http://127.0.0.1:8232, gateway http://127.0.0.1:4000.
+Drive it with qwen4-3090ti/pi-local.sh.
+
+Environment: FREEHOLD_QWEN4_HOME, REASONING_EFFORT (default high),
+QE_EXTRA_ARGS (default --max-ctx 458752), READY_TIMEOUT (default 1800).
+See SETUP.md, section "Qwen4 on an RTX 3090 Ti".
+EOF
+    exit 0
+    ;;
+esac
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib.sh"
 
@@ -36,11 +33,6 @@ if [[ ! -d "$QWEN4_ROOT/models-cache/qwen4-35b-a3b-qengine-int4-denseint8" ]]; t
   ensure_weights
 fi
 
-# Launch. club-3090's env file carries REASONING_EFFORT=medium for its other
-# engines; this compose accepts only low|high|xhigh and defaults to high, which
-# is what QEngine maps medium onto. 458752 is the 16-slot window a 3090 Ti fits
-# beside a compositor; asking for 524288 with 16 slots is lowered to it.
-# QE_EXTRA_ARGS is appended after the compose's own flags; last --max-ctx wins.
 REASONING_EFFORT="${REASONING_EFFORT:-high}" \
   QE_EXTRA_ARGS="${QE_EXTRA_ARGS:---max-ctx 458752}" \
   READY_TIMEOUT="${READY_TIMEOUT:-1800}" \
