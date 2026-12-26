@@ -1,5 +1,4 @@
 #!/bin/sh
-# Launch the default local coding agent in the current directory or a given repo.
 set -eu
 TASK_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 case "${1-}" in

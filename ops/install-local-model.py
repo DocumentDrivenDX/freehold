@@ -33,7 +33,6 @@ for v in providers.values():
         v['default']=[x for x in v['default'] if x!='pi']
 providers[PROVIDER]={'kind':'local','default':'pi','openai':{'base_url':BASE,'auth_command':'printf ds4-local','wire_api':'chat','models':{'default':MODEL,'chat':CHAT},'context_window':131072,'max_output_tokens':8192,'pricing':{'input_per_million':0,'output_per_million':0,'cache_read_per_million':0,'cache_write_per_million':0}}}
 d['opencode_model']=PROVIDER+'/'+MODEL
-# Bind both Pi surfaces explicitly while preserving other harness defaults.
 bindings=d.setdefault('inference',{}).setdefault('harnesses',{})
 for harness in ['pi','pi-native']:bindings[harness]={'provider':PROVIDER,'default_model':MODEL}
 save(p,yaml.safe_dump(d,sort_keys=False).encode())

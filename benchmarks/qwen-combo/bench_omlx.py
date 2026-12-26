@@ -32,7 +32,6 @@ def footprint():
         for line in text.splitlines():
             if "phys_footprint" in line:
                 parts = line.split()
-                # footprint prints bytes in the last column of the phys_footprint row
                 for part in parts:
                     if part.isdigit():
                         phys = int(part)
