@@ -62,7 +62,10 @@ python3 ops/qwen-service.py stop
 ```
 
 The process is detached from the shell and is not installed as a login
-service. On the M2 Ultra, launchd could not reach this workspace on an
+service. `status` counts the launcher and its checksum step as running until
+`ds4-server` listens, so a second `start` is refused during startup. `stop`
+signals the whole process group and leaves alone a process it cannot prove it
+started. On the M2 Ultra, launchd could not reach this workspace on an
 external volume, so the service script is the start path there too. Logs go
 to `logs/qwen-service.log`.
 

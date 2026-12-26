@@ -162,7 +162,6 @@ def read_sidecar(weight):
     sidecar = sidecar_path(weight)
     if os.path.islink(sidecar):
         return None
-    # O_NOFOLLOW closes the race after islink; O_NONBLOCK keeps a FIFO from hanging.
     flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
     try:
         fd = os.open(str(sidecar), flags)
@@ -222,7 +221,7 @@ def delete_corrupt(weight):
             print(f'verify_weight: cannot remove {weight}: {exc}', file=sys.stderr)
     sidecar = sidecar_path(weight)
     try:
-        sidecar.unlink()  # unlinks the sidecar entry itself even if it is a symlink
+        sidecar.unlink()
     except FileNotFoundError:
         pass
     except OSError as exc:
@@ -273,7 +272,7 @@ def main(argv=None):
         expected_sha = normalize_sha256(args.sha256)
     except ValueError as exc:
         print(f'verify_weight: {exc}', file=sys.stderr)
-        return 2  # reject before touching or deleting any file
+        return 2
     verified, detail = check(args.weight, expected_sha, args.size,
                              delete_on_mismatch=not args.no_delete)
     print(detail, flush=True)

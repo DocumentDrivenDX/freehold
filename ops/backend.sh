@@ -1,17 +1,3 @@
-# Host backend for the pinned DwarfStar4 tree.
-# Source this file, then call ds4_detect_backend. It sets:
-#   DS4_BACKEND    metal | cuda | rocm
-#   DS4_GPU_FLAG   --metal | --cuda | --rocm
-#   DS4_JOBS       parallel make jobs
-#
-# Override the choice with MODEL_SERVING_BACKEND=metal|cuda|rocm.
-# CUDA build:
-#   CUDA_ARCH=sm_90                  explicit nvcc arch
-#   MODEL_SERVING_CUDA_TARGET=spark  DGX Spark / GB10 (sm_121)
-#   otherwise                        make cuda-generic (CUDA_ARCH=native)
-# ROCm build:
-#   ROCM_ARCH=gfx1151                passed through to make; default is gfx1151
-
 ds4_detect_backend() {
     backend=${MODEL_SERVING_BACKEND:-}
     system=$(uname -s)
@@ -73,8 +59,6 @@ ds4_detect_backend() {
     echo "DS4 backend: $DS4_BACKEND ($DS4_GPU_FLAG)" >&2
 }
 
-# Build the binaries for the detected backend. Run from the workspace root
-# after ds4_detect_backend. Uses the targets in the pinned DS4 Makefile.
 ds4_make() {
     case "$DS4_BACKEND" in
         metal)
