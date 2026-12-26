@@ -1,9 +1,19 @@
 #!/bin/sh
-# Show or set the macOS GPU wired limit used as the half-RAM fence.
-# 98304 MiB is 96 GiB, half of a 192 GiB Mac. The value is system-wide,
-# needs root to change, and returns to 0 at reboot. Serve scripts do not
-# set it.
 set -eu
+
+case "${1:-}" in
+    -h|--help)
+        cat <<'EOF'
+Usage: ops/mac-wire-limit.sh [--apply [mebibytes]]
+
+Show the macOS GPU wired limit (iogpu.wired_limit_mb). --apply sets it with
+sudo, to 98304 MiB (96 GiB, half of a 192 GiB Mac) unless a value is given;
+0 restores the system default. The setting is system-wide, needs root, and
+returns to 0 at reboot. Serve scripts do not set it.
+EOF
+        exit 0
+        ;;
+esac
 
 if [ "$(uname -s)" != Darwin ]; then
     echo "mac-wire-limit: iogpu.wired_limit_mb exists only on macOS." >&2

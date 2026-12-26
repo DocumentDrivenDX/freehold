@@ -56,14 +56,12 @@ def main():
     }
     (OUT / 'environment.json').write_text(json.dumps(environment, indent=2) + '\n')
     run('smoke', ['./ds4', '-m', MODEL, '--metal', '--ctx', '4096', '--temp', '0', '--nothink', '-n', '32', '-p', 'Reply with exactly: LOCAL_MODEL_READY'])
-    # Raw, fixed-token context sweep: continued-prefill speed, not cold TTFT.
     for repeat in range(1, 4):
         run(f'sweep-{repeat}', ['./ds4-bench', '-m', MODEL, '--metal',
             '--prompt-file', 'speed-bench/promessi_sposi.txt', '--ctx-start', '2048',
             '--ctx-max', '65536', '--step-mul', '2', '--gen-tokens', '128',
             '--warm-weights', '--csv', OUT / f'sweep-{repeat}.csv'])
     prompt = ROOT / 'benchmarks/coding-prompt.txt'
-    # Alternate order to reduce systematic warm-up/thermal bias.
     for repeat, modes in enumerate((('plain', 'mtp'), ('mtp', 'plain')), 1):
         for mode in modes:
             args = ['./ds4', '-m', MODEL, '--metal', '--ctx', '32768', '--temp', '0',

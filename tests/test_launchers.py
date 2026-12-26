@@ -170,6 +170,18 @@ class MacWireLimitTests(unittest.TestCase):
         self.assertIn('Usage:', proc.stderr)
         self.assertEqual(calls, [])
 
+    def test_help_prints_usage_on_any_host_without_reading_the_limit(self):
+        for system in ('Darwin', 'Linux'):
+            with self.subTest(system=system):
+                box = Sandbox(self)
+                box.link('cat')
+                stub(box.bin, 'uname', f'echo {system}\n')
+                stub(box.bin, 'sysctl', 'echo "read $*" >> "$LOG"\n')
+                proc = box.run(['/bin/sh', str(REPO / 'ops/mac-wire-limit.sh'), '--help'])
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertIn('Usage: ops/mac-wire-limit.sh', proc.stdout)
+                self.assertEqual(box.calls(), [])
+
     def test_non_macos_is_refused(self):
         proc, calls = self.run_script(['--apply'], system='Linux')
         self.assertEqual(proc.returncode, 1)
