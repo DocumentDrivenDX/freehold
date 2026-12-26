@@ -11,7 +11,7 @@ while True:
 if len(list((ROOT/'results/glm').glob('*/result.json')))!=3:
     raise SystemExit('GLM batch did not produce three records; inspect glm-run.log')
 print('GLM batch finished; resuming Qwen artifact download.',flush=True)
-with (PROJECT/'download-qwen-ranges.log').open('a') as f:
+with (PROJECT/'benchmarks/logs/download-qwen-ranges.log').open('a') as f:
     subprocess.run([sys.executable,'-u','benchmarks/download_ranges.py','benchmarks/qwen-model.json'],cwd=PROJECT,stdout=f,stderr=subprocess.STDOUT,check=True)
 m=json.loads((PROJECT/'benchmarks/qwen-model.json').read_text());p=PROJECT/'ds4/gguf'/m['file']
 print('Verifying full Qwen SHA-256.',flush=True)

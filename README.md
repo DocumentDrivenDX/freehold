@@ -154,12 +154,14 @@ Raw CSVs, commands, wall times, output, and diagnostic logs go in
 The context sweep measures incremental prefill and forced-length generation;
 it is not a cold time-to-first-token benchmark or a coding capability score.
 
-Download log: `download-glm53.log`. Runner progress: `benchmarks/progress.log`.
+Download log: `benchmarks/logs/download-glm53.log`. Runner progress: `benchmarks/progress.log`.
 
 The completed transfer used `benchmarks/download_ranges.py` because the
 standard downloader was slow. It pins the published revision, validates HTTP
 byte ranges, and resumes from a segment manifest; `run.py` verifies the full
-published SHA-256 before any model run. Transfer progress: `download-ranges.log`.
+published SHA-256 before any model run. Transfer progress:
+`benchmarks/logs/download-ranges.log`; the Qwen transfer is
+`benchmarks/logs/download-qwen-ranges.log`.
 
 ## Qwen Q4K and matched repository comparison
 
