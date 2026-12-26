@@ -232,6 +232,44 @@ class LocalCodeTests(unittest.TestCase):
         self.assertEqual(calls, [])
 
 
+class Qwen4HelpTests(unittest.TestCase):
+    TOOLS = ('docker', 'nvidia-smi', 'curl', 'git', 'python3', 'pi', 'timeout', 'stdbuf')
+
+    def setUp(self):
+        self.box = Sandbox(self)
+        self.box.link('dirname', 'cat')
+        for tool in self.TOOLS:
+            stub(self.box.bin, tool, 'echo "' + tool + ' $*" >> "$LOG"\n')
+
+    def run_script(self, name, args):
+        env = {'FREEHOLD_QWEN4_HOME': str(self.box.root / 'home')}
+        return self.box.run(['/bin/bash', str(REPO / 'qwen4-3090ti' / name), *args], env=env)
+
+    def test_help_prints_usage_and_runs_no_tools(self):
+        for name in ('serve.sh', 'pi-local.sh', 'agent-bench.sh'):
+            for flag in ('--help', '-h'):
+                with self.subTest(script=name, flag=flag):
+                    proc = self.run_script(name, [flag])
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    self.assertIn('Usage: qwen4-3090ti/' + name, proc.stdout)
+                    self.assertEqual(self.box.calls(), [])
+                    self.assertFalse((self.box.root / 'home').exists())
+
+    def test_pi_local_help_alone_does_not_reach_pi(self):
+        proc = self.run_script('pi-local.sh', ['--help'])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.box.calls(), [])
+
+    def test_pi_local_help_with_other_arguments_is_passed_to_pi(self):
+        for args in (['--help', '--other'], ['--other', '--help'], ['-h', 'x']):
+            with self.subTest(args=args):
+                proc = self.run_script('pi-local.sh', args)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertNotIn('Usage:', proc.stdout)
+                self.assertEqual(self.box.calls()[-1],
+                                 'pi --model club/qwen4-35b-a3b --thinking low ' + ' '.join(args))
+
+
 class AgentQwenTests(unittest.TestCase):
     def test_agent_runs_from_ds4_with_backend_flag_and_caller_directory(self):
         box = Sandbox(self)
