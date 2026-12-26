@@ -32,6 +32,8 @@ jobs:
         run: git ls-files -z '*.py' | xargs -0 uv run python -m py_compile
       - name: Tests
         run: make test
+      - name: Generated reports
+        run: make check-reports
       - name: Comment contract
         if: github.event_name == 'pull_request'
         run: make check-comments BASE=origin/${{ github.base_ref }}
