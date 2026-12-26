@@ -413,11 +413,14 @@ class InstallHelModelTests(unittest.TestCase):
 
 
 class ServeScriptGateTests(unittest.TestCase):
-    """serve-qwen.sh / serve-glm.sh arg inspection and weight gating, via stubs."""
+    """serve-qwen.sh / serve-glm.sh / agent-qwen.sh arg inspection and weight gating, via stubs."""
 
-    SCRIPTS = (
+    SERVERS = (
         ('serve-qwen.sh', 'benchmarks/qwen-model.json', 'Qwen3.8-Flash-Next-Q4.gguf'),
         ('serve-glm.sh', 'benchmarks/model.json', 'GLM-5.3-Flash-Q2.gguf'),
+    )
+    SCRIPTS = SERVERS + (
+        ('agent-qwen.sh', 'benchmarks/qwen-model.json', 'Qwen3.8-Flash-Next-Q4.gguf'),
     )
     WEIGHT = b'gate-test-weight-bytes'
     WEIGHT_SHA = hashlib.sha256(WEIGHT).hexdigest()
@@ -431,12 +434,14 @@ class ServeScriptGateTests(unittest.TestCase):
         shutil.copy(REPO / script_name, root / script_name)
         (root / script_name).chmod(0o755)
         shutil.copy(REPO / 'ops/verify_weight.py', root / 'ops/verify_weight.py')
+        shutil.copy(REPO / 'ops/gate.sh', root / 'ops/gate.sh')
         (root / 'ops/backend.sh').write_text(
             'ds4_detect_backend() { DS4_GPU_FLAG=--test-backend; }\n')
-        server = root / 'ds4/ds4-server'
-        server.write_text('#!/bin/sh\n'
-                          'printf "%s\\n" "$@" > "$(dirname -- "$0")/../server-args.log"\n')
-        server.chmod(0o755)
+        for binary in ('ds4-server', 'ds4-agent'):
+            stub = root / 'ds4' / binary
+            stub.write_text('#!/bin/sh\n'
+                            'printf "%s\\n" "$@" > "$(dirname -- "$0")/../server-args.log"\n')
+            stub.chmod(0o755)
         return root
 
     def _meta_and_weight(self, root, meta_rel, gguf_name, content=WEIGHT):
@@ -508,7 +513,7 @@ class ServeScriptGateTests(unittest.TestCase):
                 self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_servers_bind_localhost_port_18000(self):
-        for script_name, meta_rel, gguf_name in self.SCRIPTS:
+        for script_name, meta_rel, gguf_name in self.SERVERS:
             with self.subTest(script=script_name):
                 root = self._build(script_name)
                 self._meta_and_weight(root, meta_rel, gguf_name)
