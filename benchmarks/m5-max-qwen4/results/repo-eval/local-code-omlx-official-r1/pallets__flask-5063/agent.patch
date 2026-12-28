@@ -1,0 +1,169 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index e75719ee..07d7d1e6 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -45,6 +45,10 @@ Unreleased
+     a subdomain match. Warnings about ``localhost`` and IP addresses are also removed.
+     :issue:`5051`
+ 
++-   ``flask routes`` shows a ``Domain`` column with the host each route
++    matches when the app uses ``SERVER_NAME``, rule hosts, or subdomains.
++    :issue:`5063`
++
+ 
+ Version 2.2.4
+ -------------
+diff --git a/src/flask/cli.py b/src/flask/cli.py
+index 37a15ff2..958eb3c0 100644
+--- a/src/flask/cli.py
++++ b/src/flask/cli.py
+@@ -22,6 +22,8 @@ from .helpers import get_debug_flag
+ from .helpers import get_load_dotenv
+ 
+ if t.TYPE_CHECKING:
++    from werkzeug.routing import Rule
++
+     from .app import Flask
+ 
+ 
+@@ -985,6 +987,19 @@ def shell_command() -> None:
+     code.interact(banner=banner, local=ctx)
+ 
+ 
++def _rule_domain(rule: "Rule", server_name: t.Optional[str]) -> str:
++    if rule.host:
++        return rule.host
++
++    if rule.subdomain:
++        if server_name:
++            return f"{rule.subdomain}.{server_name}"
++
++        return rule.subdomain
++
++    return server_name or ""
++
++
+ @click.command("routes", short_help="Show the routes for the app.")
+ @click.option(
+     "--sort",
+@@ -1017,21 +1032,36 @@ def routes_command(sort: str, all_methods: bool) -> None:
+         ", ".join(sorted(rule.methods - ignored_methods))  # type: ignore
+         for rule in rules
+     ]
+-
+-    headers = ("Endpoint", "Methods", "Rule")
+-    widths = (
+-        max(len(rule.endpoint) for rule in rules),
+-        max(len(methods) for methods in rule_methods),
+-        max(len(rule.rule) for rule in rules),
+-    )
+-    widths = [max(len(h), w) for h, w in zip(headers, widths)]
+-    row = "{{0:<{0}}}  {{1:<{1}}}  {{2:<{2}}}".format(*widths)
++    server_name = current_app.config.get("SERVER_NAME")
++    domains = [_rule_domain(rule, server_name) for rule in rules]
++
++    if any(domains):
++        headers = ("Domain", "Endpoint", "Methods", "Rule")
++        columns = [
++            domains,
++            [rule.endpoint for rule in rules],
++            rule_methods,
++            [rule.rule for rule in rules],
++        ]
++    else:
++        headers = ("Endpoint", "Methods", "Rule")
++        columns = [
++            [rule.endpoint for rule in rules],
++            rule_methods,
++            [rule.rule for rule in rules],
++        ]
++
++    widths = [
++        max(len(header), max(len(value) for value in column))
++        for header, column in zip(headers, columns)
++    ]
++    row = "  ".join(f"{{{i}:<{w}}}" for i, w in enumerate(widths))
+ 
+     click.echo(row.format(*headers).strip())
+     click.echo(row.format(*("-" * width for width in widths)))
+ 
+-    for rule, methods in zip(rules, rule_methods):
+-        click.echo(row.format(rule.endpoint, methods, rule.rule).rstrip())
++    for values in zip(*columns):
++        click.echo(row.format(*values).rstrip())
+ 
+ 
+ cli = FlaskGroup(
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 0d9625b1..9471db0c 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -499,6 +499,68 @@ class TestRoutes:
+         assert "No routes were registered." in result.output
+ 
+ 
++class TestRoutesDomains:
++    @pytest.fixture
++    def app(self):
++        app = Flask(__name__, subdomain_matching=True)
++        app.config["SERVER_NAME"] = "test.local"
++
++        admin = Blueprint("admin", __name__)
++
++        @admin.route("/home")
++        def admin_home():
++            pass
++
++        app.register_blueprint(admin, url_prefix="", subdomain="admin")
++
++        @app.route("/")
++        def index():
++            pass
++
++        return app
++
++    @pytest.fixture
++    def invoke(self, app, runner):
++        cli = FlaskGroup(create_app=lambda: app)
++        return partial(runner.invoke, cli)
++
++    def test_domain_column(self, invoke):
++        result = invoke(["routes"])
++        assert result.exit_code == 0
++        assert "Domain" in result.output
++        assert "admin.test.local" in result.output
++        assert "admin.admin_home" in result.output
++        assert "test.local" in result.output
++
++    def test_subdomain_without_server_name(self, runner):
++        app = Flask(__name__, subdomain_matching=True)
++        test = Blueprint("test", __name__)
++
++        @test.route("/home")
++        def test_home():
++            pass
++
++        app.register_blueprint(test, url_prefix="", subdomain="test")
++
++        cli = FlaskGroup(create_app=lambda: app)
++        result = runner.invoke(cli, ["routes"])
++        assert result.exit_code == 0
++        assert "Domain" in result.output
++        assert "test.test_home" in result.output
++
++    def test_no_domain_column(self, runner):
++        app = Flask(__name__)
++
++        @app.route("/")
++        def index():
++            pass
++
++        cli = FlaskGroup(create_app=lambda: app)
++        result = runner.invoke(cli, ["routes"])
++        assert result.exit_code == 0
++        assert "Domain" not in result.output
++
++
+ def dotenv_not_available():
+     try:
+         import dotenv  # noqa: F401

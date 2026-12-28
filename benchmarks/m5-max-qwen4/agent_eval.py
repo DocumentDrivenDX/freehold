@@ -16,7 +16,8 @@ spec.loader.exec_module(ev)
 ev.BASE_COMMITS = json.loads((HERE / "base-commits-upstream.json").read_text())
 
 ENGINES = {
-    "omlx": {"base": "http://127.0.0.1:18080/v1", "key": "freehold-local", "id": "Qwen4-35B-A3B-oQ4e-mtp"},
+    "omlx": {"base": "http://127.0.0.1:18080/v1", "key": os.environ.get("FREEHOLD_OMLX_API_KEY", "freehold-local"), "id": "Qwen4-35B-A3B-oQ4e-mtp"},
+    "local-code": {"base": "http://127.0.0.1:18080/v1", "key": os.environ.get("FREEHOLD_OMLX_API_KEY", "freehold-local"), "id": "Qwen4-35B-A3B-oQ4e-mtp"},
     "ds4": {"base": "http://127.0.0.1:18100/v1", "key": "ds4-local", "id": "qwen4-35b-a3b-reasoner"},
 }
 
@@ -77,10 +78,13 @@ def run(task, label, engine, model_id, wall):
     (out / "prompt.txt").write_text(prompt)
     env = ev.environment(task, out)
     env["PI_CODING_AGENT_DIR"] = str(pi_agent_dir(out, engine, model_id))
-    cmd = [
-        "pi", "-p", "--model", f"local/{model_id}", "--thinking", "high", "--no-session",
-        "--no-extensions", "--no-skills", "--no-context-files", "--no-mcp", "--mode", "json", prompt,
-    ]
+    if engine == "local-code":
+        cmd = [str(PROJECT / "local-code"), str(repo), "-p", "--no-session", "--mode", "json", prompt]
+    else:
+        cmd = [
+            "pi", "-p", "--model", f"local/{model_id}", "--thinking", "high", "--no-session",
+            "--no-extensions", "--no-skills", "--no-context-files", "--no-mcp", "--mode", "json", prompt,
+        ]
     start = time.monotonic()
     stop = "completed"
     with (out / "agent.jsonl").open("w") as log, (out / "agent.err").open("w") as err:

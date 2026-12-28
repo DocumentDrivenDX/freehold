@@ -1,0 +1,17 @@
+.............................................FF..........                [100%]
+=================================== FAILURES ===================================
+__________________________ TestRoutes.test_subdomain ___________________________
+tests/test_cli.py:495: in test_subdomain
+    assert any(w in result.output for w in ("Subdomain", "Domain", "Host"))
+E   assert False
+E    +  where False = any(<generator object TestRoutes.test_subdomain.<locals>.<genexpr> at 0x1096f89e0>)
+_____________________________ TestRoutes.test_host _____________________________
+tests/test_cli.py:504: in test_host
+    assert any(w in result.output for w in ("Subdomain", "Domain", "Host"))
+E   assert False
+E    +  where False = any(<generator object TestRoutes.test_host.<locals>.<genexpr> at 0x109716a40>)
+- generated xml file: <freehold>/benchmarks/m5-max-qwen4/results/relaxed-grade/ds4-mtp-pi-r1/pallets__flask-5063/relaxed.xml -
+=========================== short test summary info ============================
+FAILED tests/test_cli.py::TestRoutes::test_subdomain - assert False
+FAILED tests/test_cli.py::TestRoutes::test_host - assert False
+2 failed, 55 passed in 0.23s

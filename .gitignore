@@ -19,3 +19,11 @@ __pycache__/
 # Local image, not part of the serving workspace.
 /Deschutes River Birthday Techscape.png
 /benchmarks/research/metal-budget
+
+# Raw agent transcripts and traces from the M5 Max runs: bulky, and they echo prompts and environments.
+benchmarks/m5-max-qwen4/results/**/agent.log
+benchmarks/m5-max-qwen4/results/**/trace.log
+benchmarks/m5-max-qwen4/results/**/agent.jsonl
+benchmarks/m5-max-qwen4/results/**/home/
+benchmarks/m5-max-qwen4/results/**/pi-agent/
+logs/m5max/*.pid

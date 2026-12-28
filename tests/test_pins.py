@@ -93,5 +93,44 @@ class PinAgreementTests(unittest.TestCase):
                          r'^[0-9a-f]{40}$')
 
 
+class OmlxPinTests(unittest.TestCase):
+    def test_pin_is_complete_and_consistent(self):
+        pin = load('benchmarks/omlx-model.json')
+        model = pin['model']
+        self.assertRegex(model['revision'], r'^[0-9a-f]{40}$')
+        self.assertEqual(model['size'], sum(f['size'] for f in model['files'].values()))
+        for name, meta in model['files'].items():
+            with self.subTest(file=name):
+                if meta['sha256'] is not None:
+                    self.assertRegex(meta['sha256'], r'^[0-9a-f]{64}$')
+        self.assertEqual(pin['model_settings']['max_context_window'], pin['agent']['context_window'])
+        self.assertTrue(pin['model_settings']['mtp_enabled'])
+
+    def test_launchers_read_the_pin(self):
+        for script in ('serve-omlx.sh', 'agent-omlx.sh', 'ops/omlx-setup.sh'):
+            with self.subTest(script=script):
+                self.assertIn('omlx-model.json', (REPO / script).read_text())
+
+
+class NoPersonalDetailsTests(unittest.TestCase):
+    PATHS = ('benchmarks/m5-max-qwen4', 'logs/m5max', 'ops', 'reports/Qwen4 M5 Max serving.md')
+    BAD = re.compile(r'/Users/[A-Za-z0-9._-]+|hf_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}'
+                     r'|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY|@synaptiq\.ai')
+
+    def test_new_files_hold_no_home_paths_or_tokens(self):
+        import subprocess
+        tracked = subprocess.run(['git', 'ls-files', *self.PATHS], cwd=REPO, capture_output=True,
+                                 text=True).stdout.splitlines()
+        for relative in tracked:
+            if relative == 'ops/redact-paths.py':
+                continue
+            try:
+                text = (REPO / relative).read_text()
+            except (UnicodeDecodeError, OSError):
+                continue
+            with self.subTest(file=relative):
+                self.assertIsNone(self.BAD.search(text))
+
+
 if __name__ == '__main__':
     unittest.main()

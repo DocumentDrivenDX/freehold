@@ -83,6 +83,28 @@ back up the files they replace. The gateway installer is optional and needs
 `FREEHOLD_GATEWAY_API_KEY` from the environment. No gateway key is written
 into the config files.
 
+## macOS: oMLX default
+
+Qwen4-35B-A3B oQ4e with MTP on oMLX is the default on a Mac. Everything below
+is pinned in `benchmarks/omlx-model.json`.
+
+```sh
+ops/omlx-setup.sh                  # oMLX 0.8.9 cask, model download, SHA-256 verify
+brew install pi-coding-agent       # the agent client local-code runs
+./serve-omlx.sh --detach           # or just run ./local-code
+```
+
+| Item | Value |
+| --- | --- |
+| Engine | oMLX 0.8.9, `brew install --cask omlx` |
+| Model | `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` at `b2ba2a33a33b9885ec2795ad418bcf54735499d1`, 32.8 GiB, 22 files hashed |
+| Server | 127.0.0.1:18080, state in `.cache/omlx` (not `~/.omlx`), memory guard 64 GB, MTP adaptive depth 3, 262144 context |
+| Client | pi with a private config in `.cache/omlx/pi-agent`; your `~/.pi` is not touched |
+
+`FREEHOLD_ENGINE=ds4` selects DwarfStar on a Mac for `local-code` and
+`serve.sh`. `./serve-omlx.sh --stop` stops the server this checkout started.
+Model files default to `~/.omlx/models`; set `FREEHOLD_OMLX_MODELS` to move them.
+
 ## Fit
 
 Qwen3.8-Flash-Next Q4K keeps about 69.73 GiB of weights resident and leaves
