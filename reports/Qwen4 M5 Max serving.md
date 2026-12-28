@@ -202,5 +202,5 @@ only setting that looked better and not by a margin larger than the noise.
 - Each sweep cell is two timed requests, so the means carry visible noise.
   Other applications were running on the machine throughout.
 - `local-code` and the default engine were not changed. The old 147 GB
-  `gguf/qwen-q2` in the ds4 checkout and the dirty `/Users/erik/Projects/ds4`
+  `gguf/qwen-q2` in the ds4 checkout and the dirty `<checkout>
   tree were not touched.

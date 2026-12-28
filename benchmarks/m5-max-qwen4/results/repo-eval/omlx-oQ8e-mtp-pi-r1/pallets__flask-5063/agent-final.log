@@ -10,7 +10,7 @@ tests/test_cli.py:504: in test_host
     assert "Host" in result.output
 E   AssertionError: assert 'Host' in 'Domain  Endpoint  Methods  Rule\n------  --------  -------  ----\na       a         GET      /a\nb       b         GET      /b\n'
 E    +  where 'Domain  Endpoint  Methods  Rule\n------  --------  -------  ----\na       a         GET      /a\nb       b         GET      /b\n' = <Result okay>.output
-- generated xml file: /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/m5-max-qwen4/results/repo-eval/omlx-oQ8e-mtp-pi-r1/pallets__flask-5063/agent-final.xml -
+- generated xml file: <freehold>/benchmarks/m5-max-qwen4/results/repo-eval/omlx-oQ8e-mtp-pi-r1/pallets__flask-5063/agent-final.xml -
 =========================== short test summary info ============================
 FAILED tests/test_cli.py::TestRoutes::test_subdomain - AssertionError: assert...
 FAILED tests/test_cli.py::TestRoutes::test_host - AssertionError: assert 'Hos...

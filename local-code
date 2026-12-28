@@ -5,19 +5,22 @@ case "${1-}" in
     -h|--help)
         if [ "$#" -eq 1 ]; then
         cat <<'EOF'
-Usage: local-code [REPO_DIRECTORY] [DS4_AGENT_OPTIONS...]
+Usage: local-code [REPO_DIRECTORY] [AGENT_OPTIONS...]
 
-Run Qwen3.8-Flash-Next Q4K in the current directory, or in REPO_DIRECTORY.
+Run the local coding agent in the current directory, or in REPO_DIRECTORY.
 
   local-code
   local-code /path/to/repo
   local-code /path/to/repo -p "Investigate the failing tests"
-  local-code --non-interactive -p "Explain this repository"
+  local-code -p "Explain this repository"
 
-Uses the host backend (Metal, CUDA or ROCm; see SETUP.md), 128K context,
-thinking, and ordinary decoding (MTP off).
-Stop any other local model process before launching. Exit with /quit.
-Other options go to ds4-agent; 'local-code . --help' lists them.
+On macOS this runs pi against Qwen4-35B-A3B oQ4e with MTP served by oMLX
+(serve-omlx.sh is started if nothing answers on 127.0.0.1:18080), thinking
+high, 256K context. Set FREEHOLD_ENGINE=ds4 for the DwarfStar fallback:
+Qwen3.8-Flash-Next Q4K on ds4-agent, 128K context, MTP off. On Linux it
+always uses ds4-agent with the host backend (CUDA or ROCm; see SETUP.md).
+Stop any other local model process before launching.
+Other options go to pi (or ds4-agent); 'local-code . --help' lists them.
 EOF
         exit 0
         fi

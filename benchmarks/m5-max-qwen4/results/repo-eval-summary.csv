@@ -11,6 +11,9 @@ ds4-native-mtp-r2,pytest-dev__pytest-11143,True,147.6,completed,116,0
 ds4-native-mtp-r3,pallets__flask-4992,False,171.5,completed,19,1
 ds4-native-mtp-r3,pallets__flask-5063,False,149.7,generation_budget_between_rounds,57,1
 ds4-native-mtp-r3,pytest-dev__pytest-11143,True,155.6,completed,116,0
+local-code-omlx-official-r1,pallets__flask-4992,False,36.2,completed,19,1
+local-code-omlx-official-r1,pallets__flask-5063,False,163.0,completed,57,2
+local-code-omlx-official-r1,pytest-dev__pytest-11143,True,50.7,completed,116,0
 omlx-oQ4e-mtp-pi-r1,pallets__flask-4992,False,15.7,completed,19,1
 omlx-oQ4e-mtp-pi-r1,pallets__flask-5063,False,56.5,completed,57,1
 omlx-oQ4e-mtp-pi-r1,pytest-dev__pytest-11143,True,27.9,completed,116,0

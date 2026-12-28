@@ -99,6 +99,29 @@ matching explicitly declared JSON types while preserving text and unknown
 arguments. It is covered by the upstream server regression suite and saved as
 `benchmarks/dwarfstar-glm-tool-types.patch`. The inference engine is unchanged.
 
+## macOS default: oMLX with Qwen4-35B-A3B
+
+On macOS `./local-code` and `./serve.sh` (`local-code-serve`) use oMLX 0.8.9
+serving `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` with MTP on. `local-code` runs
+`pi` against it and starts the server if nothing answers on 127.0.0.1:18080.
+Linux and NVIDIA hosts, and every `./serve-*.sh` script run by name, are
+unchanged. DwarfStar is the fallback on a Mac: `FREEHOLD_ENGINE=ds4 ./local-code`
+or `FREEHOLD_ENGINE=ds4 ./serve.sh`.
+
+```sh
+ops/omlx-setup.sh        # brew install --cask omlx, pinned download, SHA-256 check
+brew install pi-coding-agent
+./local-code /path/to/repo -p "Fix the failing test"
+```
+
+On an M5 Max with 128 GiB this build decodes about 140 tok/s at 32K and peaks
+near 38 GiB there; DwarfStar with MTP on the same machine decodes about 85. The
+numbers, the settings behind them and the repository-task results are in
+[reports/Qwen4 M5 Max serving.md](<reports/Qwen4 M5 Max serving.md>). The model
+revision, file hashes and every server setting are pinned in
+`benchmarks/omlx-model.json`. The server key is a loopback placeholder; set
+`FREEHOLD_OMLX_API_KEY` to use another.
+
 ## Serve
 
 After the model is downloaded and verified:

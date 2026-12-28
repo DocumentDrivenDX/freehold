@@ -1,5 +1,5 @@
 [transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
-2026-12-28 11:07:46,031 - omlx.settings - INFO - Saved settings to /Users/erik/.omlx/settings.json
+2026-12-28 11:07:46,031 - omlx.settings - INFO - Saved settings to ~/.omlx/settings.json
 INFO:     Uvicorn running on http://127.0.0.1:18080 (Press CTRL+C to quit)
 2026-12-28 11:07:47,068 - omlx.scheduler - INFO - ChunkedKVCache patch: methods already present upstream, skipped: size
 2026-12-28 11:07:47,991 - omlx.server - INFO - CORS origins: ['*']
@@ -7,7 +7,7 @@ INFO:     Uvicorn running on http://127.0.0.1:18080 (Press CTRL+C to quit)
 2026-12-28 11:07:47,997 - omlx.model_discovery - INFO - qwen4_moe detected as mlx-vlm native text model
 2026-12-28 11:07:48,003 - omlx.model_discovery - INFO - Discovered model: Qwen4-35B-A3B-oQ4e-mtp (type: vlm, engine: vlm, size: 34.44GB, text-only: 33.56GB)
 2026-12-28 11:07:48,005 - omlx.engine_pool - INFO - Discovered 1 models
-2026-12-28 11:07:48,014 - omlx.server_metrics - INFO - Loaded all-time stats from /Users/erik/.omlx/stats.json
+2026-12-28 11:07:48,014 - omlx.server_metrics - INFO - Loaded all-time stats from ~/.omlx/stats.json
 2026-12-28 11:07:48,017 - omlx.server - INFO - Server initialized with 1 models
 2026-12-28 11:07:48,017 - omlx.server - INFO - Default model: Qwen4-35B-A3B-oQ4e-mtp
 2026-12-28 11:07:48,017 - omlx.server - INFO - Memory guard tier: custom (guard on)
@@ -24,11 +24,11 @@ INFO:     Application startup complete.
 2026-12-28 11:07:49,042 - omlx.engine_pool - INFO - Loading model: Qwen4-35B-A3B-oQ4e-mtp
 2026-12-28 11:07:49,045 - omlx.utils.model_loading - INFO - M5 sorted gather_qmm reroute installed (issue #2267)
 2026-12-28 11:07:49,064 - omlx.patches.mlx_vlm_qwen4_exp_compat - INFO - Qwen4-Exp mlx-vlm compatibility patch applied
-2026-12-28 11:07:49,064 - omlx.utils.model_loading - INFO - Qwen4-Exp mlx-vlm compatibility patch applied for /Users/erik/.omlx/serve/oQ4e/Qwen4-35B-A3B-oQ4e-mtp
-2026-12-28 11:07:49,065 - omlx.patches.mlx_vlm_qwen4_exp_compat - INFO - Qwen4-Exp PLE mode for /Users/erik/.omlx/serve/oQ4e/Qwen4-35B-A3B-oQ4e-mtp: resident
+2026-12-28 11:07:49,064 - omlx.utils.model_loading - INFO - Qwen4-Exp mlx-vlm compatibility patch applied for ~/.omlx/serve/oQ4e/Qwen4-35B-A3B-oQ4e-mtp
+2026-12-28 11:07:49,065 - omlx.patches.mlx_vlm_qwen4_exp_compat - INFO - Qwen4-Exp PLE mode for ~/.omlx/serve/oQ4e/Qwen4-35B-A3B-oQ4e-mtp: resident
 2026-12-28 11:07:49,073 - omlx.engine.vlm - INFO - qwen4_moe pre-quantization sanitize active for Qwen4-35B-A3B-oQ4e-mtp
 2026-12-28 11:07:49,223 - mlx_vlm.models.qwen4_exp.qwen4_exp - INFO - Enabled Qwen4-Exp hyper-connection optimizations: 80 exact hybrid projection pairs, 81 compiled decode paths
-2026-12-28 11:07:49,228 - omlx.patches.trusted_remote_code - INFO - Loading sha256-pinned code from /Users/erik/.omlx/serve/oQ4e/Qwen4-35B-A3B-oQ4e-mtp
+2026-12-28 11:07:49,228 - omlx.patches.trusted_remote_code - INFO - Loading sha256-pinned code from ~/.omlx/serve/oQ4e/Qwen4-35B-A3B-oQ4e-mtp
 [transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
 2026-12-28 11:07:54,019 - omlx.patches.qwen35_moe_gate_up - INFO - MoE gate+up fusion applied: 40 layers
 2026-12-28 11:07:54,025 - omlx.engine.vlm - INFO - Vision feature cache enabled (SSD: disabled)
@@ -52,7 +52,7 @@ INFO:     Application startup complete.
 2026-12-28 11:07:54,744 - omlx.patches.qwen35_ragged_decode - INFO - qwen3_5 ragged decode threadgroup fallback patch applied
 2026-12-28 11:07:54,744 - omlx.patches.qwen35_padded_row_attention - INFO - qwen3_5 padded-row attention patch applied
 2026-12-28 11:07:54,744 - omlx.patches.qwen35_deferred_realign - INFO - qwen3_5 deferred ragged-rollback realignment patch applied
-2026-12-28 11:07:54,744 - omlx.engine.vlm - INFO - VLMBatchedEngine loaded: /Users/erik/.omlx/serve/oQ4e/Qwen4-35B-A3B-oQ4e-mtp
+2026-12-28 11:07:54,744 - omlx.engine.vlm - INFO - VLMBatchedEngine loaded: ~/.omlx/serve/oQ4e/Qwen4-35B-A3B-oQ4e-mtp
 2026-12-28 11:07:54,745 - omlx.engine_pool - INFO - Loaded model: Qwen4-35B-A3B-oQ4e-mtp (actual: 32.78GB, local estimate: 34.44GB, full model: 34.44GB, total: 34.44GB)
 2026-12-28 11:07:55,757 - omlx.scheduler - INFO - Enabled boundary cache snapshots for stateful non-sliceable cache layers
 2026-12-28 11:07:55,757 - omlx.scheduler - INFO - Reserved QSA indexer capacity for 26 tokens across 10 caches

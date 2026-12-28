@@ -13,7 +13,7 @@ ds4: metal backend initialized for graph diagnostics
 ds4: memory: KV 3.75 GiB (raw 2.92 + compressed 0.82) + buffers 7.98 GiB + resident model 22.70 GiB = 34.43 GiB planned
 ds4: memory detail: ctx=139264 prefill_cap=8192 raw_kv_rows=139264 compressed_kv_rows=34817 backend=metal
 1228 12:59:03 ds4-server: context buffers 12007.18 MiB (ctx=139264, backend=metal, prefill_chunk=8192, raw_kv_rows=139264, compressed_kv_rows=34817)
-1228 12:59:04 ds4-server: KV disk cache /Users/erik/.ds4/freehold-m5max-kv (budget=8192 MiB, cross-quant=accept, min=512, cold_max=30000, continued=10000, trim=32, align=2048, hit_half_life=21600s)
+1228 12:59:04 ds4-server: KV disk cache ~/.ds4/freehold-m5max-kv (budget=8192 MiB, cross-quant=accept, min=512, cold_max=30000, continued=10000, trim=32, align=2048, hit_half_life=21600s)
 1228 12:59:04 ds4-server: listening on http://127.0.0.1:18100
 1228 12:59:04 ds4-server: chat ctx=0..1859:1859 TOOLS prompt start
 1228 12:59:05 ds4-server: chat ctx=0..1859:1859 TOOLS prefill chunk 1859/1859 (100.0%) chunk=0.00 t/s avg=1822.09 t/s 1.020s
@@ -1040,8 +1040,8 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:07:51 ds4-server: chat ctx=0..25780:25780 TOOLS prefill chunk 8192/25780 (31.8%) chunk=0.00 t/s avg=1358.36 t/s 6.031s
 1228 13:07:56 ds4-server: chat ctx=0..25780:25780 TOOLS prefill chunk 16384/25780 (63.6%) chunk=1434.18 t/s avg=1395.24 t/s 11.743s
 1228 13:08:02 ds4-server: chat ctx=0..25780:25780 TOOLS prefill chunk 24576/25780 (95.3%) chunk=1464.23 t/s avg=1417.50 t/s 17.338s
-1228 13:08:02 ds4-server: kv cache evicted reason=disk-cache-full tokens=1192 hits=0 size=96.91 MiB file=/Users/erik/.ds4/freehold-m5max-kv/81678d8c40ad66f069e578c25b53f62cbd6893fd.kv
-1228 13:08:02 ds4-server: kv cache evicted reason=disk-cache-full tokens=1524 hits=0 size=106.05 MiB file=/Users/erik/.ds4/freehold-m5max-kv/a81b7def3cdd02bbc9c75cce626a6a217be090be.kv
+1228 13:08:02 ds4-server: kv cache evicted reason=disk-cache-full tokens=1192 hits=0 size=96.91 MiB file=~/.ds4/freehold-m5max-kv/81678d8c40ad66f069e578c25b53f62cbd6893fd.kv
+1228 13:08:02 ds4-server: kv cache evicted reason=disk-cache-full tokens=1524 hits=0 size=106.05 MiB file=~/.ds4/freehold-m5max-kv/a81b7def3cdd02bbc9c75cce626a6a217be090be.kv
 1228 13:08:02 ds4-server: kv cache stored tokens=24576 trimmed=1204 reason=cold key=token-text size=741.13 MiB save=190.1 ms
 1228 13:08:03 ds4-server: chat ctx=0..25780:25780 TOOLS prefill chunk 25780/25780 (100.0%) chunk=1036.03 t/s avg=1393.54 t/s 18.500s
 1228 13:08:03 ds4-server: chat ctx=0..25780:25780 TOOLS prompt done 18.500s
@@ -1053,15 +1053,15 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:08:05 ds4-server: qwen tool-turn visible checkpoint remembered ctx=0..25780:25780 live=25935 visible=101086
 1228 13:08:05 ds4-server: chat ctx=0..25780:25780 gen=155 TOOLS DSML_START DSML_END finish=tool_calls 20.378s
 1228 13:08:05 ds4-server: live kv cache miss live=25935 prompt=3066 common=11 vision=match reason=token-mismatch
-1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=10240 hits=0 size=346.18 MiB file=/Users/erik/.ds4/freehold-m5max-kv/c599f83afacf6c9e06152a60dc0296f72f15ecee.kv
-1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=1602 hits=0 size=108.20 MiB file=/Users/erik/.ds4/freehold-m5max-kv/e8ad81b1da31ff80eef0ca0dc6987be9d2ec6aed.kv
-1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=1859 hits=0 size=115.28 MiB file=/Users/erik/.ds4/freehold-m5max-kv/66e2e99e09e35e3d138d5a18321c20d488692689.kv
-1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=1933 hits=0 size=117.32 MiB file=/Users/erik/.ds4/freehold-m5max-kv/11b8db428628553696f766917c977fb133f1fd49.kv
-1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=/Users/erik/.ds4/freehold-m5max-kv/7a23dc9c96486737fe0799191b54f26230979fb6.kv
+1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=10240 hits=0 size=346.18 MiB file=~/.ds4/freehold-m5max-kv/c599f83afacf6c9e06152a60dc0296f72f15ecee.kv
+1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=1602 hits=0 size=108.20 MiB file=~/.ds4/freehold-m5max-kv/e8ad81b1da31ff80eef0ca0dc6987be9d2ec6aed.kv
+1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=1859 hits=0 size=115.28 MiB file=~/.ds4/freehold-m5max-kv/66e2e99e09e35e3d138d5a18321c20d488692689.kv
+1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=1933 hits=0 size=117.32 MiB file=~/.ds4/freehold-m5max-kv/11b8db428628553696f766917c977fb133f1fd49.kv
+1228 13:08:05 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=~/.ds4/freehold-m5max-kv/7a23dc9c96486737fe0799191b54f26230979fb6.kv
 1228 13:08:05 ds4-server: kv cache stored tokens=25935 trimmed=0 reason=evict key=thinking-visible size=778.57 MiB save=80.3 ms
 1228 13:08:05 ds4-server: chat ctx=0..3066:3066 prompt start
 1228 13:08:07 ds4-server: chat ctx=0..3066:3066 prefill chunk 2048/3066 (66.8%) chunk=0.00 t/s avg=1462.27 t/s 1.401s
-1228 13:08:07 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=/Users/erik/.ds4/freehold-m5max-kv/c45cd22d6b50ed5ad1c3393bf8b7b05cf20900d3.kv
+1228 13:08:07 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=~/.ds4/freehold-m5max-kv/c45cd22d6b50ed5ad1c3393bf8b7b05cf20900d3.kv
 1228 13:08:07 ds4-server: kv cache stored tokens=2048 trimmed=1018 reason=cold key=token-text size=120.49 MiB save=22.2 ms
 1228 13:08:08 ds4-server: chat ctx=0..3066:3066 prefill chunk 3066/3066 (100.0%) chunk=1133.79 t/s avg=1333.95 t/s 2.298s
 1228 13:08:08 ds4-server: chat ctx=0..3066:3066 prompt done 2.299s
@@ -1118,18 +1118,18 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:08:37 ds4-server: chat ctx=5566..5603:37 gen=2537 decoding chunk=85.77 t/s avg=86.46 t/s 29.342s
 1228 13:08:37 ds4-server: chat ctx=0..3066:3066 gen=2537 finish=stop 31.641s
 1228 13:08:37 ds4-server: live kv cache miss live=5603 prompt=25047 common=11 vision=match reason=token-mismatch
-1228 13:08:37 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=/Users/erik/.ds4/freehold-m5max-kv/29e65f1761e5c9b136ef5699d7a408572bc56576.kv
-1228 13:08:37 ds4-server: kv cache evicted reason=disk-cache-full tokens=2258 hits=0 size=126.27 MiB file=/Users/erik/.ds4/freehold-m5max-kv/d51a55e230b86afdf36dfd52b3c5804bbf0457f9.kv
+1228 13:08:37 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=~/.ds4/freehold-m5max-kv/29e65f1761e5c9b136ef5699d7a408572bc56576.kv
+1228 13:08:37 ds4-server: kv cache evicted reason=disk-cache-full tokens=2258 hits=0 size=126.27 MiB file=~/.ds4/freehold-m5max-kv/d51a55e230b86afdf36dfd52b3c5804bbf0457f9.kv
 1228 13:08:37 ds4-server: kv cache stored tokens=5603 trimmed=0 reason=evict key=token-text size=218.43 MiB save=40.2 ms
 1228 13:08:37 ds4-server: chat ctx=0..25047:25047 TOOLS prompt start
 1228 13:08:43 ds4-server: chat ctx=0..25047:25047 TOOLS prefill chunk 8192/25047 (32.7%) chunk=0.00 t/s avg=1352.99 t/s 6.055s
 1228 13:08:49 ds4-server: chat ctx=0..25047:25047 TOOLS prefill chunk 16384/25047 (65.4%) chunk=1461.06 t/s avg=1404.95 t/s 11.662s
 1228 13:08:54 ds4-server: chat ctx=0..25047:25047 TOOLS prefill chunk 24576/25047 (98.1%) chunk=1478.64 t/s avg=1428.68 t/s 17.202s
-1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=2412 hits=0 size=130.52 MiB file=/Users/erik/.ds4/freehold-m5max-kv/e3077bd81afb2a9d01895cc740867d9c47bed3a9.kv
-1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=2556 hits=0 size=134.49 MiB file=/Users/erik/.ds4/freehold-m5max-kv/90e9e9502b9419322926d261ca3cfaaa63db4655.kv
-1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=4603 hits=0 size=190.88 MiB file=/Users/erik/.ds4/freehold-m5max-kv/7edc14592ff6c3a593171833bdf31e5ec52d5d71.kv
-1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=4801 hits=0 size=196.33 MiB file=/Users/erik/.ds4/freehold-m5max-kv/c17843cf80a6f9b1ca92a2d128eba9caa172e386.kv
-1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=5603 hits=0 size=218.43 MiB file=/Users/erik/.ds4/freehold-m5max-kv/29f59da1cada4798f2b804b2f47be665e5360928.kv
+1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=2412 hits=0 size=130.52 MiB file=~/.ds4/freehold-m5max-kv/e3077bd81afb2a9d01895cc740867d9c47bed3a9.kv
+1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=2556 hits=0 size=134.49 MiB file=~/.ds4/freehold-m5max-kv/90e9e9502b9419322926d261ca3cfaaa63db4655.kv
+1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=4603 hits=0 size=190.88 MiB file=~/.ds4/freehold-m5max-kv/7edc14592ff6c3a593171833bdf31e5ec52d5d71.kv
+1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=4801 hits=0 size=196.33 MiB file=~/.ds4/freehold-m5max-kv/c17843cf80a6f9b1ca92a2d128eba9caa172e386.kv
+1228 13:08:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=5603 hits=0 size=218.43 MiB file=~/.ds4/freehold-m5max-kv/29f59da1cada4798f2b804b2f47be665e5360928.kv
 1228 13:08:54 ds4-server: kv cache stored tokens=24576 trimmed=471 reason=cold key=token-text size=741.13 MiB save=73.9 ms
 1228 13:08:55 ds4-server: chat ctx=0..25047:25047 TOOLS prefill chunk 25047/25047 (100.0%) chunk=775.82 t/s avg=1406.43 t/s 17.809s
 1228 13:08:55 ds4-server: chat ctx=0..25047:25047 TOOLS prompt done 17.809s
@@ -1221,11 +1221,11 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasoning
 1228 13:09:25 ds4-server: chat ctx=28631..28776:145 gen=1 TOOLS THINKING finish=length 0.234s
 1228 13:09:28 ds4-server: live kv cache miss live=28777 prompt=3421 common=1440 vision=match reason=token-mismatch
-1228 13:09:28 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=/Users/erik/.ds4/freehold-m5max-kv/825a3a34c96110f6a38eb3491a1a6c50c5f49077.kv
+1228 13:09:28 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=~/.ds4/freehold-m5max-kv/825a3a34c96110f6a38eb3491a1a6c50c5f49077.kv
 1228 13:09:28 ds4-server: kv cache stored tokens=28777 trimmed=0 reason=evict key=token-text size=856.87 MiB save=83.6 ms
 1228 13:09:28 ds4-server: chat ctx=0..3421:3421 TOOLS prompt start
 1228 13:09:29 ds4-server: chat ctx=0..3421:3421 TOOLS prefill chunk 2048/3421 (59.9%) chunk=0.00 t/s avg=1885.77 t/s 1.086s
-1228 13:09:29 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=/Users/erik/.ds4/freehold-m5max-kv/b2844749c7264aaa2549cddff5045c3ce59b9f39.kv
+1228 13:09:29 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=~/.ds4/freehold-m5max-kv/b2844749c7264aaa2549cddff5045c3ce59b9f39.kv
 1228 13:09:29 ds4-server: kv cache stored tokens=2048 trimmed=1373 reason=cold key=token-text size=120.49 MiB save=18.7 ms
 1228 13:09:30 ds4-server: chat ctx=0..3421:3421 TOOLS prefill chunk 3421/3421 (100.0%) chunk=1579.02 t/s avg=1749.37 t/s 1.956s
 1228 13:09:30 ds4-server: chat ctx=0..3421:3421 TOOLS prompt done 1.956s
@@ -1609,8 +1609,8 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:12:18 ds4-server: qwen tool-turn visible checkpoint remembered ctx=24175..24447:272 live=26718 visible=93936
 1228 13:12:18 ds4-server: chat ctx=24175..24447:272 gen=2271 TOOLS DSML_START DSML_END finish=tool_calls 28.872s
 1228 13:12:18 ds4-server: live kv cache miss live=26718 prompt=4190 common=11 vision=match reason=token-mismatch
-1228 13:12:18 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=/Users/erik/.ds4/freehold-m5max-kv/1a59fb721603e03b79bc433d302ee0d5bc1dbb36.kv
-1228 13:12:18 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=/Users/erik/.ds4/freehold-m5max-kv/8cb25ca0c9002413eba042df280569c5cdb0a65e.kv
+1228 13:12:18 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=~/.ds4/freehold-m5max-kv/1a59fb721603e03b79bc433d302ee0d5bc1dbb36.kv
+1228 13:12:18 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=~/.ds4/freehold-m5max-kv/8cb25ca0c9002413eba042df280569c5cdb0a65e.kv
 1228 13:12:18 ds4-server: kv cache stored tokens=26718 trimmed=0 reason=evict key=thinking-visible size=800.13 MiB save=99.3 ms
 1228 13:12:18 ds4-server: chat ctx=0..4190:4190 prompt start
 1228 13:12:21 ds4-server: chat ctx=0..4190:4190 prefill chunk 4096/4190 (97.8%) chunk=0.00 t/s avg=1444.87 t/s 2.835s
@@ -1654,9 +1654,9 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:12:44 ds4-server: chat ctx=0..22764:22764 TOOLS prefill chunk 8192/22764 (36.0%) chunk=0.00 t/s avg=1392.58 t/s 5.883s
 1228 13:12:50 ds4-server: chat ctx=0..22764:22764 TOOLS prefill chunk 16384/22764 (72.0%) chunk=1455.57 t/s avg=1423.38 t/s 11.511s
 1228 13:12:54 ds4-server: chat ctx=0..22764:22764 TOOLS prefill chunk 22528/22764 (99.0%) chunk=1440.05 t/s avg=1427.89 t/s 15.777s
-1228 13:12:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=4096 hits=0 size=176.91 MiB file=/Users/erik/.ds4/freehold-m5max-kv/e137d8e39b18c28e7c1177adc124db5123b15ceb.kv
-1228 13:12:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=5650 hits=0 size=219.72 MiB file=/Users/erik/.ds4/freehold-m5max-kv/a41b0f0ea179edc1b0b9a686cd12c2f1295b372b.kv
-1228 13:12:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=23003 hits=0 size=697.79 MiB file=/Users/erik/.ds4/freehold-m5max-kv/4a94205accfc9c9006466d9b517f87f328231513.kv
+1228 13:12:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=4096 hits=0 size=176.91 MiB file=~/.ds4/freehold-m5max-kv/e137d8e39b18c28e7c1177adc124db5123b15ceb.kv
+1228 13:12:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=5650 hits=0 size=219.72 MiB file=~/.ds4/freehold-m5max-kv/a41b0f0ea179edc1b0b9a686cd12c2f1295b372b.kv
+1228 13:12:54 ds4-server: kv cache evicted reason=disk-cache-full tokens=23003 hits=0 size=697.79 MiB file=~/.ds4/freehold-m5max-kv/4a94205accfc9c9006466d9b517f87f328231513.kv
 1228 13:12:54 ds4-server: kv cache stored tokens=22528 trimmed=236 reason=cold key=token-text size=684.71 MiB save=72.9 ms
 1228 13:12:55 ds4-server: chat ctx=0..22764:22764 TOOLS prefill chunk 22764/22764 (100.0%) chunk=481.67 t/s avg=1399.39 t/s 16.267s
 1228 13:12:55 ds4-server: chat ctx=0..22764:22764 TOOLS prompt done 16.267s
@@ -1694,7 +1694,7 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:13:14 ds4-server: qwen tool-turn visible checkpoint remembered ctx=0..22764:22764 live=24259 visible=89490
 1228 13:13:14 ds4-server: chat ctx=0..22764:22764 gen=1495 TOOLS DSML_START DSML_END finish=tool_calls 35.158s
 1228 13:13:14 ds4-server: live kv cache miss live=24259 prompt=2679 common=11 vision=match reason=token-mismatch
-1228 13:13:14 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=/Users/erik/.ds4/freehold-m5max-kv/41004f328d35af1fb4ae15e76b1b62b22dfb8e49.kv
+1228 13:13:14 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=~/.ds4/freehold-m5max-kv/41004f328d35af1fb4ae15e76b1b62b22dfb8e49.kv
 1228 13:13:14 ds4-server: kv cache stored tokens=24259 trimmed=0 reason=evict key=thinking-visible size=732.39 MiB save=75.9 ms
 1228 13:13:14 ds4-server: chat ctx=0..2679:2679 prompt start
 1228 13:13:15 ds4-server: chat ctx=0..2679:2679 prefill chunk 2048/2679 (76.4%) chunk=0.00 t/s avg=1417.72 t/s 1.445s
@@ -1756,9 +1756,9 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:13:51 ds4-server: chat ctx=0..22739:22739 TOOLS prefill chunk 8192/22739 (36.0%) chunk=0.00 t/s avg=1352.37 t/s 6.058s
 1228 13:13:56 ds4-server: chat ctx=0..22739:22739 TOOLS prefill chunk 16384/22739 (72.1%) chunk=1461.06 t/s avg=1404.61 t/s 11.664s
 1228 13:14:00 ds4-server: chat ctx=0..22739:22739 TOOLS prefill chunk 22528/22739 (99.1%) chunk=1415.79 t/s avg=1407.64 t/s 16.004s
-1228 13:14:01 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=/Users/erik/.ds4/freehold-m5max-kv/095de529d42a29a8b6e99a18780f457cf37ed7eb.kv
-1228 13:14:01 ds4-server: kv cache evicted reason=disk-cache-full tokens=5060 hits=0 size=203.47 MiB file=/Users/erik/.ds4/freehold-m5max-kv/0788e4ef54b396a8c7570981ad62fdb338eb59a1.kv
-1228 13:14:01 ds4-server: kv cache evicted reason=disk-cache-full tokens=23426 hits=0 size=709.45 MiB file=/Users/erik/.ds4/freehold-m5max-kv/10c2423b29590ee9268e183f0c3cb6a948164ee7.kv
+1228 13:14:01 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=~/.ds4/freehold-m5max-kv/095de529d42a29a8b6e99a18780f457cf37ed7eb.kv
+1228 13:14:01 ds4-server: kv cache evicted reason=disk-cache-full tokens=5060 hits=0 size=203.47 MiB file=~/.ds4/freehold-m5max-kv/0788e4ef54b396a8c7570981ad62fdb338eb59a1.kv
+1228 13:14:01 ds4-server: kv cache evicted reason=disk-cache-full tokens=23426 hits=0 size=709.45 MiB file=~/.ds4/freehold-m5max-kv/10c2423b29590ee9268e183f0c3cb6a948164ee7.kv
 1228 13:14:01 ds4-server: kv cache stored tokens=22528 trimmed=211 reason=cold key=token-text size=684.71 MiB save=85.0 ms
 1228 13:14:01 ds4-server: chat ctx=0..22739:22739 TOOLS prefill chunk 22739/22739 (100.0%) chunk=521.31 t/s avg=1385.78 t/s 16.409s
 1228 13:14:01 ds4-server: chat ctx=0..22739:22739 TOOLS prompt done 16.409s
@@ -1816,7 +1816,7 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:14:28 ds4-server: qwen tool-turn visible checkpoint remembered ctx=23785..24530:745 live=25672 visible=97564
 1228 13:14:28 ds4-server: chat ctx=23785..24530:745 gen=1142 TOOLS DSML_START DSML_END finish=tool_calls 13.248s
 1228 13:14:28 ds4-server: live kv cache miss live=25672 prompt=3008 common=11 vision=match reason=token-mismatch
-1228 13:14:28 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=/Users/erik/.ds4/freehold-m5max-kv/d2de3822ce4f2ea509ee926c075ea9f94efdc6c6.kv
+1228 13:14:28 ds4-server: kv cache evicted reason=disk-cache-full tokens=22528 hits=0 size=684.71 MiB file=~/.ds4/freehold-m5max-kv/d2de3822ce4f2ea509ee926c075ea9f94efdc6c6.kv
 1228 13:14:28 ds4-server: kv cache stored tokens=25672 trimmed=0 reason=evict key=thinking-visible size=771.32 MiB save=90.8 ms
 1228 13:14:28 ds4-server: chat ctx=0..3008:3008 prompt start
 1228 13:14:29 ds4-server: chat ctx=0..3008:3008 prefill chunk 2048/3008 (68.1%) chunk=0.00 t/s avg=1406.73 t/s 1.456s
@@ -1889,9 +1889,9 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:15:11 ds4-server: chat ctx=0..24638:24638 TOOLS prefill chunk 8192/24638 (33.2%) chunk=0.00 t/s avg=1337.23 t/s 6.126s
 1228 13:15:17 ds4-server: chat ctx=0..24638:24638 TOOLS prefill chunk 16384/24638 (66.5%) chunk=1467.19 t/s avg=1399.20 t/s 11.710s
 1228 13:15:22 ds4-server: chat ctx=0..24638:24638 TOOLS prefill chunk 24576/24638 (99.7%) chunk=1482.05 t/s avg=1425.77 t/s 17.237s
-1228 13:15:22 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=/Users/erik/.ds4/freehold-m5max-kv/a6649acdb331bda5d49e36a2381ab4c862284773.kv
-1228 13:15:22 ds4-server: kv cache evicted reason=disk-cache-full tokens=5927 hits=0 size=227.35 MiB file=/Users/erik/.ds4/freehold-m5max-kv/d05caeb6d9459c27642b3e3ff14bf508b6ffa4ef.kv
-1228 13:15:22 ds4-server: kv cache evicted reason=disk-cache-full tokens=23754 hits=0 size=718.47 MiB file=/Users/erik/.ds4/freehold-m5max-kv/03f50f927db68e0914fdd35b3eb82aa6ac9a27eb.kv
+1228 13:15:22 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=~/.ds4/freehold-m5max-kv/a6649acdb331bda5d49e36a2381ab4c862284773.kv
+1228 13:15:22 ds4-server: kv cache evicted reason=disk-cache-full tokens=5927 hits=0 size=227.35 MiB file=~/.ds4/freehold-m5max-kv/d05caeb6d9459c27642b3e3ff14bf508b6ffa4ef.kv
+1228 13:15:22 ds4-server: kv cache evicted reason=disk-cache-full tokens=23754 hits=0 size=718.47 MiB file=~/.ds4/freehold-m5max-kv/03f50f927db68e0914fdd35b3eb82aa6ac9a27eb.kv
 1228 13:15:22 ds4-server: kv cache stored tokens=24576 trimmed=62 reason=cold key=token-text size=741.13 MiB save=80.2 ms
 1228 13:15:22 ds4-server: chat ctx=0..24638:24638 TOOLS prefill chunk 24638/24638 (100.0%) chunk=188.27 t/s avg=1402.57 t/s 17.566s
 1228 13:15:22 ds4-server: chat ctx=0..24638:24638 TOOLS prompt done 17.566s
@@ -1919,7 +1919,7 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:15:35 ds4-server: qwen tool-turn visible checkpoint remembered ctx=0..24638:24638 live=25632 visible=97865
 1228 13:15:35 ds4-server: chat ctx=0..24638:24638 gen=994 TOOLS DSML_START DSML_END finish=tool_calls 30.180s
 1228 13:15:35 ds4-server: live kv cache miss live=25632 prompt=3223 common=11 vision=match reason=token-mismatch
-1228 13:15:35 ds4-server: kv cache evicted reason=disk-cache-full tokens=24259 hits=0 size=732.39 MiB file=/Users/erik/.ds4/freehold-m5max-kv/53b33892785314cb806e009a288af501f78324f4.kv
+1228 13:15:35 ds4-server: kv cache evicted reason=disk-cache-full tokens=24259 hits=0 size=732.39 MiB file=~/.ds4/freehold-m5max-kv/53b33892785314cb806e009a288af501f78324f4.kv
 1228 13:15:35 ds4-server: kv cache stored tokens=25632 trimmed=0 reason=evict key=thinking-visible size=770.22 MiB save=75.5 ms
 1228 13:15:35 ds4-server: chat ctx=0..3223:3223 prompt start
 1228 13:15:37 ds4-server: chat ctx=0..3223:3223 prefill chunk 2048/3223 (63.5%) chunk=0.00 t/s avg=1406.82 t/s 1.456s
@@ -1998,9 +1998,9 @@ ds4-server: thinking not closed, ignoring incomplete Qwen tool calls in reasonin
 1228 13:16:21 ds4-server: chat ctx=0..24616:24616 TOOLS prefill chunk 8192/24616 (33.3%) chunk=0.00 t/s avg=1358.18 t/s 6.032s
 1228 13:16:27 ds4-server: chat ctx=0..24616:24616 TOOLS prefill chunk 16384/24616 (66.6%) chunk=1476.82 t/s avg=1415.02 t/s 11.579s
 1228 13:16:32 ds4-server: chat ctx=0..24616:24616 TOOLS prefill chunk 24576/24616 (99.8%) chunk=1443.04 t/s avg=1424.24 t/s 17.256s
-1228 13:16:32 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=/Users/erik/.ds4/freehold-m5max-kv/816c6d63222649f44207bc4b883eea610da33374.kv
-1228 13:16:32 ds4-server: kv cache evicted reason=disk-cache-full tokens=6425 hits=0 size=241.07 MiB file=/Users/erik/.ds4/freehold-m5max-kv/4f82096117aaba9dac745fe6626de45f7d76b0a8.kv
-1228 13:16:33 ds4-server: kv cache evicted reason=disk-cache-full tokens=24576 hits=0 size=741.13 MiB file=/Users/erik/.ds4/freehold-m5max-kv/f6cbe037b3b823fce50de86518b79fd2079b0d87.kv
+1228 13:16:32 ds4-server: kv cache evicted reason=disk-cache-full tokens=2048 hits=0 size=120.49 MiB file=~/.ds4/freehold-m5max-kv/816c6d63222649f44207bc4b883eea610da33374.kv
+1228 13:16:32 ds4-server: kv cache evicted reason=disk-cache-full tokens=6425 hits=0 size=241.07 MiB file=~/.ds4/freehold-m5max-kv/4f82096117aaba9dac745fe6626de45f7d76b0a8.kv
+1228 13:16:33 ds4-server: kv cache evicted reason=disk-cache-full tokens=24576 hits=0 size=741.13 MiB file=~/.ds4/freehold-m5max-kv/f6cbe037b3b823fce50de86518b79fd2079b0d87.kv
 1228 13:16:33 ds4-server: kv cache stored tokens=24576 trimmed=40 reason=cold key=token-text size=741.13 MiB save=83.6 ms
 1228 13:16:33 ds4-server: chat ctx=0..24616:24616 TOOLS prefill chunk 24616/24616 (100.0%) chunk=117.73 t/s avg=1399.01 t/s 17.595s
 1228 13:16:33 ds4-server: chat ctx=0..24616:24616 TOOLS prompt done 17.595s
@@ -2049,7 +2049,7 @@ ls changelog | tail -20
 10
 1228 13:16:53 ds4-server: chat ctx=0..24616:24616 gen=1581 TOOLS DSML_START finish=length 38.249s
 1228 13:16:59 ds4-server: live kv cache miss live=26197 prompt=1859 common=1440 vision=match reason=token-mismatch
-1228 13:16:59 ds4-server: kv cache evicted reason=disk-cache-full tokens=24576 hits=0 size=741.13 MiB file=/Users/erik/.ds4/freehold-m5max-kv/b1bb72866d94dbe41a9182e71260f41cf6ffc8c8.kv
+1228 13:16:59 ds4-server: kv cache evicted reason=disk-cache-full tokens=24576 hits=0 size=741.13 MiB file=~/.ds4/freehold-m5max-kv/b1bb72866d94dbe41a9182e71260f41cf6ffc8c8.kv
 1228 13:16:59 ds4-server: kv cache stored tokens=26197 trimmed=0 reason=evict key=token-text size=785.79 MiB save=107.9 ms
 1228 13:16:59 ds4-server: chat ctx=0..1859:1859 TOOLS prompt start
 1228 13:17:00 ds4-server: chat ctx=0..1859:1859 TOOLS prefill chunk 1859/1859 (100.0%) chunk=0.00 t/s avg=1816.06 t/s 1.024s

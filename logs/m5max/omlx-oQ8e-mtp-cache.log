@@ -1,7 +1,7 @@
 [transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
-2026-12-28 11:52:50,795 - omlx.settings - INFO - Saved settings to /Users/erik/.omlx/settings.json
-2026-12-28 11:52:50,796 - omlx.cli - INFO - CLI flag changed a saved setting, it also applies to future runs: model.model_dirs: ['/Users/erik/.omlx/serve/oQ4e'] -> ['/Users/erik/.omlx/serve/oQ8e']
-2026-12-28 11:52:50,796 - omlx.cli - INFO - CLI flag changed a saved setting, it also applies to future runs: model.model_dir: '/Users/erik/.omlx/serve/oQ4e' -> '/Users/erik/.omlx/serve/oQ8e'
+2026-12-28 11:52:50,795 - omlx.settings - INFO - Saved settings to ~/.omlx/settings.json
+2026-12-28 11:52:50,796 - omlx.cli - INFO - CLI flag changed a saved setting, it also applies to future runs: model.model_dirs: ['~/.omlx/serve/oQ4e'] -> ['~/.omlx/serve/oQ8e']
+2026-12-28 11:52:50,796 - omlx.cli - INFO - CLI flag changed a saved setting, it also applies to future runs: model.model_dir: '~/.omlx/serve/oQ4e' -> '~/.omlx/serve/oQ8e'
 INFO:     Uvicorn running on http://127.0.0.1:18080 (Press CTRL+C to quit)
 2026-12-28 11:52:54,346 - omlx.scheduler - INFO - ChunkedKVCache patch: methods already present upstream, skipped: size
 2026-12-28 11:53:00,642 - omlx.server - INFO - CORS origins: ['*']
@@ -9,7 +9,7 @@ INFO:     Uvicorn running on http://127.0.0.1:18080 (Press CTRL+C to quit)
 2026-12-28 11:53:00,672 - omlx.model_discovery - INFO - qwen4_moe detected as mlx-vlm native text model
 2026-12-28 11:53:00,722 - omlx.model_discovery - INFO - Discovered model: Qwen4-35B-A3B-oQ8e-mtp (type: vlm, engine: vlm, size: 60.68GB, text-only: 59.81GB)
 2026-12-28 11:53:00,728 - omlx.engine_pool - INFO - Discovered 1 models
-2026-12-28 11:53:00,732 - omlx.server_metrics - INFO - Loaded all-time stats from /Users/erik/.omlx/stats.json
+2026-12-28 11:53:00,732 - omlx.server_metrics - INFO - Loaded all-time stats from ~/.omlx/stats.json
 2026-12-28 11:53:00,746 - omlx.server - INFO - Server initialized with 1 models
 2026-12-28 11:53:00,746 - omlx.server - INFO - Default model: Qwen4-35B-A3B-oQ8e-mtp
 2026-12-28 11:53:00,746 - omlx.server - INFO - Memory guard tier: custom (guard on)
@@ -26,19 +26,19 @@ INFO:     Application startup complete.
 2026-12-28 11:53:03,147 - omlx.engine_pool - INFO - Loading model: Qwen4-35B-A3B-oQ8e-mtp
 2026-12-28 11:53:03,151 - omlx.utils.model_loading - INFO - M5 sorted gather_qmm reroute installed (issue #2267)
 2026-12-28 11:53:03,221 - omlx.patches.mlx_vlm_qwen4_exp_compat - INFO - Qwen4-Exp mlx-vlm compatibility patch applied
-2026-12-28 11:53:03,221 - omlx.utils.model_loading - INFO - Qwen4-Exp mlx-vlm compatibility patch applied for /Users/erik/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp
+2026-12-28 11:53:03,221 - omlx.utils.model_loading - INFO - Qwen4-Exp mlx-vlm compatibility patch applied for ~/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp
 2026-12-28 11:53:03,248 - omlx.patches.mlx_lm_mtp.qwen35_model - INFO - Qwen3.5/3.6 MTP model patch applied (PR 990)
 2026-12-28 11:53:03,253 - omlx.patches.mlx_lm_mtp.nemotron_h_chain - INFO - nemotron_h MTP chain patch applied (depth-k drafting, sequential fused verify, replay-free rollback)
 2026-12-28 11:53:03,253 - omlx.patches.qwen35_verify_qmm - INFO - MTP verify qmm patch applied (rows 2..6 split-K, 7..8 sg8, 9..24 mma; NAX: skinny 9..48)
-2026-12-28 11:53:03,254 - omlx.patches.mlx_vlm_qwen4_exp_compat - INFO - Qwen4-Exp PLE mode for /Users/erik/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp: resident
-2026-12-28 11:53:03,254 - omlx.patches.mlx_vlm_qwen4_exp_compat - INFO - Qwen4-Exp Lightning MTP enabled for /Users/erik/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp (checkpoint layout: mtp.)
+2026-12-28 11:53:03,254 - omlx.patches.mlx_vlm_qwen4_exp_compat - INFO - Qwen4-Exp PLE mode for ~/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp: resident
+2026-12-28 11:53:03,254 - omlx.patches.mlx_vlm_qwen4_exp_compat - INFO - Qwen4-Exp Lightning MTP enabled for ~/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp (checkpoint layout: mtp.)
 2026-12-28 11:53:03,273 - omlx.engine.vlm - INFO - qwen4_moe pre-quantization sanitize active for Qwen4-35B-A3B-oQ8e-mtp
 2026-12-28 11:53:03,420 - mlx_vlm.models.qwen4_exp.qwen4_exp - INFO - Skipped Qwen4-Exp exact hybrid projections while Lightning MTP target verification is enabled
 2026-12-28 11:53:03,420 - mlx_vlm.models.qwen4_exp.qwen4_exp - INFO - Enabled Qwen4-Exp hyper-connection optimizations: 0 exact hybrid projection pairs, 84 compiled decode paths
-2026-12-28 11:53:03,435 - omlx.patches.trusted_remote_code - INFO - Loading sha256-pinned code from /Users/erik/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp
+2026-12-28 11:53:03,435 - omlx.patches.trusted_remote_code - INFO - Loading sha256-pinned code from ~/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp
 [transformers] You are using a model of type `qwen4_moe` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
 2026-12-28 11:53:17,563 - omlx.patches.qwen35_moe_gate_up - INFO - MoE gate+up fusion applied: 41 layers
-2026-12-28 11:53:17,572 - omlx.engine.vlm - INFO - Vision feature cache enabled (SSD: /Users/erik/.omlx/cache/vision_features)
+2026-12-28 11:53:17,572 - omlx.engine.vlm - INFO - Vision feature cache enabled (SSD: ~/.omlx/cache/vision_features)
 2026-12-28 11:53:18,093 - omlx.scheduler - INFO - Loaded 1 additional EOS token(s) from generation_config.json: {248044}
 2026-12-28 11:53:18,094 - omlx.scheduler - INFO - Paged cache block_size=256 set to 8192 for the model's cache layers
 2026-12-28 11:53:18,105 - omlx.scheduler - INFO - Decode KV cache materialization interval set to 256 row steps
@@ -46,12 +46,12 @@ INFO:     Application startup complete.
 2026-12-28 11:53:18,124 - omlx.memory_monitor - INFO - Model info set: 40 layers (10 KVCache), 2 KV heads, 16 Q heads, 256 head_dim. Estimated memory per 64-token block: 1.42 MB, KV override 22.73 KB/tok
 2026-12-28 11:53:18,124 - omlx.scheduler - INFO - paged SSD-only mode: max_blocks=100000, block_size=8192 tokens
 2026-12-28 11:53:18,124 - omlx.cache.paged_cache - INFO - PagedCacheManager initialized: block_size=8192, initial_blocks=256, max_blocks=100000, max_tokens=819200000
-2026-12-28 11:53:18,125 - omlx.cache.paged_ssd_cache - INFO - Scanning SSD cache directory: /Users/erik/.omlx/cache
+2026-12-28 11:53:18,125 - omlx.cache.paged_ssd_cache - INFO - Scanning SSD cache directory: ~/.omlx/cache
 2026-12-28 11:53:18,544 - omlx.cache.paged_ssd_cache - INFO - SSD cache scan complete: scanned=115, indexed=0, errors=0, total_size=20.98 GB, gdn_sidecars=115, skipped_incompatible=115 blocks (14.07 GB), gdn_size=6.91 GB
-2026-12-28 11:53:18,544 - omlx.cache.paged_ssd_cache - INFO - PagedSSDCacheManager initialized: dir=/Users/erik/.omlx/cache, max_size=100.00 GB, hot_cache=16.00 GB, auto_size=False, existing_files=0, disk_free=1175.69 GB, cache_used=20.98 GB, incompatible_files=115
+2026-12-28 11:53:18,544 - omlx.cache.paged_ssd_cache - INFO - PagedSSDCacheManager initialized: dir=~/.omlx/cache, max_size=100.00 GB, hot_cache=16.00 GB, auto_size=False, existing_files=0, disk_free=1175.69 GB, cache_used=20.98 GB, incompatible_files=115
 2026-12-28 11:53:18,545 - omlx.cache.paged_cache - INFO - paged SSD cache manager connected to PagedCacheManager
-2026-12-28 11:53:18,545 - omlx.scheduler - INFO - paged SSD cache enabled: cache_dir=/Users/erik/.omlx/cache, max_size=100.00 GB, block_size=8192 tokens
-2026-12-28 11:53:18,545 - omlx.scheduler - INFO - paged SSD cache enabled: /Users/erik/.omlx/cache, block_size=8192, max_blocks=100000
+2026-12-28 11:53:18,545 - omlx.scheduler - INFO - paged SSD cache enabled: cache_dir=~/.omlx/cache, max_size=100.00 GB, block_size=8192 tokens
+2026-12-28 11:53:18,545 - omlx.scheduler - INFO - paged SSD cache enabled: ~/.omlx/cache, block_size=8192, max_blocks=100000
 2026-12-28 11:53:18,548 - omlx.engine_core - INFO - Engine started
 2026-12-28 11:53:18,554 - omlx.patches.sdpa256_attention - INFO - sdpa256 attention patch applied (head_dim=256 prefill, kv_len>=8192, always force bounded for qualifying calls (#2025))
 2026-12-28 11:53:18,554 - omlx.patches.qwen35_fa256_attention - INFO - Qwen FA-256 steel patch skipped: NAX GPU, MLX native fused SDPA is faster
@@ -68,7 +68,7 @@ INFO:     Application startup complete.
 2026-12-28 11:53:18,858 - omlx.patches.qwen35_padded_row_attention - INFO - qwen3_5 padded-row attention patch applied
 2026-12-28 11:53:18,858 - omlx.patches.qwen35_deferred_realign - INFO - qwen3_5 deferred ragged-rollback realignment patch applied
 2026-12-28 11:53:18,868 - omlx.cache.paged_ssd_cache - INFO - PagedSSDCacheManager updated layer cache signature (40 layers, 2 unique types, turboquant_kv_bits=None, cachelist_subtypes=no, numerics=gdn-qk-norm-2)
-2026-12-28 11:53:18,868 - omlx.engine.vlm - INFO - VLMBatchedEngine loaded: /Users/erik/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp
+2026-12-28 11:53:18,868 - omlx.engine.vlm - INFO - VLMBatchedEngine loaded: ~/.omlx/serve/oQ8e/Qwen4-35B-A3B-oQ8e-mtp
 2026-12-28 11:53:18,870 - omlx.engine_pool - INFO - Loaded model: Qwen4-35B-A3B-oQ8e-mtp (actual: 58.16GB, local estimate: 60.68GB, full model: 60.68GB, total: 60.68GB)
 2026-12-28 11:53:18,926 - omlx.scheduler - INFO - Enabled boundary cache snapshots for stateful non-sliceable cache layers
 2026-12-28 11:53:25,386 - omlx.scheduler - INFO - Reserved QSA indexer capacity for 1869 tokens across 10 caches

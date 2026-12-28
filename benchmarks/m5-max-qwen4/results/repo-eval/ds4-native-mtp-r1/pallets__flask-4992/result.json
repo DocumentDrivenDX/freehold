@@ -21,21 +21,21 @@
     "errors": 0,
     "skipped": 0,
     "command": [
-      "/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/envs/pallets__flask-4992/bin/python",
+      "<freehold>/benchmarks/repo-eval/envs/pallets__flask-4992/bin/python",
       "-m",
       "pytest",
       "-q",
       "--tb=short",
-      "--junitxml=/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r1/pallets__flask-4992/agent-final.xml",
+      "--junitxml=<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r1/pallets__flask-4992/agent-final.xml",
       "tests/test_config.py"
     ]
   },
   "resolved": false,
   "events": 0,
   "command": [
-    "/Users/erik/orca/workspaces/freehold/dottyback/ds4/ds4-agent",
+    "<freehold>/ds4/ds4-agent",
     "-m",
-    "/Users/erik/orca/workspaces/freehold/dottyback/ds4/gguf/Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf",
+    "<freehold>/ds4/gguf/Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf",
     "--metal",
     "--ctx",
     "32768",
@@ -52,11 +52,11 @@
     "8192",
     "--non-interactive",
     "--chdir",
-    "/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pallets__flask-4992",
+    "<freehold>/benchmarks/repo-eval/repos/pallets__flask-4992",
     "--prompt-file",
-    "/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r1/pallets__flask-4992/prompt.txt",
+    "<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r1/pallets__flask-4992/prompt.txt",
     "--trace",
-    "/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r1/pallets__flask-4992/trace.log",
+    "<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r1/pallets__flask-4992/trace.log",
     "--mtp-timing"
   ]
 }
