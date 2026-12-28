@@ -1,0 +1,92 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PIN=$ROOT/benchmarks/omlx-model.json
+BASE=${FREEHOLD_OMLX_BASE:-$ROOT/.cache/omlx}
+MODELS=${FREEHOLD_OMLX_MODELS:-$HOME/.omlx/models}
+
+pin() {
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); [d:=d[k] for k in sys.argv[2].split(".")]; print(d)' "$PIN" "$1"
+}
+
+usage() {
+    cat <<'EOT'
+Usage: serve-omlx.sh [--detach | --stop | --status]
+
+Serve Qwen4-35B-A3B oQ4e with MTP through oMLX on 127.0.0.1:18080 (OpenAI
+API, key freehold-local). Settings and pins: benchmarks/omlx-model.json.
+oMLX state lives in .cache/omlx, not ~/.omlx. Install first: ops/omlx-setup.sh.
+
+  (none)     run in the foreground
+  --detach   start in the background and wait until it answers
+  --stop     stop the server this script started
+  --status   print whether it answers
+EOT
+}
+
+PIDFILE=$BASE/omlx.pid
+HOST=$(pin server.host)
+PORT=$(pin server.port)
+KEY=${FREEHOLD_OMLX_API_KEY:-$(pin server.api_key)}
+URL=http://$HOST:$PORT/v1/models
+
+answers() {
+    curl -sf -H "Authorization: Bearer $KEY" "$URL" >/dev/null 2>&1
+}
+
+case "${1-}" in
+    -h|--help) usage; exit 0 ;;
+    --status)
+        if answers; then echo "oMLX answers on $HOST:$PORT"; exit 0; fi
+        echo "oMLX is not running on $HOST:$PORT"; exit 1
+        ;;
+    --stop)
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            kill "$(cat "$PIDFILE")"
+            while kill -0 "$(cat "$PIDFILE")" 2>/dev/null; do sleep 1; done
+            echo "stopped"
+        else
+            echo "no server started by this script is running"
+        fi
+        exit 0
+        ;;
+    ''|--detach) ;;
+    *) usage >&2; exit 2 ;;
+esac
+MODE=${1-}
+
+[ "$(uname -s)" = Darwin ] || { echo "serve-omlx: oMLX needs macOS on Apple silicon." >&2; exit 1; }
+command -v omlx >/dev/null 2>&1 || { echo "serve-omlx: omlx is not installed. Run ops/omlx-setup.sh." >&2; exit 1; }
+NAME=$(pin model.served_id)
+[ -f "$MODELS/$NAME/config.json" ] || { echo "serve-omlx: model missing in $MODELS/$NAME. Run ops/omlx-setup.sh." >&2; exit 1; }
+if answers; then
+    echo "serve-omlx: something already answers on $HOST:$PORT; not starting another." >&2
+    exit 1
+fi
+
+CACHE_DIR=${FREEHOLD_OMLX_CACHE_DIR:-$BASE/cache.noindex}
+mkdir -p "$BASE/serve" "$CACHE_DIR"
+tmutil addexclusion "$CACHE_DIR" >/dev/null 2>&1 || echo "serve-omlx: could not exclude $CACHE_DIR from Time Machine" >&2
+ln -sfn "$MODELS/$NAME" "$BASE/serve/$NAME"
+python3 "$ROOT/ops/omlx-config.py" model-settings "$BASE"
+
+set -- --model-dir "$BASE/serve" --host "$HOST" --port "$PORT" --api-key "$KEY" \
+    --memory-guard-gb "${FREEHOLD_OMLX_GUARD_GB:-$(pin server.memory_guard_gb)}" \
+    --max-concurrent-requests "${FREEHOLD_OMLX_MAX_CONCURRENT:-$(pin server.max_concurrent_requests)}" \
+    --paged-ssd-cache-dir "$CACHE_DIR" --paged-ssd-cache-max-size "${FREEHOLD_OMLX_SSD_CACHE:-$(pin server.ssd_cache)}" \
+    --hot-cache-max-size "${FREEHOLD_OMLX_HOT_CACHE:-$(pin server.hot_cache)}"
+[ "${FREEHOLD_OMLX_WRITE_THROUGH:-1}" = 1 ] && set -- "$@" --hot-cache-write-through
+export OMLX_BASE_PATH=$BASE
+
+if [ "$MODE" = --detach ]; then
+    LOG=$BASE/server.log
+    nohup omlx serve "$@" > "$LOG" 2>&1 < /dev/null &
+    echo $! > "$PIDFILE"
+    until answers; do
+        kill -0 "$(cat "$PIDFILE")" 2>/dev/null || { echo "serve-omlx: server exited; see $LOG" >&2; exit 1; }
+        sleep 1
+    done
+    echo "oMLX up on $HOST:$PORT (pid $(cat "$PIDFILE"), log $LOG)"
+else
+    exec omlx serve "$@"
+fi

@@ -1,0 +1,32 @@
+[
+  {
+    "context_target": 32768,
+    "prompt_tokens": 32020,
+    "cached_tokens": 32015,
+    "ttft_s": 0.36,
+    "decode_tps": 129.6,
+    "disk_read_mb_s_peak": 932.8,
+    "label": "warm-ssd-after-restart",
+    "request": 1
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 127122,
+    "cached_tokens": 127117,
+    "ttft_s": 1.08,
+    "decode_tps": 120.7,
+    "disk_read_mb_s_peak": 3001.2,
+    "label": "warm-ssd-after-restart",
+    "request": 1
+  },
+  {
+    "context_target": 253000,
+    "prompt_tokens": 244985,
+    "cached_tokens": 244980,
+    "ttft_s": 2.53,
+    "decode_tps": 112.7,
+    "disk_read_mb_s_peak": 5466.9,
+    "label": "warm-ssd-after-restart",
+    "request": 1
+  }
+]

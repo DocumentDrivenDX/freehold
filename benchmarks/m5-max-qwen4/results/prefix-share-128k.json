@@ -1,0 +1,30 @@
+{
+ "sequential_shared_prefix": [
+  {
+   "suffix": "Question A: who is the m",
+   "prompt_tokens": 127131,
+   "cached_tokens": 0,
+   "ttft_s": 25.82
+  },
+  {
+   "suffix": "Question B: where does t",
+   "prompt_tokens": 127131,
+   "cached_tokens": 122880,
+   "ttft_s": 2.1
+  }
+ ],
+ "concurrent_shared_prefix": [
+  {
+   "suffix": "Concurrent question 0",
+   "prompt_tokens": 127127,
+   "cached_tokens": 0,
+   "ttft_s": 29.06
+  },
+  {
+   "suffix": "Concurrent question 1",
+   "prompt_tokens": 127127,
+   "cached_tokens": 122880,
+   "ttft_s": 28.78
+  }
+ ]
+}

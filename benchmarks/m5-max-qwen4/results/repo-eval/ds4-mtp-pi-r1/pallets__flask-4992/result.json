@@ -1,0 +1,43 @@
+{
+  "label": "ds4-mtp-pi-r1",
+  "instance_id": "pallets__flask-4992",
+  "seconds": 181.4,
+  "agent_returncode": 0,
+  "stop_reason": "completed",
+  "source_files": [],
+  "all_modified_files": [],
+  "grading": {
+    "returncode": 1,
+    "seconds": 0.6212357499999825,
+    "tests": 19,
+    "failed": 1,
+    "errors": 0,
+    "skipped": 0,
+    "command": [
+      "<freehold>/benchmarks/repo-eval/envs/pallets__flask-4992/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "--tb=short",
+      "--junitxml=<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-mtp-pi-r1/pallets__flask-4992/agent-final.xml",
+      "tests/test_config.py"
+    ]
+  },
+  "resolved": false,
+  "events": 13750,
+  "command": [
+    "pi",
+    "-p",
+    "--model",
+    "local/qwen4-35b-a3b-reasoner",
+    "--thinking",
+    "high",
+    "--no-session",
+    "--no-extensions",
+    "--no-skills",
+    "--no-context-files",
+    "--no-mcp",
+    "--mode",
+    "json"
+  ]
+}

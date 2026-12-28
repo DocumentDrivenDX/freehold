@@ -1,0 +1,42 @@
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903faf..9bf79f1e1 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -676,6 +676,7 @@ class AssertionRewriter(ast.NodeVisitor):
+                 expect_docstring
+                 and isinstance(item, ast.Expr)
+                 and isinstance(item.value, ast.Constant)
++                and isinstance(item.value.value, str)
+             ):
+                 doc = item.value.value
+                 if self.is_rewrite_disabled(doc):
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d01803204..62e616082 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -141,6 +141,25 @@ class TestAssertionRewrite:
+         assert isinstance(m.body[1], ast.Assert)
+         assert m.body[1].msg is None
+ 
++    def test_first_expression_number_is_not_a_docstring(self) -> None:
++        # Regression test for #11143: a module whose first expression is a
++        # number was mistaken as having a docstring, raising a TypeError.
++        m = rewrite("1\nassert 14")
++        assert isinstance(m.body[0], ast.Import)
++        # The assert got rewritten (into an if/raise construct), so no
++        # ast.Assert remains.
++        assert not any(
++            isinstance(node, ast.Assert) for node in ast.walk(m)
++        )
++
++    def test_collect_module_starting_with_number(
++        self, pytester: Pytester
++    ) -> None:
++        # Regression test for #11143.
++        pytester.makepyfile("1\n\ndef test_foo():\n    assert 1 == 1\n")
++        result = pytester.runpytest()
++        result.assert_outcomes(passed=1)
++
+     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+         contents = {
+             "conftest.py": "pytest_plugins = 'plugin'; import plugin",

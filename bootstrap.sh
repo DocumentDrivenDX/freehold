@@ -9,7 +9,7 @@ PATCH=$ROOT/benchmarks/dwarfstar-glm-tool-types.patch
 
 usage() {
     cat <<'EOF'
-Usage: ./bootstrap.sh [--with-qwen] [--with-glm]
+Usage: ./bootstrap.sh [--with-qwen] [--with-glm] [--with-omlx]
 
 Clone antirez/ds4 at the commit in benchmarks/m5-comparison.json, apply
 benchmarks/dwarfstar-glm-tool-types.patch, build the host backend, and
@@ -23,6 +23,8 @@ DGX Spark. ROCM_ARCH=gfx942 overrides the gfx1151 ROCm default.
 
   --with-qwen   Download Qwen3.8-Flash-Next Q4K (about 177 GB) into ds4/gguf/
                 and verify its published SHA-256.
+  --with-omlx   macOS: install oMLX 0.8.9 and download the pinned Qwen4-35B-A3B oQ4e
+                MTP build (32.8 GiB, the macOS default engine); see ops/omlx-setup.sh.
   --with-glm    Download the GLM-5.3-Flash Q2 baseline (about 97 GB) and
                 verify its published SHA-256.
 
@@ -39,16 +41,21 @@ Client catalogs are separate:
   FREEHOLD_GATEWAY_URL=http://<host>:4000/v1 \
     .venv/bin/python ops/install-gateway-model.py
 
-Those edit the current user's Pi, OpenCode, and Omnigent configs.
+Those edit the current user's Pi, OpenCode, and Omnigent configs. On macOS the
+local catalog entry is the oMLX server on 127.0.0.1:18080 with a 262144-token
+window, 32768 output tokens, compaction and timeouts matching
+benchmarks/omlx-model.json; FREEHOLD_ENGINE=ds4 writes the DwarfStar entry.
 EOF
 }
 
 WITH_QWEN=0
 WITH_GLM=0
+WITH_OMLX=0
 for arg in "$@"; do
     case "$arg" in
         --with-qwen) WITH_QWEN=1 ;;
         --with-glm) WITH_GLM=1 ;;
+        --with-omlx) WITH_OMLX=1 ;;
         -h|--help) usage; exit 0 ;;
         *)
             printf 'bootstrap: unknown argument: %s\n' "$arg" >&2
@@ -145,6 +152,10 @@ if [ "$WITH_QWEN" -eq 1 ]; then
 fi
 if [ "$WITH_GLM" -eq 1 ]; then
     run_model_gate benchmarks/model.json
+fi
+
+if [ "$WITH_OMLX" -eq 1 ]; then
+    sh "$ROOT/ops/omlx-setup.sh"
 fi
 
 echo "Bootstrap complete. Start the server with ./serve.sh"

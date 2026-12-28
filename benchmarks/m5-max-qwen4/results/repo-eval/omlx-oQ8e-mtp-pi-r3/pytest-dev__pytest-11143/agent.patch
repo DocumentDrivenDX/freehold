@@ -1,0 +1,53 @@
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903faf..551d914b1 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -676,6 +676,7 @@ class AssertionRewriter(ast.NodeVisitor):
+                 expect_docstring
+                 and isinstance(item, ast.Expr)
+                 and isinstance(item.value, ast.Constant)
++                and isinstance(item.value.value, str)
+             ):
+                 doc = item.value.value
+                 if self.is_rewrite_disabled(doc):
+@@ -743,7 +744,7 @@ class AssertionRewriter(ast.NodeVisitor):
+ 
+     @staticmethod
+     def is_rewrite_disabled(docstring: str) -> bool:
+-        return "PYTEST_DONT_REWRITE" in docstring
++        return isinstance(docstring, str) and "PYTEST_DONT_REWRITE" in docstring
+ 
+     def variable(self) -> str:
+         """Get a new variable."""
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d01803204..78b55f814 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -141,6 +141,27 @@ class TestAssertionRewrite:
+         assert isinstance(m.body[1], ast.Assert)
+         assert m.body[1].msg is None
+ 
++    def test_number_constant_as_first_statement(self) -> None:
++        """A numeric (or other non-str) leading constant is not a docstring.
++
++        Regression test for #11143: it must not be mistaken for a docstring,
++        which previously caused a TypeError in is_rewrite_disabled.
++        """
++        s = """123\nassert 14"""
++        m = rewrite(s)
++        # The assert was rewritten (replaced by an If/Raise pair), so
++        # rewriting was not disabled.
++        assert not any(isinstance(node, ast.Assert) for node in ast.walk(m))
++        assert any(
++            isinstance(node, ast.Assign)
++            and any(
++                isinstance(target, ast.Name)
++                and target.id.startswith("@py_assert")
++                for target in node.targets
++            )
++            for node in ast.walk(m)
++        )
++
+     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+         contents = {
+             "conftest.py": "pytest_plugins = 'plugin'; import plugin",

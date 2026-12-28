@@ -1,0 +1,132 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index e75719ee..61d99bfc 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -44,6 +44,8 @@ Unreleased
+     to set the domain, which modern browsers interpret as an exact match rather than
+     a subdomain match. Warnings about ``localhost`` and IP addresses are also removed.
+     :issue:`5051`
++-   The ``flask routes`` command shows the domain (host) each route is matched
++    against in a new ``Host`` column, including the subdomain. :issue:`5063`
+ 
+ 
+ Version 2.2.4
+diff --git a/src/flask/cli.py b/src/flask/cli.py
+index 37a15ff2..b0e5e21d 100644
+--- a/src/flask/cli.py
++++ b/src/flask/cli.py
+@@ -985,6 +985,18 @@ def shell_command() -> None:
+     code.interact(banner=banner, local=ctx)
+ 
+ 
++def _format_route_domain(rule, server_name):
++    """Return the domain (host) a route is matched against, including any
++    subdomain. ``SERVER_NAME`` is used when the rule has no host of its own.
++    """
++    host = rule.host or server_name
++
++    if rule.subdomain:
++        host = f"{rule.subdomain}.{host}" if host else rule.subdomain
++
++    return host or ""
++
++
+ @click.command("routes", short_help="Show the routes for the app.")
+ @click.option(
+     "--sort",
+@@ -1018,20 +1030,24 @@ def routes_command(sort: str, all_methods: bool) -> None:
+         for rule in rules
+     ]
+ 
+-    headers = ("Endpoint", "Methods", "Rule")
++    server_name = current_app.config.get("SERVER_NAME")
++    domains = [_format_route_domain(rule, server_name) for rule in rules]
++
++    headers = ("Endpoint", "Methods", "Rule", "Host")
+     widths = (
+         max(len(rule.endpoint) for rule in rules),
+         max(len(methods) for methods in rule_methods),
+         max(len(rule.rule) for rule in rules),
++        max(len(domain) for domain in domains),
+     )
+     widths = [max(len(h), w) for h, w in zip(headers, widths)]
+-    row = "{{0:<{0}}}  {{1:<{1}}}  {{2:<{2}}}".format(*widths)
++    row = "{{0:<{0}}}  {{1:<{1}}}  {{2:<{2}}}  {{3:<{3}}}".format(*widths)
+ 
+     click.echo(row.format(*headers).strip())
+     click.echo(row.format(*("-" * width for width in widths)))
+ 
+-    for rule, methods in zip(rules, rule_methods):
+-        click.echo(row.format(rule.endpoint, methods, rule.rule).rstrip())
++    for rule, methods, domain in zip(rules, rule_methods, domains):
++        click.echo(row.format(rule.endpoint, methods, rule.rule, domain).rstrip())
+ 
+ 
+ cli = FlaskGroup(
+diff --git a/tests/test_cli_routes_domain.py b/tests/test_cli_routes_domain.py
+new file mode 100644
+index 00000000..e660e253
+--- /dev/null
++++ b/tests/test_cli_routes_domain.py
+@@ -0,0 +1,60 @@
++"""Tests for the ``flask routes`` command showing route domains (:issue:`5063`)."""
++
++import pytest
++from click.testing import CliRunner
++
++import flask
++from flask.cli import FlaskGroup
++
++
++@pytest.fixture
++def app():
++    app = flask.Flask(__name__, static_folder=None)
++    app.config["SERVER_NAME"] = "test.local"
++
++    admin = flask.Blueprint("admin_blueprint", __name__, subdomain="admin")
++    admin.add_url_rule("/home", "home")
++    app.register_blueprint(admin, url_prefix="", subdomain="admin")
++
++    test = flask.Blueprint("test_subdomain_blueprint", __name__, subdomain="test")
++    test.add_url_rule("/home", "home")
++    app.register_blueprint(test, url_prefix="", subdomain="test")
++
++    app.add_url_rule("/root", "root")
++
++    return app
++
++
++def invoke(app, args):
++    cli = FlaskGroup(create_app=lambda: app)
++    return CliRunner().invoke(cli, args)
++
++
++def test_routes_shows_domains(app):
++    result = invoke(app, ["routes"])
++    assert result.exit_code == 0
++    assert "Host" in result.output
++
++    rows = {line.split()[0]: line for line in result.output.splitlines()[2:]}
++    assert "admin.test.local" in rows["admin_blueprint.home"]
++    assert "test.test.local" in rows["test_subdomain_blueprint.home"]
++    # rule without a subdomain uses the bare SERVER_NAME
++    assert rows["root"].endswith("test.local")
++
++
++def test_routes_no_server_name(app):
++    app.config["SERVER_NAME"] = None
++    result = invoke(app, ["routes"])
++    assert result.exit_code == 0
++    assert "Host" in result.output
++
++    rows = {line.split()[0]: line for line in result.output.splitlines()[2:]}
++    assert rows["admin_blueprint.home"].endswith("admin")
++    assert rows["root"].endswith("root")
++
++
++def test_routes_no_routes():
++    app = flask.Flask(__name__, static_folder=None)
++    result = invoke(app, ["routes"])
++    assert result.exit_code == 0
++    assert "No routes were registered." in result.output
+\ No newline at end of file

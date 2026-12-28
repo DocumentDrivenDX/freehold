@@ -9,9 +9,13 @@ checkout-local Hugging Face CLI in `.venv/`; reproducible benchmarks are in
 are MIT, copyright DocumentDrivenDX. DwarfStar4, the model files, and the
 upstream task sources keep their own licenses.
 
-Qwen3.8-Flash-Next Q4K is the default coding model. It passed 3/3 tasks in
+On macOS the default is oMLX serving Qwen4-35B-A3B oQ4e with MTP (see
+`SETUP.md`); `FREEHOLD_ENGINE=ds4` selects DwarfStar. On Linux and NVIDIA hosts
+Qwen3.8-Flash-Next Q4K stays the default coding model. It passed 3/3 tasks in
 19.0 active minutes in our matched pilot, compared with GLM Q2's 1/3 in
-40.4 minutes. The DS4 default-model symlink also selects Qwen.
+40.4 minutes. Qwen4 on oMLX solves 1 of 3 of the same Flask-heavy pilot; the
+cause is hidden-test underspecification (see
+`reports/Qwen4 M5 Max serving.md`).
 
 ## Bootstrap another machine
 
@@ -98,6 +102,29 @@ serialized all native GLM argument values as JSON strings. The fix restores
 matching explicitly declared JSON types while preserving text and unknown
 arguments. It is covered by the upstream server regression suite and saved as
 `benchmarks/dwarfstar-glm-tool-types.patch`. The inference engine is unchanged.
+
+## macOS default: oMLX with Qwen4-35B-A3B
+
+On macOS `./local-code` and `./serve.sh` (`local-code-serve`) use oMLX 0.8.9
+serving `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` with MTP on. `local-code` runs
+`pi` against it and starts the server if nothing answers on 127.0.0.1:18080.
+Linux and NVIDIA hosts, and every `./serve-*.sh` script run by name, are
+unchanged. DwarfStar is the fallback on a Mac: `FREEHOLD_ENGINE=ds4 ./local-code`
+or `FREEHOLD_ENGINE=ds4 ./serve.sh`.
+
+```sh
+ops/omlx-setup.sh        # brew install --cask omlx, pinned download, SHA-256 check
+brew install pi-coding-agent
+./local-code /path/to/repo -p "Fix the failing test"
+```
+
+On an M5 Max with 128 GiB this build decodes about 140 tok/s at 32K and peaks
+near 38 GiB there; DwarfStar with MTP on the same machine decodes about 85. The
+numbers, the settings behind them and the repository-task results are in
+[reports/Qwen4 M5 Max serving.md](<reports/Qwen4 M5 Max serving.md>). The model
+revision, file hashes and every server setting are pinned in
+`benchmarks/omlx-model.json`. The server key is a loopback placeholder; set
+`FREEHOLD_OMLX_API_KEY` to use another.
 
 ## Serve
 

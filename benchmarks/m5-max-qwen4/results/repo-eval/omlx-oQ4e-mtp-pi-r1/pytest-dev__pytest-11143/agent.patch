@@ -1,0 +1,44 @@
+diff --git a/changelog/11143.bugfix.rst b/changelog/11143.bugfix.rst
+new file mode 100644
+index 000000000..3a88bfc60
+--- /dev/null
++++ b/changelog/11143.bugfix.rst
+@@ -0,0 +1 @@
++Fix :func:`TypeError` raised during assertion rewriting when the first expression of a test module is a non-string constant (e.g. a number), which was mistakenly treated as a module docstring.
+\ No newline at end of file
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903faf..8d6fccc62 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -678,7 +678,7 @@ class AssertionRewriter(ast.NodeVisitor):
+                 and isinstance(item.value, ast.Constant)
+             ):
+                 doc = item.value.value
+-                if self.is_rewrite_disabled(doc):
++                if isinstance(doc, str) and self.is_rewrite_disabled(doc):
+                     return
+                 expect_docstring = False
+             elif (
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d01803204..69f6753cf 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -141,6 +141,18 @@ class TestAssertionRewrite:
+         assert isinstance(m.body[1], ast.Assert)
+         assert m.body[1].msg is None
+ 
++    def test_first_expression_is_number(self) -> None:
++        # Issue #11143: a non-string first expression (e.g. a number)
++        # must not be mistaken for a docstring.
++        s = """14\nassert 14"""
++        m = rewrite(s)
++        assert isinstance(m.body[0].value, ast.Constant)
++        assert m.body[0].value.value == 14
++        # the assertion was rewritten, so it is no longer a plain Assert
++        # node, but an If statement
++        assert not any(isinstance(node, ast.Assert) for node in m.body)
++        assert any(isinstance(node, ast.If) for node in m.body)
++
+     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+         contents = {
+             "conftest.py": "pytest_plugins = 'plugin'; import plugin",

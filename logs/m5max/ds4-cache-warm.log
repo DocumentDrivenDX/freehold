@@ -1,0 +1,52 @@
+ds4: Qwen4 built-in vision encoder (0.84 GiB)
+ds4: warming mapped tensor pages: 0.84 GiB
+ds4: warmed tensor pages in 0.083s (checksum=6594065)
+ds4: Qwen BF16 n-grams: 38.15 GiB, disk reads only
+ds4: Metal device Apple M5 Max, 128.00 GiB RAM
+ds4: Metal 4 tensor API enabled for Tensor kernels
+ds4: drift-patch flags hc_stable=on norm_unify=on kv_raw_f32=off rope_exp2_log2=off math_safe=off tensor_matmul=on
+ds4: Metal model views created in 0.627 ms, residency requested in 169.788 ms, warmup 3.048 ms (mapped 23249.44 MiB from offset 10.52 MiB)
+ds4: Metal mapped mmaped model as 1 overlapping shared buffers
+ds4: Metal model views created in 0.044 ms, residency requested in 164.446 ms, warmup 0.683 ms (mapped 860.98 MiB from offset 0.02 MiB)
+ds4: Metal mapped mmaped model as 2 overlapping shared buffers
+ds4: metal backend initialized for graph diagnostics
+ds4: memory: KV 7.16 GiB (raw 5.59 + compressed 1.57) + buffers 9.92 GiB + resident model 22.70 GiB = 39.78 GiB planned
+ds4: memory detail: ctx=266240 prefill_cap=8192 raw_kv_rows=266240 compressed_kv_rows=66561 backend=metal
+1228 15:43:11 ds4-server: context buffers 17488.36 MiB (ctx=266240, backend=metal, prefill_chunk=8192, raw_kv_rows=266240, compressed_kv_rows=66561)
+1228 15:43:11 ds4-server: KV disk cache <freehold>/.cache/kv-qwen4 (budget=120000 MiB, cross-quant=accept, min=512, cold_max=266240, continued=10000, trim=32, align=2048, hit_half_life=21600s)
+1228 15:43:11 ds4-server: listening on http://127.0.0.1:18100
+1228 15:43:11 ds4-server: chat ctx=0..26:26 prompt start
+1228 15:43:11 ds4-server: chat ctx=0..26:26 prefill chunk 26/26 (100.0%) chunk=0.00 t/s avg=139.59 t/s 0.186s
+1228 15:43:11 ds4-server: chat ctx=0..26:26 prompt done 0.186s
+1228 15:43:11 ds4-server: chat ctx=26..34:8 gen=8 decoding chunk=82.00 t/s avg=82.00 t/s 0.098s
+1228 15:43:11 ds4-server: chat ctx=0..26:26 gen=8 finish=length 0.284s
+1228 15:43:11 ds4-server: live kv cache miss live=34 prompt=32020 common=16 vision=match reason=token-mismatch
+1228 15:43:12 ds4-server: kv cache hit text tokens=30720 text=105245 quant=4 key=token-text load=85.0 ms file=<freehold>/.cache/kv-qwen4/ea7da73143de11755adb15c634aba84ac788de30.kv
+1228 15:43:12 ds4-server: chat ctx=30720..32020:1300 prompt start
+1228 15:43:12 ds4-server: chat ctx=30720..32020:1300 prefill chunk 1300/1300 (100.0%) chunk=0.00 t/s avg=1540.73 t/s 0.844s
+1228 15:43:12 ds4-server: chat ctx=30720..32020:1300 prompt done 0.844s
+1228 15:43:13 ds4-server: chat ctx=32020..32070:50 gen=50 decoding chunk=81.24 t/s avg=81.24 t/s 0.615s
+1228 15:43:14 ds4-server: chat ctx=32070..32120:50 gen=100 decoding chunk=89.71 t/s avg=85.26 t/s 1.173s
+1228 15:43:14 ds4-server: chat ctx=32120..32148:28 gen=128 decoding chunk=80.94 t/s avg=84.28 t/s 1.519s
+1228 15:43:14 ds4-server: chat ctx=30720..32020:1300 gen=128 finish=length 2.363s
+1228 15:43:14 ds4-server: live kv cache miss live=32148 prompt=127122 common=19 vision=match reason=token-mismatch
+1228 15:43:14 ds4-server: kv cache hit text tokens=126976 text=437794 quant=4 key=token-text load=323.9 ms file=<freehold>/.cache/kv-qwen4/b96ce504f787a617b2c406d81063a578871568d2.kv
+1228 15:43:14 ds4-server: chat ctx=126976..127122:146 prompt start
+1228 15:43:14 ds4-server: chat ctx=126976..127122:146 prefill chunk 146/146 (100.0%) chunk=0.00 t/s avg=954.19 t/s 0.153s
+1228 15:43:14 ds4-server: chat ctx=126976..127122:146 prompt done 0.153s
+1228 15:43:15 ds4-server: chat ctx=127122..127172:50 gen=50 decoding chunk=81.08 t/s avg=81.08 t/s 0.617s
+1228 15:43:16 ds4-server: chat ctx=127172..127222:50 gen=100 decoding chunk=74.13 t/s avg=77.45 t/s 1.291s
+1228 15:43:16 ds4-server: chat ctx=127222..127250:28 gen=128 decoding chunk=81.36 t/s avg=78.27 t/s 1.635s
+1228 15:43:16 ds4-server: chat ctx=126976..127122:146 gen=128 finish=length 1.789s
+1228 15:43:16 ds4-server: live kv cache miss live=127250 prompt=244985 common=19 vision=match reason=token-mismatch
+1228 15:43:17 ds4-server: kv cache hit text tokens=243712 text=841631 quant=4 key=token-text load=454.7 ms file=<freehold>/.cache/kv-qwen4/ff195535b9c6ad2dff88efeb1a1ac50c13a0578a.kv
+1228 15:43:17 ds4-server: chat ctx=243712..244985:1273 prompt start
+1228 15:43:18 ds4-server: chat ctx=243712..244985:1273 prefill chunk 1273/1273 (100.0%) chunk=0.00 t/s avg=1182.89 t/s 1.076s
+1228 15:43:18 ds4-server: chat ctx=243712..244985:1273 prompt done 1.076s
+1228 15:43:18 ds4-server: chat ctx=244985..245035:50 gen=50 decoding chunk=74.48 t/s avg=74.48 t/s 0.671s
+1228 15:43:19 ds4-server: chat ctx=245035..245085:50 gen=100 decoding chunk=81.84 t/s avg=77.99 t/s 1.282s
+1228 15:43:19 ds4-server: chat ctx=245085..245113:28 gen=128 decoding chunk=76.56 t/s avg=77.67 t/s 1.648s
+1228 15:43:19 ds4-server: chat ctx=243712..244985:1273 gen=128 finish=length 2.725s
+1228 15:43:19 ds4-server: shutdown requested, draining requests
+1228 15:43:19 ds4-server: persisting resident KV cache before shutdown slot=0 tokens=245113
+ds4: Qwen4-35B-A3B mtp: 237 verify cycles, 150 first drafts accepted (63.3%)

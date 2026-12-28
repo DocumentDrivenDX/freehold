@@ -297,5 +297,34 @@ class AgentQwenTests(unittest.TestCase):
         self.assertEqual(args[-2:], ['-p', 'go'])
 
 
+class OmlxDispatchTests(unittest.TestCase):
+    def run_agent(self, backend, env=None):
+        box = Sandbox(self)
+        box.link('dirname')
+        checkout = box.root / 'checkout'
+        (checkout / 'ops').mkdir(parents=True)
+        shutil.copy(REPO / 'agent-qwen.sh', checkout / 'agent-qwen.sh')
+        (checkout / 'ops/backend.sh').write_text(
+            f'ds4_detect_backend() {{ DS4_BACKEND={backend}; DS4_GPU_FLAG=--stub; }}\n')
+        (checkout / 'ops/gate.sh').write_text('ds4_weight_gate() { echo "gate" >> "$LOG"; }\n')
+        stub(checkout, 'agent-omlx.sh', 'echo "omlx $*" >> "$LOG"\n')
+        (checkout / 'ds4').mkdir()
+        stub(checkout / 'ds4', 'ds4-agent', 'echo "ds4-agent" >> "$LOG"\n')
+        proc = box.run(['/bin/sh', str(checkout / 'agent-qwen.sh'), '-p', 'go'], env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return box.calls()
+
+    def test_metal_defaults_to_omlx(self):
+        self.assertEqual(self.run_agent('metal'), ['omlx -p go'])
+
+    def test_metal_ds4_is_opt_in(self):
+        self.assertEqual(self.run_agent('metal', {'FREEHOLD_ENGINE': 'ds4'}), ['gate', 'ds4-agent'])
+
+    def test_cuda_and_rocm_keep_ds4(self):
+        for backend in ('cuda', 'rocm'):
+            with self.subTest(backend=backend):
+                self.assertEqual(self.run_agent(backend), ['gate', 'ds4-agent'])
+
+
 if __name__ == '__main__':
     unittest.main()

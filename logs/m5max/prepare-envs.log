@@ -1,0 +1,73 @@
+Using CPython 3.11.17
+Creating virtual environment at: benchmarks/repo-eval/envs/pallets__flask-4992
+Activate with: source benchmarks/repo-eval/envs/pallets__flask-4992/bin/activate
+Using Python 3.11.17 environment at: benchmarks/repo-eval/envs/pallets__flask-4992
+Resolved 14 packages in 601ms
+   Building flask @ file://<freehold>/benchmarks/repo-eval/repos/pallets__flask-4992
+      Built flask @ file://<freehold>/benchmarks/repo-eval/repos/pallets__flask-4992
+Prepared 1 package in 133ms
+Installed 14 packages in 14ms
+ + asgiref==3.7.2
+ + blinker==1.6.2
+ + click==8.1.7
+ + flask==2.3.0.dev0 (from file://<freehold>/benchmarks/repo-eval/repos/pallets__flask-4992)
+ + iniconfig==2.3.1
+ + itsdangerous==2.1.2
+ + jinja2==3.1.2
+ + markupsafe==2.1.3
+ + packaging==26.4
+ + pluggy==1.7.0
+ + pytest==7.4.0
+ + python-dotenv==1.0.0
+ + setuptools==68.0.0
+ + werkzeug==2.2.3
+Using Python 3.11.17 environment at: benchmarks/repo-eval/envs/pallets__flask-4992
+Using CPython 3.11.17
+Creating virtual environment at: benchmarks/repo-eval/envs/pallets__flask-5063
+Activate with: source benchmarks/repo-eval/envs/pallets__flask-5063/bin/activate
+Using Python 3.11.17 environment at: benchmarks/repo-eval/envs/pallets__flask-5063
+Resolved 14 packages in 392ms
+   Building flask @ file://<freehold>/benchmarks/repo-eval/repos/pallets__flask-5063
+      Built flask @ file://<freehold>/benchmarks/repo-eval/repos/pallets__flask-5063
+Prepared 1 package in 110ms
+Installed 14 packages in 10ms
+ + asgiref==3.7.2
+ + blinker==1.6.2
+ + click==8.1.7
+ + flask==2.3.0.dev0 (from file://<freehold>/benchmarks/repo-eval/repos/pallets__flask-5063)
+ + iniconfig==2.3.1
+ + itsdangerous==2.1.2
+ + jinja2==3.1.2
+ + markupsafe==2.1.3
+ + packaging==26.4
+ + pluggy==1.7.0
+ + pytest==7.4.0
+ + python-dotenv==1.0.0
+ + setuptools==68.0.0
+ + werkzeug==2.2.3
+Using Python 3.11.17 environment at: benchmarks/repo-eval/envs/pallets__flask-5063
+Using CPython 3.11.17
+Creating virtual environment at: benchmarks/repo-eval/envs/pytest-dev__pytest-11143
+Activate with: source benchmarks/repo-eval/envs/pytest-dev__pytest-11143/bin/activate
+Using Python 3.11.17 environment at: benchmarks/repo-eval/envs/pytest-dev__pytest-11143
+Resolved 15 packages in 793ms
+   Building pytest @ file://<freehold>/benchmarks/repo-eval/repos/pytest-dev__pytest-11143
+      Built pytest @ file://<freehold>/benchmarks/repo-eval/repos/pytest-dev__pytest-11143
+Prepared 1 package in 489ms
+Installed 15 packages in 14ms
+ + attrs==23.1.0
+ + elementpath==4.8.0
+ + exceptiongroup==1.1.3
+ + hypothesis==6.82.6
+ + iniconfig==2.0.0
+ + packaging==23.1
+ + pexpect==4.8.0
+ + pluggy==1.2.0
+ + ptyprocess==0.7.0
+ + py==1.11.0
+ + pytest==8.0.0.dev0 (from file://<freehold>/benchmarks/repo-eval/repos/pytest-dev__pytest-11143)
+ + setuptools==68.0.0
+ + sortedcontainers==2.4.0
+ + tomli==2.0.1
+ + xmlschema==2.3.1
+Using Python 3.11.17 environment at: benchmarks/repo-eval/envs/pytest-dev__pytest-11143

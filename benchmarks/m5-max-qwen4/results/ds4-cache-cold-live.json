@@ -1,0 +1,62 @@
+[
+  {
+    "context_target": 32768,
+    "prompt_tokens": 32020,
+    "cached_tokens": 0,
+    "ttft_s": 17.89,
+    "decode_tps": 93.1,
+    "disk_read_mb_s_peak": 3357.1,
+    "label": "ds4-cold-then-live",
+    "request": 1
+  },
+  {
+    "context_target": 32768,
+    "prompt_tokens": 32020,
+    "cached_tokens": 30720,
+    "ttft_s": 1.12,
+    "decode_tps": 93.8,
+    "disk_read_mb_s_peak": 2211.5,
+    "label": "ds4-cold-then-live",
+    "request": 2
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 127122,
+    "cached_tokens": 0,
+    "ttft_s": 72.02,
+    "decode_tps": 83.1,
+    "disk_read_mb_s_peak": 5823.1,
+    "label": "ds4-cold-then-live",
+    "request": 1
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 127122,
+    "cached_tokens": 126976,
+    "ttft_s": 1.61,
+    "decode_tps": 79.1,
+    "disk_read_mb_s_peak": 6965.7,
+    "label": "ds4-cold-then-live",
+    "request": 2
+  },
+  {
+    "context_target": 253000,
+    "prompt_tokens": 244985,
+    "cached_tokens": 0,
+    "ttft_s": 169.66,
+    "decode_tps": 78.1,
+    "disk_read_mb_s_peak": 9469.9,
+    "label": "ds4-cold-then-live",
+    "request": 1
+  },
+  {
+    "context_target": 253000,
+    "prompt_tokens": 244985,
+    "cached_tokens": 243712,
+    "ttft_s": 3.0,
+    "decode_tps": 82.6,
+    "disk_read_mb_s_peak": 9851.2,
+    "label": "ds4-cold-then-live",
+    "request": 2
+  }
+]

@@ -1,0 +1,101 @@
+diff --git a/changelog/11143.bugfix.rst b/changelog/11143.bugfix.rst
+new file mode 100644
+index 000000000..10f052933
+--- /dev/null
++++ b/changelog/11143.bugfix.rst
+@@ -0,0 +1 @@
++Fixed a crash (`TypeError`) during assertion rewriting of a test module whose first statement was a non-string expression (such as a number), which was mistaken for a module docstring.
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903faf..dba326c5b 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -665,10 +665,7 @@ class AssertionRewriter(ast.NodeVisitor):
+ 
+         # We'll insert some special imports at the top of the module, but after any
+         # docstrings and __future__ imports, so first figure out where that is.
+-        doc = getattr(mod, "docstring", None)
+-        expect_docstring = doc is None
+-        if doc is not None and self.is_rewrite_disabled(doc):
+-            return
++        expect_docstring = True
+         pos = 0
+         item = None
+         for item in mod.body:
+@@ -676,9 +673,9 @@ class AssertionRewriter(ast.NodeVisitor):
+                 expect_docstring
+                 and isinstance(item, ast.Expr)
+                 and isinstance(item.value, ast.Constant)
++                and isinstance(item.value.value, str)
+             ):
+-                doc = item.value.value
+-                if self.is_rewrite_disabled(doc):
++                if self.is_rewrite_disabled(item.value.value):
+                     return
+                 expect_docstring = False
+             elif (
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d01803204..49a2175a0 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -141,6 +141,61 @@ class TestAssertionRewrite:
+         assert isinstance(m.body[1], ast.Assert)
+         assert m.body[1].msg is None
+ 
++    def test_dont_rewrite_nonstring_first_expression(self) -> None:
++        # A non-string constant at the top of a module is not a docstring (#11143),
++        # so a following string doesn't disable rewriting either.
++        s = "123\n'PYTEST_DONT_REWRITE'\ndef test_foo():\n    assert 1 == 2\n"
++        m = rewrite(s)
++        assert isinstance(m.body[0], ast.Import)
++        assert isinstance(m.body[1], ast.Import)
++        assert isinstance(m.body[2], ast.Expr)
++        assert isinstance(m.body[3], ast.Expr)
++        func = m.body[4]
++        assert isinstance(func, ast.FunctionDef)
++        assert any(isinstance(node, ast.If) for node in func.body)
++
++    def test_dont_rewrite_when_docstring_follows_nonstring_first_expression(
++        self, pytester: Pytester
++    ) -> None:
++        # The module is rewritten (the assert message is explained) because the
++        # first expression is not a string, hence not the docstring.
++        pytester.makepyfile(
++            test_first="123\n'PYTEST_DONT_REWRITE'\ndef test_foo():\n    assert 1 == 2\n"
++        )
++        result = pytester.runpytest_subprocess()
++        result.stdout.fnmatch_lines(["*assert 1 == 2*", "*1 failed*"])
++
++    @pytest.mark.parametrize(
++        "first_line",
++        [
++            "123",
++            "123.456",
++            "1 + 2j",
++            "None",
++            "True",
++            "b'bytes'",
++            "...",
++            "(1, 2)",
++            "[]",
++        ],
++    )
++    def test_collect_module_with_nonstring_first_expression(
++        self, pytester: Pytester, first_line: str
++    ) -> None:
++        pytester.makepyfile(
++            test_first=f"{first_line}\n\ndef test_foo():\n    assert 1 == 2\n"
++        )
++        result = pytester.runpytest_subprocess()
++        result.stdout.fnmatch_lines(["*assert 1 == 2*"])
++
++    def test_place_initial_imports_nonstring_first_expression(self) -> None:
++        s = """123\nother = stuff"""
++        m = rewrite(s)
++        assert isinstance(m.body[0], ast.Import)
++        assert isinstance(m.body[1], ast.Import)
++        assert isinstance(m.body[2], ast.Expr)
++        assert isinstance(m.body[3], ast.Assign)
++
+     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+         contents = {
+             "conftest.py": "pytest_plugins = 'plugin'; import plugin",

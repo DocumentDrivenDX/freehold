@@ -1,0 +1,62 @@
+{
+  "label": "ds4-native-mtp-r2",
+  "instance_id": "pallets__flask-4992",
+  "seconds": 158.8,
+  "agent_returncode": -15,
+  "stop_reason": "generation_budget_between_rounds",
+  "source_files": [
+    "src/flask/config.py"
+  ],
+  "all_modified_files": [
+    "CHANGES.rst",
+    "docs/config.rst",
+    "src/flask/config.py",
+    "tests/test_config.py"
+  ],
+  "grading": {
+    "returncode": 1,
+    "seconds": 1.634060040999998,
+    "tests": 19,
+    "failed": 1,
+    "errors": 0,
+    "skipped": 0,
+    "command": [
+      "<freehold>/benchmarks/repo-eval/envs/pallets__flask-4992/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "--tb=short",
+      "--junitxml=<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r2/pallets__flask-4992/agent-final.xml",
+      "tests/test_config.py"
+    ]
+  },
+  "resolved": false,
+  "events": 0,
+  "command": [
+    "<freehold>/ds4/ds4-agent",
+    "-m",
+    "<freehold>/ds4/gguf/Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf",
+    "--metal",
+    "--ctx",
+    "32768",
+    "--think",
+    "--temp",
+    "1",
+    "--top-p",
+    "0.95",
+    "--min-p",
+    "0",
+    "--seed",
+    "42",
+    "--tokens",
+    "8192",
+    "--non-interactive",
+    "--chdir",
+    "<freehold>/benchmarks/repo-eval/repos/pallets__flask-4992",
+    "--prompt-file",
+    "<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r2/pallets__flask-4992/prompt.txt",
+    "--trace",
+    "<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r2/pallets__flask-4992/trace.log",
+    "--mtp-timing"
+  ]
+}
