@@ -105,10 +105,10 @@
     "host": "127.0.0.1",
     "port": 18080,
     "api_key": "freehold-local",
-    "memory_guard_gb": 64,
-    "max_concurrent_requests": 4,
-    "hot_cache": "16GB",
-    "ssd_cache": "100GB"
+    "memory_guard_gb": 80,
+    "max_concurrent_requests": 3,
+    "hot_cache": "8GB",
+    "ssd_cache": "300GB"
   },
   "model_settings": {
     "mtp_enabled": true,
@@ -123,7 +123,11 @@
     "client": "pi",
     "thinking": "high",
     "context_window": 262144,
-    "max_tokens": 32768
+    "max_tokens": 32768,
+    "compaction_reserve_tokens": 36864,
+    "compaction_keep_recent_tokens": 40000,
+    "http_idle_timeout_ms": 900000,
+    "request_timeout_ms": 1800000
   },
   "measured": "reports/Qwen4 M5 Max serving.md"
 }

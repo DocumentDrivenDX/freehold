@@ -64,15 +64,18 @@ if answers; then
     exit 1
 fi
 
-mkdir -p "$BASE/serve"
+CACHE_DIR=${FREEHOLD_OMLX_CACHE_DIR:-$BASE/cache.noindex}
+mkdir -p "$BASE/serve" "$CACHE_DIR"
+tmutil addexclusion "$CACHE_DIR" >/dev/null 2>&1 || echo "serve-omlx: could not exclude $CACHE_DIR from Time Machine" >&2
 ln -sfn "$MODELS/$NAME" "$BASE/serve/$NAME"
 python3 "$ROOT/ops/omlx-config.py" model-settings "$BASE"
 
 set -- --model-dir "$BASE/serve" --host "$HOST" --port "$PORT" --api-key "$KEY" \
-    --memory-guard-gb "$(pin server.memory_guard_gb)" \
-    --max-concurrent-requests "$(pin server.max_concurrent_requests)" \
-    --paged-ssd-cache-dir "$BASE/cache" --paged-ssd-cache-max-size "$(pin server.ssd_cache)" \
-    --hot-cache-max-size "$(pin server.hot_cache)"
+    --memory-guard-gb "${FREEHOLD_OMLX_GUARD_GB:-$(pin server.memory_guard_gb)}" \
+    --max-concurrent-requests "${FREEHOLD_OMLX_MAX_CONCURRENT:-$(pin server.max_concurrent_requests)}" \
+    --paged-ssd-cache-dir "$CACHE_DIR" --paged-ssd-cache-max-size "${FREEHOLD_OMLX_SSD_CACHE:-$(pin server.ssd_cache)}" \
+    --hot-cache-max-size "${FREEHOLD_OMLX_HOT_CACHE:-$(pin server.hot_cache)}"
+[ "${FREEHOLD_OMLX_WRITE_THROUGH:-1}" = 1 ] && set -- "$@" --hot-cache-write-through
 export OMLX_BASE_PATH=$BASE
 
 if [ "$MODE" = --detach ]; then

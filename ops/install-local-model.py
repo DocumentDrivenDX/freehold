@@ -1,12 +1,28 @@
 """Merge this workspace's tested Qwen model into user client catalogs."""
-import datetime, json, os, pathlib, shutil
+import datetime, json, os, pathlib, platform, shutil
 import yaml
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 USER=pathlib.Path.home()
-PROVIDER='dwarfstar4'
-MODEL='qwen3.8-flash-next-reasoner'
-CHAT='qwen3.8-flash-next-chat'
-BASE='http://127.0.0.1:18000/v1'
+ENGINE=os.environ.get('FREEHOLD_ENGINE') or ('omlx' if platform.system()=='Darwin' else 'ds4')
+if ENGINE=='omlx':
+    PIN=json.loads((ROOT/'benchmarks/omlx-model.json').read_text())
+    PROVIDER='omlx';MODEL=CHAT=PIN['model']['served_id']
+    BASE='http://%s:%s/v1'%(PIN['server']['host'],PIN['server']['port'])
+    KEY=os.environ.get('FREEHOLD_OMLX_API_KEY',PIN['server']['api_key'])
+    WINDOW=PIN['agent']['context_window'];OUT=PIN['agent']['max_tokens']
+    LABEL='Qwen4-35B-A3B oQ4e MTP (oMLX)';TITLE='oMLX (local Qwen4 oQ4e MTP)'
+    A=PIN['agent']
+    PI_SETTINGS={'compaction':{'enabled':True,'reserveTokens':A['compaction_reserve_tokens'],'keepRecentTokens':A['compaction_keep_recent_tokens']},'httpIdleTimeoutMs':A['http_idle_timeout_ms']}
+    OC_OPTIONS={'timeout':A['request_timeout_ms'],'headerTimeout':A['http_idle_timeout_ms'],'chunkTimeout':A['http_idle_timeout_ms']}
+    OC_TOP={'compaction':{'auto':True,'buffer':A['compaction_reserve_tokens'],'keep':{'tokens':A['compaction_keep_recent_tokens']}}}
+else:
+    PROVIDER='dwarfstar4'
+    MODEL='qwen3.8-flash-next-reasoner'
+    CHAT='qwen3.8-flash-next-chat'
+    BASE='http://127.0.0.1:18000/v1'
+    KEY='ds4-local';WINDOW=131072;OUT=8192
+    LABEL='Qwen3.8 Flash Next Q4K (DS4, reasoning)';TITLE='DwarfStar4 (local Qwen Q4K)'
+    PI_SETTINGS={};OC_OPTIONS={};OC_TOP={}
 STAMP=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
 def save(path,data):
     path=path.resolve();path.parent.mkdir(parents=True,exist_ok=True)
@@ -17,13 +33,13 @@ def loadj(path):return json.loads(path.read_text()) if path.exists() else {}
 def savej(path,obj):save(path,(json.dumps(obj,indent=2)+'\n').encode())
 pi=USER/'.pi/agent/models.json'
 d=loadj(pi)
-models=[{'id':id,'name':name,'reasoning':reason,'input':['text'],'contextWindow':131072,'maxTokens':8192,'cost':{'input':0,'output':0,'cacheRead':0,'cacheWrite':0}} for id,name,reason in [(MODEL,'Qwen3.8 Flash Next Q4K (DS4, reasoning)',True),(CHAT,'Qwen3.8 Flash Next Q4K (DS4, chat)',False)]]
-d.setdefault('providers',{})[PROVIDER]={'baseUrl':BASE,'api':'openai-completions','apiKey':'ds4-local','compat':{'supportsStore':False,'supportsDeveloperRole':False,'supportsReasoningEffort':True,'supportsStrictMode':False,'maxTokensField':'max_tokens'},'models':models}
+models=[{'id':id,'name':name,'reasoning':reason,'input':['text'],'contextWindow':WINDOW,'maxTokens':OUT,'cost':{'input':0,'output':0,'cacheRead':0,'cacheWrite':0}} for id,name,reason in ([(MODEL,LABEL,True)] if MODEL==CHAT else [(MODEL,LABEL,True),(CHAT,'Qwen3.8 Flash Next Q4K (DS4, chat)',False)])]
+d.setdefault('providers',{})[PROVIDER]={'baseUrl':BASE,'api':'openai-completions','apiKey':KEY,'compat':{'supportsStore':False,'supportsDeveloperRole':False,'supportsReasoningEffort':True,'supportsStrictMode':False,'maxTokensField':'max_tokens'},'models':models}
 savej(pi,d)
-p=USER/'.pi/agent/settings.json';d=loadj(p);d.update(defaultProvider=PROVIDER,defaultModel=MODEL,defaultThinkingLevel='high');savej(p,d)
+p=USER/'.pi/agent/settings.json';d=loadj(p);d.update(defaultProvider=PROVIDER,defaultModel=MODEL,defaultThinkingLevel='high');d.update(PI_SETTINGS);savej(p,d)
 p=USER/'.config/opencode/config.json';d=loadj(p)
-d.setdefault('provider',{})[PROVIDER]={'npm':'@ai-sdk/openai-compatible','name':'DwarfStar4 (local Qwen Q4K)','options':{'baseURL':BASE,'apiKey':'ds4-local'},'models':{m['id']:{'name':m['name'],'reasoning':m['reasoning'],'tool_call':True,'limit':{'context':131072,'output':8192},'options':{'temperature':1,'topP':0.95},**({'interleaved':{'field':'reasoning_content'}} if m['reasoning'] else {})} for m in models}}
-d['model']=PROVIDER+'/'+MODEL;d['small_model']=PROVIDER+'/'+CHAT
+d.setdefault('provider',{})[PROVIDER]={'npm':'@ai-sdk/openai-compatible','name':TITLE,'options':{'baseURL':BASE,'apiKey':KEY,**OC_OPTIONS},'models':{m['id']:{'name':m['name'],'reasoning':m['reasoning'],'tool_call':True,'limit':{'context':WINDOW,'output':OUT},'options':{'temperature':1,'topP':0.95},**({'interleaved':{'field':'reasoning_content'}} if m['reasoning'] else {})} for m in models}}
+d['model']=PROVIDER+'/'+MODEL;d['small_model']=PROVIDER+'/'+CHAT;d.update(OC_TOP)
 savej(p,d)
 p=USER/'.omnigent/config.yaml';d=(yaml.safe_load(p.read_text()) if p.exists() else None) or {}
 providers=d.setdefault('providers',{})
@@ -31,7 +47,7 @@ for v in providers.values():
     if v.get('default')=='pi':v.pop('default')
     elif isinstance(v.get('default'),list) and 'pi' in v['default']:
         v['default']=[x for x in v['default'] if x!='pi']
-providers[PROVIDER]={'kind':'local','default':'pi','openai':{'base_url':BASE,'auth_command':'printf ds4-local','wire_api':'chat','models':{'default':MODEL,'chat':CHAT},'context_window':131072,'max_output_tokens':8192,'pricing':{'input_per_million':0,'output_per_million':0,'cache_read_per_million':0,'cache_write_per_million':0}}}
+providers[PROVIDER]={'kind':'local','default':'pi','openai':{'base_url':BASE,'auth_command':'printf %s'%KEY,'wire_api':'chat','models':{'default':MODEL,'chat':CHAT},'context_window':WINDOW,'max_output_tokens':OUT,'pricing':{'input_per_million':0,'output_per_million':0,'cache_read_per_million':0,'cache_write_per_million':0}}}
 d['opencode_model']=PROVIDER+'/'+MODEL
 bindings=d.setdefault('inference',{}).setdefault('harnesses',{})
 for harness in ['pi','pi-native']:bindings[harness]={'provider':PROVIDER,'default_model':MODEL}

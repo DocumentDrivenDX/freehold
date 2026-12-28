@@ -31,7 +31,7 @@ def main():
     rows_out = []
     for path in sorted(RESULTS.glob("*.json")):
         rows = json.loads(path.read_text())
-        if not rows or "context_target" not in rows[0]:
+        if not isinstance(rows, list) or not rows or "prefill_tps" not in rows[0]:
             continue
         for ctx in sorted({r["context_target"] for r in rows}):
             rs = [r for r in rows if r["context_target"] == ctx]

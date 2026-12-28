@@ -1,0 +1,62 @@
+[
+  {
+    "context_target": 32768,
+    "prompt_tokens": 32020,
+    "cached_tokens": 0,
+    "ttft_s": 5.64,
+    "decode_tps": 133.7,
+    "disk_read_mb_s_peak": 253.1,
+    "label": "cold-then-ram",
+    "request": 1
+  },
+  {
+    "context_target": 32768,
+    "prompt_tokens": 32020,
+    "cached_tokens": 32015,
+    "ttft_s": 0.31,
+    "decode_tps": 136.7,
+    "disk_read_mb_s_peak": 853.1,
+    "label": "cold-then-ram",
+    "request": 2
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 127122,
+    "cached_tokens": 0,
+    "ttft_s": 27.15,
+    "decode_tps": 109.7,
+    "disk_read_mb_s_peak": 361.3,
+    "label": "cold-then-ram",
+    "request": 1
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 127122,
+    "cached_tokens": 127117,
+    "ttft_s": 1.15,
+    "decode_tps": 100.8,
+    "disk_read_mb_s_peak": 2798.2,
+    "label": "cold-then-ram",
+    "request": 2
+  },
+  {
+    "context_target": 253000,
+    "prompt_tokens": 244985,
+    "cached_tokens": 0,
+    "ttft_s": 59.18,
+    "decode_tps": 99.6,
+    "disk_read_mb_s_peak": 112.2,
+    "label": "cold-then-ram",
+    "request": 1
+  },
+  {
+    "context_target": 253000,
+    "prompt_tokens": 244985,
+    "cached_tokens": 244980,
+    "ttft_s": 2.07,
+    "decode_tps": 102.8,
+    "disk_read_mb_s_peak": 3850.1,
+    "label": "cold-then-ram",
+    "request": 2
+  }
+]

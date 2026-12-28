@@ -98,11 +98,14 @@ brew install pi-coding-agent       # the agent client local-code runs
 | --- | --- |
 | Engine | oMLX 0.8.9, `brew install --cask omlx` |
 | Model | `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` at `b2ba2a33a33b9885ec2795ad418bcf54735499d1`, 32.8 GiB, 22 files hashed |
-| Server | 127.0.0.1:18080, state in `.cache/omlx` (not `~/.omlx`), memory guard 64 GB, MTP adaptive depth 3, 262144 context |
+| Server | 127.0.0.1:18080, state in `.cache/omlx` (not `~/.omlx`), memory guard 80 GB, 3 concurrent requests, MTP adaptive depth 3, 262144 context (native 1M, no YaRN needed) |
+| Cache | 8 GB hot RAM, 300 GB SSD cold tier in `.cache/omlx/cache.noindex` (write-through, survives restarts, excluded from Spotlight and Time Machine) |
+| Clients | `ops/install-local-model.py` writes matching pi and opencode providers (window 262144, output 32768, compaction, long timeouts) |
 | Client | pi with a private config in `.cache/omlx/pi-agent`; your `~/.pi` is not touched |
 
 `FREEHOLD_ENGINE=ds4` selects DwarfStar on a Mac for `local-code` and
 `serve.sh`. `./serve-omlx.sh --stop` stops the server this checkout started.
+Override with `FREEHOLD_OMLX_GUARD_GB`, `FREEHOLD_OMLX_MAX_CONCURRENT`, `FREEHOLD_OMLX_HOT_CACHE`, `FREEHOLD_OMLX_SSD_CACHE`, `FREEHOLD_OMLX_CACHE_DIR`, `FREEHOLD_OMLX_MTP=off`. Measured: 3 sessions at 256K peak 66.6 GiB; later sessions queue behind a serial prefill (about 60 s each) and per-stream decode falls about 1/N. A 245K prompt takes 59 s cold and 2 to 2.5 s from the SSD cache, also after a restart. For ds4 on a Mac, `serve-qwen.sh` keeps its KV cache in `.cache/kv-qwen38` (100 GB, cold limit 131072 tokens; override `FREEHOLD_KV_DISK_MB`). `bootstrap.sh --with-omlx` runs the setup.
 Model files default to `~/.omlx/models`; set `FREEHOLD_OMLX_MODELS` to move them.
 
 ## Fit

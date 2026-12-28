@@ -9,7 +9,7 @@ E    +  where <ExitCode.INTERRUPTED: 2> = <RunResult ret=2 len(stdout.lines)=48 
 ----------------------------- Captured stdout call -----------------------------
 ============================= test session starts ==============================
 platform darwin -- Python 3.11.17, pytest-8.0.0.dev0, pluggy-1.2.0
-rootdir: ~/Library/Caches/synaptiq-dev-tmp/pytest-of-erik/pytest-8606/test_constant_not_picked_as_module_docstring0
+rootdir: ~/Library/Caches/<tmp>/pytest-of-erik/pytest-8606/test_constant_not_picked_as_module_docstring0
 collected 0 items / 1 error
 
 ==================================== ERRORS ====================================

@@ -14,9 +14,24 @@ PIN = json.loads((ROOT / "benchmarks" / "omlx-model.json").read_text())
 def model_settings(base):
     path = Path(base) / "model_settings.json"
     document = json.loads(path.read_text()) if path.exists() else {"version": 4, "models": {}}
-    document.setdefault("models", {})[PIN["model"]["served_id"]] = PIN["model_settings"]
+    settings = dict(PIN["model_settings"])
+    if os.environ.get("FREEHOLD_OMLX_MTP") == "off":
+        settings["mtp_enabled"] = False
+    document.setdefault("models", {})[PIN["model"]["served_id"]] = settings
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(document, indent=2) + "\n")
+
+
+def pi_settings(agent):
+    return {
+        "defaultThinkingLevel": agent["thinking"],
+        "compaction": {
+            "enabled": True,
+            "reserveTokens": agent["compaction_reserve_tokens"],
+            "keepRecentTokens": agent["compaction_keep_recent_tokens"],
+        },
+        "httpIdleTimeoutMs": agent["http_idle_timeout_ms"],
+    }
 
 
 def pi_agent_dir(target):
@@ -55,11 +70,8 @@ def pi_agent_dir(target):
             }
         }
     }
-    settings = {
-        "defaultProvider": "omlx",
-        "defaultModel": model_id,
-        "defaultThinkingLevel": agent["thinking"],
-    }
+    settings = pi_settings(agent)
+    settings.update(defaultProvider="omlx", defaultModel=model_id)
     target = Path(target)
     target.mkdir(parents=True, exist_ok=True)
     (target / "models.json").write_text(json.dumps(models, indent=2) + "\n")
