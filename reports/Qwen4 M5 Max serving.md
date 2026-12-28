@@ -154,7 +154,7 @@ benchmarks/m5-max-qwen4/omlx-serve.sh oQ4e mtp cache 3
 That writes `mtp_enabled: true`, `mtp_adaptive_max_depth: 3`,
 `max_context_window: 262144`, temperature 1.0, top-p 0.95, top-k 20 for the
 model, and starts `omlx serve` on 127.0.0.1:18080 with API key `freehold-local`,
-a memory guard ceiling of 100 GB (the 4-bit build peaks near 41 GiB at 134K),
+a memory guard ceiling of 64 GB (the 4-bit build peaks at 44.8 GiB at 256K, measured with this ceiling: about 89 to 96 tok/s decode and 4,200 to 4,400 tok/s prefill at 259,493 prompt tokens; the throughput sweeps above used a 100 GB ceiling that was never reached),
 `--max-concurrent-requests 1`, a 16 GiB hot cache and a 100 GB SSD cold cache.
 Note that oMLX saves CLI flags into `~/.omlx/settings.json`, so they persist for
 later launches. Choose 4-bit: it is 17% faster than 8-bit at 32K and uses 37.6

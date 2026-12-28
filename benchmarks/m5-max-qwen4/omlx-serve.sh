@@ -46,7 +46,7 @@ else
 fi
 
 nohup omlx serve --model-dir "$SERVE" --host 127.0.0.1 --port 18080 \
-    --api-key freehold-local --memory-guard-gb "${GUARD_GB:-100}" --max-concurrent-requests 1 \
+    --api-key freehold-local --memory-guard-gb "${GUARD_GB:-64}" --max-concurrent-requests 1 \
     $CACHE_ARGS > "$ROOT/logs/m5max/omlx-$VARIANT-$MODE-$CACHE.log" 2>&1 &
 echo $! > "$PIDFILE"
 until curl -sf -H "Authorization: Bearer freehold-local" http://127.0.0.1:18080/v1/models >/dev/null; do sleep 1; done
