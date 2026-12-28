@@ -18,7 +18,6 @@ MTP=
 [ "$MODE" = mtp ] && MTP=--mtp-timing
 
 cd "$ROOT/ds4"
-# shellcheck disable=SC2086
 nohup ./ds4-server -m gguf/Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf --metal --ctx "${DS4_CTX:-139264}" \
     --host 127.0.0.1 --port 18100 $MTP "$@" > "$ROOT/logs/m5max/ds4-$TAG.log" 2>&1 &
 echo $! > "$PIDFILE"

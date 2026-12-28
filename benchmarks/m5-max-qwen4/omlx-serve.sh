@@ -45,7 +45,6 @@ else
     CACHE_ARGS="--no-cache"
 fi
 
-# shellcheck disable=SC2086
 nohup omlx serve --model-dir "$SERVE" --host 127.0.0.1 --port 18080 \
     --api-key freehold-local --memory-guard-gb 100 --max-concurrent-requests 1 \
     $CACHE_ARGS > "$ROOT/logs/m5max/omlx-$VARIANT-$MODE-$CACHE.log" 2>&1 &
