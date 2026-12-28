@@ -1,0 +1,38 @@
+diff --git a/src/flask/config.py b/src/flask/config.py
+index d4fc310f..50498718 100644
+--- a/src/flask/config.py
++++ b/src/flask/config.py
+@@ -234,6 +234,8 @@ class Config(dict):
+         filename: str,
+         load: t.Callable[[t.IO[t.Any]], t.Mapping],
+         silent: bool = False,
++        encoding: t.Optional[str] = None,
++        mode: str = "r",
+     ) -> bool:
+         """Update the values in the config from a file that is loaded
+         using the ``load`` parameter. The loaded data is passed to the
+@@ -254,6 +256,13 @@ class Config(dict):
+         :type load: ``Callable[[Reader], Mapping]`` where ``Reader``
+             implements a ``read`` method.
+         :param silent: Ignore the file if it doesn't exist.
++        :param encoding: The encoding used to open the file. Defaults
++            to ``None``, which uses the default encoding. Should be
++            ``None`` when opening the file in binary mode.
++        :param mode: The mode used to open the file, like the built-in
++            :func:`open`. Use ``"b"`` or ``"rb"`` if the ``load``
++            callable requires a binary file handle, e.g.
++            ``tomllib.load``. Defaults to text mode (``"r"``).
+         :return: ``True`` if the file was loaded successfully.
+ 
+         .. versionadded:: 2.0
+@@ -261,7 +270,9 @@ class Config(dict):
+         filename = os.path.join(self.root_path, filename)
+ 
+         try:
+-            with open(filename) as f:
++            open_mode = "rb" if mode == "b" else mode
++
++            with open(filename, mode=open_mode, encoding=encoding) as f:
+                 obj = load(f)
+         except OSError as e:
+             if silent and e.errno in (errno.ENOENT, errno.EISDIR):

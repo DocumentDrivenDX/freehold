@@ -1,0 +1,22 @@
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903faf..a6a4ad5dc 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -678,7 +678,7 @@ class AssertionRewriter(ast.NodeVisitor):
+                 and isinstance(item.value, ast.Constant)
+             ):
+                 doc = item.value.value
+-                if self.is_rewrite_disabled(doc):
++                if isinstance(doc, str) and self.is_rewrite_disabled(doc):
+                     return
+                 expect_docstring = False
+             elif (
+@@ -743,7 +743,7 @@ class AssertionRewriter(ast.NodeVisitor):
+ 
+     @staticmethod
+     def is_rewrite_disabled(docstring: str) -> bool:
+-        return "PYTEST_DONT_REWRITE" in docstring
++        return isinstance(docstring, str) and "PYTEST_DONT_REWRITE" in docstring
+ 
+     def variable(self) -> str:
+         """Get a new variable."""

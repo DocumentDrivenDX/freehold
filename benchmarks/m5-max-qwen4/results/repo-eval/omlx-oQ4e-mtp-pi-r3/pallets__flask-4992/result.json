@@ -1,0 +1,50 @@
+{
+  "label": "omlx-oQ4e-mtp-pi-r3",
+  "instance_id": "pallets__flask-4992",
+  "seconds": 171.9,
+  "agent_returncode": 0,
+  "stop_reason": "completed",
+  "source_files": [
+    "src/flask/config.py"
+  ],
+  "all_modified_files": [
+    "CHANGES.rst",
+    "docs/config.rst",
+    "src/flask/config.py",
+    "tests/test_config.py"
+  ],
+  "grading": {
+    "returncode": 1,
+    "seconds": 0.4631060410000032,
+    "tests": 19,
+    "failed": 1,
+    "errors": 0,
+    "skipped": 0,
+    "command": [
+      "/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/envs/pallets__flask-4992/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "--tb=short",
+      "--junitxml=/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/m5-max-qwen4/results/repo-eval/omlx-oQ4e-mtp-pi-r3/pallets__flask-4992/agent-final.xml",
+      "tests/test_config.py"
+    ]
+  },
+  "resolved": false,
+  "events": 1306,
+  "command": [
+    "pi",
+    "-p",
+    "--model",
+    "local/Qwen4-35B-A3B-oQ4e-mtp",
+    "--thinking",
+    "high",
+    "--no-session",
+    "--no-extensions",
+    "--no-skills",
+    "--no-context-files",
+    "--no-mcp",
+    "--mode",
+    "json"
+  ]
+}

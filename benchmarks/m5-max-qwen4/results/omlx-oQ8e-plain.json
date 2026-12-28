@@ -1,0 +1,98 @@
+[
+  {
+    "context_target": 512,
+    "prompt_tokens": 519,
+    "completion_tokens": 256,
+    "ttft_s": 0.205,
+    "prefill_tps": 2533.3,
+    "decode_tps": 107.4,
+    "peak_footprint_gib": 58.08,
+    "swap": "total = 8192.00M  used = 7401.25M  free = 790.75M  (encrypted)",
+    "label": "omlx-oQ8e-plain",
+    "repeat": 1
+  },
+  {
+    "context_target": 512,
+    "prompt_tokens": 519,
+    "completion_tokens": 256,
+    "ttft_s": 0.202,
+    "prefill_tps": 2568.8,
+    "decode_tps": 109.1,
+    "peak_footprint_gib": 58.09,
+    "swap": "total = 8192.00M  used = 7401.25M  free = 790.75M  (encrypted)",
+    "label": "omlx-oQ8e-plain",
+    "repeat": 2
+  },
+  {
+    "context_target": 8192,
+    "prompt_tokens": 8409,
+    "completion_tokens": 256,
+    "ttft_s": 2.365,
+    "prefill_tps": 3555.6,
+    "decode_tps": 105.16,
+    "peak_footprint_gib": 60.46,
+    "swap": "total = 8192.00M  used = 7401.25M  free = 790.75M  (encrypted)",
+    "label": "omlx-oQ8e-plain",
+    "repeat": 1
+  },
+  {
+    "context_target": 8192,
+    "prompt_tokens": 8409,
+    "completion_tokens": 256,
+    "ttft_s": 2.451,
+    "prefill_tps": 3430.2,
+    "decode_tps": 105.9,
+    "peak_footprint_gib": 60.31,
+    "swap": "total = 8192.00M  used = 7401.25M  free = 790.75M  (encrypted)",
+    "label": "omlx-oQ8e-plain",
+    "repeat": 2
+  },
+  {
+    "context_target": 32768,
+    "prompt_tokens": 33894,
+    "completion_tokens": 256,
+    "ttft_s": 8.501,
+    "prefill_tps": 3987.2,
+    "decode_tps": 101.96,
+    "peak_footprint_gib": 61.21,
+    "swap": "total = 8192.00M  used = 7393.25M  free = 798.75M  (encrypted)",
+    "label": "omlx-oQ8e-plain",
+    "repeat": 1
+  },
+  {
+    "context_target": 32768,
+    "prompt_tokens": 33895,
+    "completion_tokens": 256,
+    "ttft_s": 8.165,
+    "prefill_tps": 4151.5,
+    "decode_tps": 102.82,
+    "peak_footprint_gib": 61.34,
+    "swap": "total = 8192.00M  used = 7393.25M  free = 798.75M  (encrypted)",
+    "label": "omlx-oQ8e-plain",
+    "repeat": 2
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 134834,
+    "completion_tokens": 256,
+    "ttft_s": 33.37,
+    "prefill_tps": 4040.6,
+    "decode_tps": 89.89,
+    "peak_footprint_gib": 64.18,
+    "swap": "total = 8192.00M  used = 7393.25M  free = 798.75M  (encrypted)",
+    "label": "omlx-oQ8e-plain",
+    "repeat": 1
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 134835,
+    "completion_tokens": 256,
+    "ttft_s": 34.563,
+    "prefill_tps": 3901.2,
+    "decode_tps": 89.22,
+    "peak_footprint_gib": 64.24,
+    "swap": "total = 8192.00M  used = 7257.25M  free = 934.75M  (encrypted)",
+    "label": "omlx-oQ8e-plain",
+    "repeat": 2
+  }
+]

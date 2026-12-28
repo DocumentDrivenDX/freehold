@@ -1,0 +1,64 @@
+diff --git a/src/flask/cli.py b/src/flask/cli.py
+index 37a15ff2..52f088d8 100644
+--- a/src/flask/cli.py
++++ b/src/flask/cli.py
+@@ -1018,20 +1018,50 @@ def routes_command(sort: str, all_methods: bool) -> None:
+         for rule in rules
+     ]
+ 
+-    headers = ("Endpoint", "Methods", "Rule")
+-    widths = (
+-        max(len(rule.endpoint) for rule in rules),
+-        max(len(methods) for methods in rule_methods),
+-        max(len(rule.rule) for rule in rules),
++    # Determine the domain each rule is served on, based on the SERVER_NAME
++    # config value and the subdomain or host of each rule. The column is only
++    # shown when it provides useful information.
++    server_name = current_app.config.get("SERVER_NAME")
++    rule_domains = []
++
++    for rule in rules:
++        if rule.host:
++            rule_domains.append(str(rule.host))
++        elif server_name:
++            if rule.subdomain:
++                rule_domains.append(f"{rule.subdomain}.{server_name}")
++            else:
++                rule_domains.append(str(server_name))
++        elif rule.subdomain:
++            rule_domains.append(str(rule.subdomain))
++        else:
++            rule_domains.append("-")
++
++    show_domains = bool(server_name) or any(
++        rule.host or rule.subdomain for rule in rules
+     )
+-    widths = [max(len(h), w) for h, w in zip(headers, widths)]
+-    row = "{{0:<{0}}}  {{1:<{1}}}  {{2:<{2}}}".format(*widths)
++
++    columns: list[tuple[str, list[str]]] = []
++
++    if show_domains:
++        columns.append(("Domain", rule_domains))
++
++    columns.append(("Endpoint", [rule.endpoint for rule in rules]))
++    columns.append(("Methods", rule_methods))
++    columns.append(("Rule", [rule.rule for rule in rules]))
++
++    headers = [name for name, _ in columns]
++    widths = [
++        max(len(name), max(len(value) for value in values))
++        for name, values in columns
++    ]
++    row = "  ".join("{%d:<%d}" % (i, width) for i, width in enumerate(widths))
+ 
+     click.echo(row.format(*headers).strip())
+     click.echo(row.format(*("-" * width for width in widths)))
+ 
+-    for rule, methods in zip(rules, rule_methods):
+-        click.echo(row.format(rule.endpoint, methods, rule.rule).rstrip())
++    for values in zip(*(values for _, values in columns)):
++        click.echo(row.format(*values).rstrip())
+ 
+ 
+ cli = FlaskGroup(

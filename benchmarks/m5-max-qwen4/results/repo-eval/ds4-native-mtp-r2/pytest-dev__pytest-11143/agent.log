@@ -1,0 +1,1244 @@
+ds4: Qwen4 built-in vision encoder (0.84 GiB)
+ds4: warming mapped tensor pages: 0.84 GiB
+ds4: warmed tensor pages in 0.058s (checksum=6594065)
+ds4: Qwen BF16 n-grams: 38.15 GiB, disk reads only
+ds4: Metal device Apple M5 Max, 128.00 GiB RAM
+ds4: Metal 4 tensor API enabled for Tensor kernels
+ds4: drift-patch flags hc_stable=on norm_unify=on kv_raw_f32=off rope_exp2_log2=off math_safe=off tensor_matmul=on
+ds4: Metal model views created in 0.799 ms, residency requested in 176.840 ms, warmup 3.974 ms (mapped 23249.44 MiB from offset 10.52 MiB)
+ds4: Metal mapped mmaped model as 1 overlapping shared buffers
+ds4: Metal model views created in 0.065 ms, residency requested in 291.398 ms, warmup 0.998 ms (mapped 860.98 MiB from offset 0.02 MiB)
+ds4: Metal mapped mmaped model as 2 overlapping shared buffers
+ds4: metal backend initialized for graph diagnostics
+ds4: memory: KV 0.88 GiB (raw 0.69 + compressed 0.19) + buffers 6.36 GiB + resident model 22.70 GiB = 29.94 GiB planned
+ds4: memory detail: ctx=32768 prefill_cap=8192 raw_kv_rows=32768 compressed_kv_rows=8193 backend=metal
+Let me inspect the repository first.
+
+🛠️ $ 
+ls -la && git log --oneline -3 && python -V
+🛠️ $ 
+grep -n "is_rewrite_disabled" -r /usr/local/lib/python3.8/site-packages/_pytest/assertion/rewrite.py 2>/dev/null | head; python -c "import pytest; print(pytest.__file__, pytest.__version__)"
+
+total 232
+drwxr-xr-x@ 32 erik  staff   1024 Dec 28 12:30 .
+drwxr-xr-x@  5 erik  staff    160 Dec 28 11:17 ..
+-rw-r--r--@  1 erik  staff    633 Dec 28 11:17 .coveragerc
+drwxr-xr-x@ 13 erik  staff    416 Dec 28 12:36 .git
+-rw-r--r--@  1 erik  staff     21 Dec 28 11:17 .gitattributes
+-rw-r--r--@  1 erik  staff    920 Dec 28 11:17 .gitblameignore
+drwxr-xr-x@  9 erik  staff    288 Dec 28 11:17 .github
+-rw-r--r--@  1 erik  staff    740 Dec 28 11:17 .gitignore
+-rw-r--r--@  1 erik  staff   3442 Dec 28 11:17 .pre-commit-config.yaml
+-rw-r--r--@  1 erik  staff    433 Dec 28 11:17 .readthedocs.yml
+-rw-r--r--@  1 erik  staff   6141 Dec 28 11:17 AUTHORS
+-rw-r--r--@  1 erik  staff    230 Dec 28 11:17 CHANGELOG.rst
+-rw-r--r--@  1 erik  staff    475 Dec 28 11:17 CITATION
+-rw-r--r--@  1 erik  staff   3720 Dec 28 11:17 CODE_OF_CONDUCT.md
+-rw-r--r--@  1 erik  staff  20149 Dec 28 11:17 CONTRIBUTING.rst
+-rw-r--r--@  1 erik  staff   1091 Dec 28 11:17 LICENSE
+-rw-r--r--@  1 erik  staff   1953 Dec 28 11:17 OPENCOLLECTIVE.rst
+-rw-r--r--@  1 erik  staff   5628 Dec 28 11:17 README.rst
+-rw-r--r--@  1 erik  staff   6453 Dec 28 11:17 RELEASING.rst
+-rw-r--r--@  1 erik  staff   2385 Dec 28 11:17 TIDELIFT.rst
+drwxr-xr-x@  9 erik  staff    288 Dec 28 11:17 bench
+drwxr-xr-x@ 14 erik  staff    448 Dec 28 12:30 changelog
+-rw-r--r--@  1 erik  staff    133 Dec 28 11:17 codecov.yml
+drwxr-xr-x@  3 erik  staff     96 Dec 28 11:17 doc
+drwxr-xr-x@  3 erik  staff     96 Dec 28 11:17 extra
+-rw-r--r--@  1 erik  staff   4095 Dec 28 11:17 pyproject.toml
+drwxr-xr-x@ 11 erik  staff    352 Dec 28 11:17 scripts
+-rw-r--r--@  1 erik  staff   2601 Dec 28 11:17 setup.cfg
+-rw-r--r--@  1 erik  staff     69 Dec 28 11:17 setup.py
+drwxr-xr-x@  5 erik  staff    160 Dec 28 11:17 src
+drwxr-xr-x@ 65 erik  staff   2080 Dec 28 12:30 testing
+-rw-r--r--@  1 erik  staff   5604 Dec 28 11:17 tox.ini
+6995257cf [pre-commit.ci] pre-commit autoupdate (#11165)
+bea56b30a Switch to deploy environment and configure for pypi oidc (#10925)
+b84708422 [automated] Update plugin list (#11159)
+Python 3.11.17
+[0m/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/pytest/__init__.py 8.0.0.dev0
+[0mThe repo is pytest itself. Let's look at the rewrite.py in the repo.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && grep -n "docstring\|is_rewrite_disabled\|def run" src/_pytest/assertion/rewrite.py | head -40
+
+253:            if not AssertionRewriter.is_rewrite_disabled(
+660:    def run(self, mod: ast.Module) -> None:
+667:        # docstrings and __future__ imports, so first figure out where that is.
+668:        doc = getattr(mod, "docstring", None)
+669:        expect_docstring = doc is None
+670:        if doc is not None and self.is_rewrite_disabled(doc):
+676:                expect_docstring
+681:                if self.is_rewrite_disabled(doc):
+683:                expect_docstring = False
+745:    def is_rewrite_disabled(docstring: str) -> bool:
+746:        return "PYTEST_DONT_REWRITE" in docstring
+[0m
+🛠️ Reading 
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/assertion/rewrite.py
+ 
+640
+:
+120
+...
+
+Bug: `doc = item.value.value` may be a non-str constant (e.g. a number, bytes, None, True). Then is_rewrite_disabled(docstring) does `in docstring` -> TypeError. Also line 668: `getattr(mod, "docstring", None)` — in CPython ast, docstring is always str. But actually with `ast.parse`, docstring is str. The issue is the Expr Constant case.
+
+Fix: only treat as docstring if isinstance(item.value.value, str). Let's fix:
+
+```python
+        for item in mod.body:
+            if (
+                expect_docstring
+                and isinstance(item, ast.Expr)
+                and isinstance(item.value, ast.Constant)
+                and isinstance(item.value.value, str)
+            ):
+                doc = item.value.value
+                if self.is_rewrite_disabled(doc):
+                    return
+                expect_docstring = False
+            elif ...
+```
+
+Also is_rewrite_disabled could be made robust: `return docstring is not None and "PYTEST_DONT_REWRITE" in docstring`. But better to fix the root: the constant check.
+
+Let me also check line 253 usage (do_extract or similar) — check.
+
+Also there's an issue: if the first expression is a number, previously expect_docstring stays True and it continues to loop; the docstring-detection also affects `pos`? Actually with expect_docstring True and a non-str Expr, the elif ImportFrom check would fail, so break with pos=0. So the fix must handle the non-str constant by breaking (not consuming it) — with my fix, the first branch fails, then elif fails, so break at pos=0. Good.
+
+Let me check line 253 context.
+
+🛠️ Reading 
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/assertion/rewrite.py
+ 
+230
+:
+50
+...
+
+Now apply fix. Also there's a subtlety about `doc = getattr(mod, "docstring", None)` — CPython's ast.parse sets docstring attribute which is a str or None. Fine.
+
+Actually wait — also consider that if the first statement is a non-str expression like `1`, the loop breaks at pos 0 but `item` variable... `item` is set from the loop iteration so lineno = item.lineno. Fine.
+
+Now let's also consider a subtle bug: if the module starts with a non-str Expr and then a `__future__` import, previously it would break. That's the same behavior after fix (break). Fine.
+
+Let me write the fix.
+
+🛠️ edit  path=
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/assertion/rewrite.py
+- 
+-             if (
+-                 expect_docstring
+-                 and isinstance(item, ast.Expr)
+-                 and isinstance(item.value, ast.Constant)
+-             ):
+-                 doc = item.value.value
+-                 if self.is_rewrite_disabled(doc):
+-                     return
+-                 expect_docstring = False
++ 
++             if (
++                 expect_docstring
++                 and isinstance(item, ast.Expr)
++                 and isinstance(item.value, ast.Constant)
++                 and isinstance(item.value.value, str)
++             ):
++                 doc = item.value.value
++                 if self.is_rewrite_disabled(doc):
++                     return
++                 expect_docstring = False
+
+Hmm, but wait. With the fix, a module whose first expression is a number: `expect_docstring` stays True, the elif fails, break. But then imports get inserted at pos=0, before the number expression. That's fine.
+
+But there's another subtlety: what if the module is like:
+
+```
+1
+```
+plus a subsequent string expr? e.g.
+```
+42
+"hello"
+```
+The loop breaks at the first item (number), so the second string isn't treated as docstring — correct behavior since the number is not a docstring.
+
+Now, is that the complete fix? Consider also that `mod.docstring` from ast.parse is str. But what about the module docstring attribute set by pytest when parsing? Let's check where mod is parsed in _rewrite_test / rewrite_asserts.
+
+Actually, there's a second potential issue: `getattr(mod, "docstring", None)` — for a module parsed by `ast.parse`, docstring exists. But some code may set `mod.docstring`? Let's check the caller.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && sed -n 300,420p src/_pytest/assertion/rewrite.py
+
+[90m[showing first output lines]
+[0m    flags = b"\x00\x00\x00\x00"
+    fp.write(flags)
+    # as of now, bytecode header expects 32-bit numbers for size and mtime (#4903)
+    mtime = int(source_stat.st_mtime) & 0xFFFFFFFF
+    size = source_stat.st_size & 0xFFFFFFFF
+    # "<LL" stands for 2 unsigned longs, little-endian.
+    fp.write(struct.pack("<LL", mtime, size))
+    fp.write(marshal.dumps(co))
+
+
+def _write_pyc(
+    state: "AssertionState",
+    co: types.CodeType,
+    source_stat: os.stat_result,
+    pyc: Path,
+) -> bool:
+    proc_pyc = f"{pyc}.{os.getpid()}"
+    try:
+        with open(proc_pyc, "wb") as fp:
+            _write_pyc_fp(fp, source_stat, co)
+    except OSError as e:
+        state.trace(f"error writing pyc file at {proc_pyc}: errno={e.errno}")
+        return False
+
+    try:
+        os.replace(proc_pyc, pyc)
+    except OSError as e:
+        state.trace(f"error writing pyc file at {pyc}: {e}")
+        # we ignore any failure to write the cache file
+        # there are many reasons, permission-denied, pycache dir being a
+        # file etc.
+        return False
+    return True
+
+
+def _rewrite_test(fn: Path, config: Config) -> Tuple[os.stat_result, types.CodeType]:
+    """Read and rewrite *fn* and return the code object."""
+    stat = os.stat(fn)
+    source = fn.read_bytes()
+    strfn = str(fn)
+    tree = ast.parse(source, filename=strfn)
+    rewrite_asserts(tree, source, strfn, config)
+    co = compile(tree, strfn, "exec", dont_inherit=True)
+    return stat, co
+
+
+def _read_pyc(
+    source: Path, pyc: Path, trace: Callable[[str], None] = lambda x: None
+) -> Optional[types.CodeType]:
+    """Possibly read a pytest pyc containing rewritten code.
+
+    Return rewritten code if successful or None if not.
+    """
+    try:
+        fp = open(pyc, "rb")
+    except OSError:
+        return None
+    with fp:
+        try:
+            stat_result = os.stat(source)
+            mtime = int(stat_result.st_mtime)
+            size = stat_result.st_size
+            data = fp.read(16)
+        except OSError as e:
+            trace(f"_read_pyc({source}): OSError {e}")
+            return None
+        # Check for invalid or out of date pyc file.
+        if len(data) != (16):
+            trace("_read_pyc(%s): invalid pyc (too short)" % source)
+            return None
+        if data[:4] != importlib.util.MAGIC_NUMBER:
+            trace("_read_pyc(%s): invalid pyc (bad magic number)" % source)
+            return None
+        if data[4:8] != b"\x00\x00\x00\x00":
+            trace("_read_pyc(%s): invalid pyc (unsupported flags)" % source)
+            return None
+        mtime_data = data[8:12]
+        if int.from_bytes(mtime_data, "little") != mtime & 0xFFFFFFFF:
+            trace("_read_pyc(%s): out of date" % source)
+            return None
+        size_data = data[12:16]
+        if int.from_bytes(size_data, "little") != size & 0xFFFFFFFF:
+            trace("_read_pyc(%s): invalid pyc (incorrect size)" % source)
+            return None
+        try:
+            co = marshal.load(fp)
+        except Exception as e:
+            trace(f"_read_pyc({source}): marshal.load error {e}")
+            return None
+        if not isinstance(co, types.CodeType):
+            trace("_read_pyc(%s): not a code object" % source)
+            return None
+        return co
+
+
+def rewrite_asserts(
+    mod: ast.Module,
+    source: bytes,
+    module_path: Optional[str] = None,
+    config: Optional[Config] = None,
+[0mGood. Now let me write a test. Where do tests for rewriting live? testing/test_assertrewrite.py probably, plus testing/python/fixtures? Let's look for existing test about PYTEST_DONT_REWRITE docstring.
+
+Also I should add a changelog entry (changelog/11143.bugfix.rst?) The issue number — the repo dir name suggests pytest-dev__pytest-11143, so issue #11143. Let's check changelog dir format. Adding changelog isn't strictly required but is good practice for pytest. Let me check changelog conventions.
+
+Let me search for existing tests.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && grep -rn "PYTEST_DONT_REWRITE" testing/ | head -20 && ls changelog | head -30
+
+testing/test_assertrewrite.py:138:        s = """'PYTEST_DONT_REWRITE'\nassert 14"""
+testing/test_assertrewrite.py:147:            "plugin.py": "'PYTEST_DONT_REWRITE'",
+testing/test_assertrewrite.py:1294:            'PYTEST_DONT_REWRITE'
+10337.bugfix.rst
+10447.bugfix.rst
+10811.bugfix.rst
+11011.doc.rst
+11151.breaking.rst
+3664.deprecation.rst
+7363.breaking.rst
+8976.breaking.rst
+9036.bugfix.rst
+9288.breaking.rst
+README.rst
+_template.rst
+[0m
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && sed -n 120,170p testing/test_assertrewrite.py && echo ---- && sed -n 1275,1310p testing/test_assertrewrite.py
+
+        assert False, (
+
+            "Ouch"
+          )
+
+        """
+        )
+        m = rewrite(s)
+        for node in m.body:
+            if isinstance(node, ast.Import):
+                continue
+            for n in [node, *ast.iter_child_nodes(node)]:
+                assert n.lineno == 3
+                assert n.col_offset == 0
+                assert n.end_lineno == 6
+                assert n.end_col_offset == 3
+
+    def test_dont_rewrite(self) -> None:
+        s = """'PYTEST_DONT_REWRITE'\nassert 14"""
+        m = rewrite(s)
+        assert len(m.body) == 2
+        assert isinstance(m.body[1], ast.Assert)
+        assert m.body[1].msg is None
+
+    def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+        contents = {
+            "conftest.py": "pytest_plugins = 'plugin'; import plugin",
+            "plugin.py": "'PYTEST_DONT_REWRITE'",
+            "test_foo.py": "def test_foo(): pass",
+        }
+        pytester.makepyfile(**contents)
+        result = pytester.runpytest_subprocess()
+        assert "warning" not in "".join(result.outlines)
+
+    def test_rewrites_plugin_as_a_package(self, pytester: Pytester) -> None:
+        pkgdir = pytester.mkpydir("plugin")
+        pkgdir.joinpath("__init__.py").write_text(
+            "import pytest\n"
+            "@pytest.fixture\n"
+            "def special_asserter():\n"
+            "    def special_assert(x, y):\n"
+            "        assert x == y\n"
+            "    return special_assert\n",
+            encoding="utf-8",
+        )
+        pytester.makeconftest('pytest_plugins = ["plugin"]')
+        pytester.makepyfile("def test(special_asserter): special_asserter(1, 2)\n")
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines(["*assert 1 == 2*"])
+
+    def test_honors_pep_235(self, pytester: Pytester, monkeypatch) -> None:
+----
+            """
+            def my_func(before, after):
+                return before == after
+
+            def change_value(value):
+                return value.lower()
+
+            def test_walrus_conversion():
+                a = "Hello"
+                assert not my_func(a, a := change_value(a))
+                assert a == "hello"
+        """
+        )
+        result = pytester.runpytest()
+        assert result.ret == 0
+
+    def test_assertion_walrus_operator_dont_rewrite(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            'PYTEST_DONT_REWRITE'
+            def my_func(before, after):
+                return before == after
+
+            def change_value(value):
+                return value.lower()
+
+            def test_walrus_conversion_dont_rewrite():
+                a = "Hello"
+                assert not my_func(a, a := change_value(a))
+                assert a == "hello"
+        """
+        )
+        result = pytester.runpytest()
+        assert result.ret == 0
+
+    def test_assertion_inline_walrus_operator(self, pytester: Pytester) -> None:
+[0mNow let's look at the `rewrite` helper in test_assertrewrite.py to write a unit-level test.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && sed -n 1,60p testing/test_assertrewrite.py
+
+import ast
+import errno
+import glob
+import importlib
+import marshal
+import os
+import py_compile
+import stat
+import sys
+import textwrap
+import zipfile
+from functools import partial
+from pathlib import Path
+from typing import cast
+from typing import Dict
+from typing import Generator
+from typing import List
+from typing import Mapping
+from typing import Optional
+from typing import Set
+from unittest import mock
+
+import _pytest._code
+import pytest
+from _pytest._io.saferepr import DEFAULT_REPR_MAX_SIZE
+from _pytest.assertion import util
+from _pytest.assertion.rewrite import _get_assertion_exprs
+from _pytest.assertion.rewrite import _get_maxsize_for_saferepr
+from _pytest.assertion.rewrite import AssertionRewritingHook
+from _pytest.assertion.rewrite import get_cache_dir
+from _pytest.assertion.rewrite import PYC_TAIL
+from _pytest.assertion.rewrite import PYTEST_TAG
+from _pytest.assertion.rewrite import rewrite_asserts
+from _pytest.config import Config
+from _pytest.config import ExitCode
+from _pytest.pathlib import make_numbered_dir
+from _pytest.pytester import Pytester
+
+
+def rewrite(src: str) -> ast.Module:
+    tree = ast.parse(src)
+    rewrite_asserts(tree, src.encode())
+    return tree
+
+
+def getmsg(
+    f, extra_ns: Optional[Mapping[str, object]] = None, *, must_pass: bool = False
+) -> Optional[str]:
+    """Rewrite the assertions in f, run it, and get the failure message."""
+    src = "\n".join(_pytest._code.Code.from_function(f).source().lines)
+    mod = rewrite(src)
+    code = compile(mod, "<test>", "exec")
+    ns: Dict[str, object] = {}
+    if extra_ns is not None:
+        ns.update(extra_ns)
+    exec(code, ns)
+    func = ns[f.__name__]
+    try:
+        func()  # type: ignore[operator]
+    except AssertionError:
+[0mNow write a test. I'll add tests in testing/test_assertrewrite.py near test_dont_rewrite. Adding a new test is allowed ("You may add new tests"). Let's add:
+
+```python
+    @pytest.mark.parametrize("value", ["1", "1.0", "b'foo'", "None", "True", "..."])
+    def test_rewrite_does_not_mistake_non_string_docstring(self, value):
+        ...
+```
+
+Hmm, careful: `...` (Ellipsis) — `x = ...`? An Expr with Ellipsis constant is not a string, and in Python that IS considered a docstring-like? Actually ast.get_docstring returns None for Ellipsis expression? Let's check: `ast.get_docstring(ast.parse("..."))` returns None in Python 3.8+? Actually the docstring for `...` — ast.get_docstring checks `isinstance(node_value, str)`, returns None. Hmm but historically `...` was used as docstring for namespace packages (Python 3.6-3.7?). Let's just check behavior in 3.11.
+
+Also, careful about the fix with `expect_docstring`: for module starting with a non-str Expr, we break and pos stays 0, so imports inserted at top. Good.
+
+But there's another consideration: what if the module is:
+```
+1
+def test_...
+```
+Wait, `lineno` uses item — after loop breaks, item is the number Expr, so lineno = 1. Fine.
+
+Let me also verify the actual failing scenario end-to-end via pytester-ish test. Let me write the test using `rewrite` helper (unit) plus an end-to-end test with pytester.runpytest to confirm collection works.
+
+Let me check ast behavior for various constant types and whether Ellipsis counts.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python - <<'EOF'
+import ast
+for src in ["1\n", "1.0\n", "b'x'\n", "None\n", "True\n", "...\n"]:
+    t = ast.parse(src)
+    print(repr(src), "docstring=", repr(getattr(t,'docstring','NOATTR')), "get_docstring=", repr(ast.get_docstring(t)))
+EOF
+
+'1\n' docstring= 'NOATTR' get_docstring= None
+'1.0\n' docstring= 'NOATTR' get_docstring= None
+"b'x'\n" docstring= 'NOATTR' get_docstring= None
+'None\n' docstring= 'NOATTR' get_docstring= None
+'True\n' docstring= 'NOATTR' get_docstring= None
+'...\n' docstring= 'NOATTR' get_docstring= None
+[0mInteresting: `getattr(t, 'docstring', 'NOATTR')` says NOATTR — because ast.Module in 3.11 doesn't have a docstring attribute? Hmm, actually in Python 3.13 there is. Let me double check: In Python 3.8+, `ast.parse` doesn't set `docstring` on Module (that was added in 3.13 maybe? Actually `ast.Module.docstring` doesn't exist in CPython's ast for 3.11). Hmm, but pytest's code uses `getattr(mod, "docstring", None)`. Wait — maybe pytest sets it elsewhere. Let me check git history / other usage: maybe the `mod` passed to `run` here is not from ast.parse directly but modified... In rewrite_asserts, there's a step that handles docstring? Let me check the whole rewrite_asserts function.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && sed -n 410,470p src/_pytest/assertion/rewrite.py && grep -rn "docstring" src/_pytest/assertion/rewrite.py
+
+    Normally assertion.util.format_explanation() does this but for a
+    custom repr it is possible to contain one of the special escape
+    sequences, especially '\n{' and '\n}' are likely to be present in
+    JSON reprs.
+    """
+    maxsize = _get_maxsize_for_saferepr(util._config)
+    return saferepr(obj, maxsize=maxsize).replace("\n", "\\n")
+
+
+def _get_maxsize_for_saferepr(config: Optional[Config]) -> Optional[int]:
+    """Get `maxsize` configuration for saferepr based on the given config object."""
+    verbosity = config.getoption("verbose") if config is not None else 0
+    if verbosity >= 2:
+        return None
+    if verbosity >= 1:
+        return DEFAULT_REPR_MAX_SIZE * 10
+    return DEFAULT_REPR_MAX_SIZE
+
+
+def _format_assertmsg(obj: object) -> str:
+    r"""Format the custom assertion message given.
+
+    For strings this simply replaces newlines with '\n~' so that
+    util.format_explanation() will preserve them instead of escaping
+    newlines.  For other objects saferepr() is used first.
+    """
+    # reprlib appears to have a bug which means that if a string
+    # contains a newline it gets escaped, however if an object has a
+    # .__repr__() which contains newlines it does not get escaped.
+    # However in either case we want to preserve the newline.
+    replaces = [("\n", "\n~"), ("%", "%%")]
+    if not isinstance(obj, str):
+        obj = saferepr(obj)
+        replaces.append(("\\n", "\n~"))
+
+    for r1, r2 in replaces:
+        obj = obj.replace(r1, r2)
+
+    return obj
+
+
+def _should_repr_global_name(obj: object) -> bool:
+    if callable(obj):
+        return False
+
+    try:
+        return not hasattr(obj, "__name__")
+    except Exception:
+        return True
+
+
+def _format_boolop(explanations: Iterable[str], is_or: bool) -> str:
+    explanation = "(" + (is_or and " or " or " and ").join(explanations) + ")"
+    return explanation.replace("%", "%%")
+
+
+def _call_reprcompare(
+    ops: Sequence[str],
+    results: Sequence[bool],
+    expls: Sequence[str],
+    each_obj: Sequence[object],
+src/_pytest/assertion/rewrite.py:667:        # docstrings and __future__ imports, so first figure out where that is.
+src/_pytest/assertion/rewrite.py:668:        doc = getattr(mod, "docstring", None)
+src/_pytest/assertion/rewrite.py:669:        expect_docstring = doc is None
+src/_pytest/assertion/rewrite.py:676:                expect_docstring
+src/_pytest/assertion/rewrite.py:684:                expect_docstring = False
+src/_pytest/assertion/rewrite.py:746:    def is_rewrite_disabled(docstring: str) -> bool:
+src/_pytest/assertion/rewrite.py:747:        return "PYTEST_DONT_REWRITE" in docstring
+[0mOK so `mod.docstring` is generally not present (getattr → None), and the loop handles the docstring detection. The bug is the non-str Constant check.
+
+Now write tests. Let me add a test to testing/test_assertrewrite.py near test_dont_rewrite.
+
+Test ideas:
+1. `def test_dont_rewrite_with_number_first` — parametrize sources with non-str constants: `1\nassert 1`, `None\n...`, `b"x"`, `1.5`, `True`, `...` and assert rewriting still happens (assert gets rewritten, i.e., there's an explanation) and no TypeError.
+
+Use `getmsg` to verify rewriting works: getmsg(compile+exec). Simpler: use `rewrite(src)` and check that the module contains rewritten assert code (i.e., body contains an Import and the assert has been replaced with an If statement).
+
+Let me write:
+
+```python
+    @pytest.mark.parametrize(
+        "source",
+        [
+            pytest.param("1\nassert 1 == 2", id="int"),
+            pytest.param("1.5\nassert 1 == 2", id="float"),
+            pytest.param("b'x'\nassert 1 == 2", id="bytes"),
+            pytest.param("None\nassert 1 == 2", id="none"),
+            pytest.param("True\nassert 1 == 2", id="bool"),
+            pytest.param("...\nassert 1 == 2", id="ellipsis"),
+        ],
+    )
+    def test_dont_rewrite_first_expression_not_string(self, source: str) -> None:
+        m = rewrite(source)
+        ...
+```
+
+Wait, careful with `rewrite(src)` — `rewrite_asserts(tree, src.encode())`, and compile it. Let's check whether the assertion is actually rewritten: rewritten assert becomes `if not ...: raise AssertionError(...)`. Simpler check: verify that the module body's first statement is an Import (special imports inserted at top) and that no `ast.Assert` remains. Actually before the fix, rewrite raises TypeError so the test would error. After fix, check that the assert got rewritten:
+
+```python
+        assert not any(isinstance(n, ast.Assert) for n in ast.walk(m))
+        assert isinstance(m.body[0], ast.Import)
+```
+
+Hmm, but with `assert 1 == 2` rewritten, there's `if not ...: _call_reprcompare...` and raise. Let me confirm there's no remaining ast.Assert.
+
+Also add an end-to-end test using pytester to ensure collection works:
+
+```python
+    def test_number_first_expression_collection(self, pytester: Pytester) -> None:
+        pytester.makepyfile("""
+            1
+            def test_foo():
+                assert 1 == 2
+        """)
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines(["*assert 1 == 2*"])
+```
+
+Hmm, but the module-level `1` with assertion failure inside test. Let's make it pass assertion but check it's rewritten... Actually fnmatch on the failure message shows rewriting happened. Let's keep it simple: `result.assert_outcomes(passed=1)` plus check rewritten? I'll do a failing assertion to prove rewriting.
+
+Actually more direct: a test that just imports the module (collection) — e.g.
+
+```python
+        pytester.makepyfile(test_mod="1\nassert False, 'boom'\n")
+        result = pytester.runpytest()
+        result.assert_outcomes(errors=1)  # hmm, module-level assert error
+```
+
+Better: keep test inside function:
+```python
+def test_first_expression_is_number(pytester):
+    pytester.makepyfile(test_example="1\ndef test_foo():\n    assert 1 == 2\n")
+    result = pytester.runpytest()
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*assert 1 == 2*", "*@pytest_ar*"])
+```
+Hmm, the `@pytest_ar` appears in traceback? Rewritten code shows `@pytest_ar._call_reprcompare`? The traceback of rewritten assertion shows lines from original source though. Simpler: just `result.assert_outcomes(failed=1)`.
+
+Actually the primary regression: collection error. If we just have `1` at module level and no test functions... `assert_outcomes(errors=0)`. Let's do:
+
+```python
+    def test_first_expression_is_number(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            1
+            def test_foo():
+                assert 1 == 2
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(failed=1)
+        result.stdout.fnmatch_lines(["*assert 1 == 2*"])
+```
+
+Note pytester.runpytest runs in-process; the assertion rewriting writes cache to tmp — fine.
+
+Also I want to test that a real docstring still disables rewriting when it's not first? Not needed.
+
+Also should I handle `is_rewrite_disabled` robustness? The type signature says str. With the fix, doc is always str (either from mod.docstring which... hmm, in Python 3.13+ `ast.Module.docstring` exists and is str or None). Actually careful: `getattr(mod, "docstring", None)` in 3.13 returns the docstring string; that's str. Fine.
+
+But wait — what about Python 3.12/3.13? In Python 3.13, ast.Module has `docstring` attribute? Let me not worry.
+
+Hmm, but there's a subtlety worth considering: in newer Python (3.13?), `mod.docstring` could be set... but if the first statement is a non-str Expr and mod.docstring exists, it would be None. Fine.
+
+Now also consider: what if the module's first statement is an Expr with a string that contains f-string? Not applicable.
+
+Let me now also think about whether there could be an additional aspect of the issue: the reporter's file first expression is a number and mistaken as docstring. My fix addresses it. Let's also check the upstream fix to be safe... I'm told not to consult upstream solutions. Fine, my reasoning is sound.
+
+Let's write the tests now.
+
+Where in the file to insert? After test_dont_rewrite. Let me find exact lines and add tests there. Also, I could add tests in a new test file to avoid modifying existing tests — but adding new test functions to existing file doesn't change existing tests. The rule says don't change existing tests; adding new ones to the same file is allowed. I'll add them.
+
+Let me look at lines around 138-152 to insert.
+
+🛠️ Reading 
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/testing/test_assertrewrite.py
+ 
+136
+:
+22
+...
+
+
+Now I'll add focused tests after `test_dont_rewrite`:
+🛠️ edit  path=
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/testing/test_assertrewrite.py
+- 
+-     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
++ 
++     @pytest.mark.parametrize(
++         "first_statement",
++         [
++             pytest.param("1", id="int"),
++             pytest.param("1.5", id="float"),
++             pytest.param("complex(1, 2)", id="call-ignored"),
++             pytest.param("b'bytes'", id="bytes"),
++             pytest.param("None", id="none"),
++             pytest.param("True", id="bool"),
++             pytest.param("...", id="ellipsis"),
++         ],
++     )
++     def test_first_expression_is_not_a_docstring(self, first_statement: str) -> None:
++         # Issue #11143: a non-string first expression (e.g. a number) must not be
++         # mistaken for a docstring, which used to crash with a TypeError.
++         s = f"{first_statement}\nassert 1 == 2"
++         m = rewrite(s)
++         assert len(m.body) == 3
++         # The special imports are inserted at the very top of the module.
++         assert isinstance(m.body[0], ast.Import)
++         # The assert statement has been rewritten.
++         assert not any(isinstance(node, ast.Assert) for node in ast.walk(m))
++ 
++     def test_first_expression_is_number_and_assert_rewritten(
++         self, pytester: Pytester
++     ) -> None:
++         # Issue #11143: the module could not even be imported/collected.
++         pytester.makepyfile(
++             test_number_first="1\ndef test_foo():\n    assert 1 == 2\n"
++         )
++         result = pytester.runpytest()
++         result.assert_outcomes(failed=1, errors=0)
++         result.stdout.fnmatch_lines(["*assert 1 == 2*"])
++ 
++     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+
+Note: `complex(1, 2)` is a Call, not a Constant, so before the fix it wouldn't hit the bug — but it's a valid "not a docstring" case. Actually, hold on: before the fix, `complex(1,2)` is Expr + not Constant → falls to elif → break. Fine, still passes. I'll keep it but maybe rename id. It's fine.
+
+Now run the tests. Need to make sure the local pytest source is used (installed in dev mode?). Check `pip show pytest` / whether src is on path via conftest. The repo's testing tests use `pytester` which spawns subprocesses; pytester fixture inserts the source path into sys.path in the subprocess via `python -m pytest`? Actually runpytest in-process uses the imported _pytest, which is the repo's src if installed in editable mode. Let's check.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -c "import _pytest, sys; print(_pytest.__file__)" && python -m pytest testing/test_assertrewrite.py -k "first_expression or dont_rewrite" -q 2>&1 | tail -20
+
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/src/_pytest/__init__.py
+    def test_first_expression_is_not_a_docstring(self, first_statement: str) -> None:
+        # Issue #11143: a non-string first expression (e.g. a number) must not be
+        # mistaken for a docstring, which used to crash with a TypeError.
+        s = f"{first_statement}\nassert 1 == 2"
+        m = rewrite(s)
+>       assert len(m.body) == 3
+E       assert 8 == 3
+E        +  where 8 = len([<ast.Import object at 0x106f1ae00>, <ast.Import object at 0x106f1a0b0>, <ast.Expr object at 0x106f1b0d0>, <ast.Assign object at 0x106f1a470>, <ast.Assign object at 0x106f193f0>, <ast.Assign object at 0x106f19ed0>, ...])
+E        +    where [<ast.Import object at 0x106f1ae00>, <ast.Import object at 0x106f1a0b0>, <ast.Expr object at 0x106f1b0d0>, <ast.Assign object at 0x106f1a470>, <ast.Assign object at 0x106f193f0>, <ast.Assign object at 0x106f19ed0>, ...] = <ast.Module object at 0x106f1acb0>.body
+
+testing/test_assertrewrite.py:161: AssertionError
+=========================== short test summary info ============================
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[int]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[float]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[call-ignored]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[bytes]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[none]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[bool]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[ellipsis]
+7 failed, 5 passed, 111 deselected in 0.28s
+[0mRight — the rewrite expands the assert into multiple statements. Remove the len(m.body) == 3 assertion and instead assert that the first statement is an Import and the Expr (number) is preserved (not turned into a docstring/consumed), and no Assert remains.
+
+Let me update: check `isinstance(m.body[0], ast.Import)` and that `m.body[2]` is the Expr with the constant... Actually after two imports inserted, the original statements shift: body[0], body[1] are imports, then original body. So check that the original first statement is still present: e.g. `isinstance(m.body[2], ast.Expr)`. And no ast.Assert in the tree.
+
+Also verify the rewritten assert produced an explanation (i.e., "@pytest_ar" usage) — the Assign nodes come from rewriting. Good enough.
+
+Also the end-to-end test passed? 5 passed includes the number test presumably. Let's fix the unit test.
+
+🛠️ edit  path=
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/testing/test_assertrewrite.py
+- 
+-         s = f"{first_statement}\nassert 1 == 2"
+-         m = rewrite(s)
+-         assert len(m.body) == 3
+-         # The special imports are inserted at the very top of the module.
+-         assert isinstance(m.body[0], ast.Import)
+-         # The assert statement has been rewritten.
+-         assert not any(isinstance(node, ast.Assert) for node in ast.walk(m))
++ 
++         s = f"{first_statement}\nassert 1 == 2"
++         m = rewrite(s)
++         # The special imports are inserted at the very top of the module.
++         assert isinstance(m.body[0], ast.Import)
++         assert isinstance(m.body[1], ast.Import)
++         # The first expression is kept as a statement of its own (it is not
++         # mistaken for a docstring).
++         assert isinstance(m.body[2], ast.Expr)
++         assert isinstance(m.body[2].value, ast.Constant)
++         assert m.body[2].value.value is not None
++         # The assert statement has been rewritten.
++         assert not any(isinstance(node, ast.Assert) for node in ast.walk(m))
+
+Wait: for `complex(1, 2)`, `m.body[2].value` is a Call, not Constant. And for `None`/`True`, Constant values are None/True — `value is not None` fails for "none". Let me simplify: just check that the third body item is an ast.Expr (so the non-docstring statement is preserved). Remove the Constant checks.
+
+Also `...` — Expr(Constant(Ellipsis)). Let's just check isinstance(m.body[2], ast.Expr).
+
+🛠️ edit 
++ 
++         # The first expression is kept as a statement of its own (it is not
++         # mistaken for a docstring).
++         assert isinstance(m.body[2], ast.Expr)
++         assert isinstance(m.body[2].value, ast.Constant) or first_statement.startswith(
++             "complex"
++         )
+- 
+-         # The first expression is kept as a statement of its own (it is not
+-         # mistaken for a docstring).
+-         assert isinstance(m.body[2], ast.Expr)
+-         assert isinstance(m.body[2].value, ast.Constant)
+-         assert m.body[2].value.value is not None
+path=
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/testing/test_assertrewrite.py
+
+That's a bit awkward. Let me simplify the whole test to be cleaner: remove the `complex` param (it isn't a Constant case anyway, and the bug is specifically about constants), or keep it but write the assertion generically.
+
+Cleaner: 
+
+```python
+    @pytest.mark.parametrize(
+        "first_statement",
+        ["1", "1.5", "b'bytes'", "None", "True", "..."],
+    )
+    def test_first_expression_is_not_a_docstring(self, first_statement: str) -> None:
+        s = f"{first_statement}\nassert 1 == 2"
+        m = rewrite(s)
+        # The special imports are inserted at the very top of the module and the
+        # original statements are preserved (the non-string expression is not
+        # mistaken for a docstring).
+        assert isinstance(m.body[0], ast.Import)
+        assert isinstance(m.body[1], ast.Import)
+        assert isinstance(m.body[2], ast.Expr)
+        assert isinstance(m.body[2].value, ast.Constant)
+        assert not isinstance(m.body[2].value.value, str)
+        # The assert statement has been rewritten.
+        assert not any(isinstance(node, ast.Assert) for node in ast.walk(m))
+```
+
+Also I want to double check that a real docstring still works (existing tests cover). Let me rewrite that block.
+
+Also, let me verify the pre-fix behavior fails: I'll temporarily revert to confirm tests catch it (use git stash of rewrite.py? simpler: run with a patched copy). Let me just check by temporarily reverting the edit and running, then re-applying.
+
+🛠️ edit  path=
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/testing/test_assertrewrite.py
+- 
+-     @pytest.mark.parametrize(
+-         "first_statement",
+-         [
+-             pytest.param("1", id="int"),
+-             pytest.param("1.5", id="float"),
+-             pytest.param("complex(1, 2)", id="call-ignored"),
+-             pytest.param("b'bytes'", id="bytes"),
+-             pytest.param("None", id="none"),
+-             pytest.param("True", id="bool"),
+-             pytest.param("...", id="ellipsis"),
+-         ],
+-     )
+-     def test_first_expression_is_not_a_docstring(self, first_statement: str) -> None:
+-         # Issue #11143: a non-string first expression (e.g. a number) must not be
+-         # mistaken for a docstring, which used to crash with a TypeError.
+-         s = f"{first_statement}\nassert 1 == 2"
+-         m = rewrite(s)
+-         # The special imports are inserted at the very top of the module.
+-         assert isinstance(m.body[0], ast.Import)
+-         assert isinstance(m.body[1], ast.Import)
+-         # The first expression is kept as a statement of its own (it is not
+-         # mistaken for a docstring).
+-         assert isinstance(m.body[2], ast.Expr)
+-         assert isinstance(m.body[2].value, ast.Constant) or first_statement.startswith(
+-             "complex"
+-         )
+-         # The assert statement has been rewritten.
+-         assert not any(isinstance(node, ast.Assert) for node in ast.walk(m))
++ 
++     @pytest.mark.parametrize(
++         "first_statement",
++         [
++             pytest.param("1", id="int"),
++             pytest.param("1.5", id="float"),
++             pytest.param("b'bytes'", id="bytes"),
++             pytest.param("None", id="none"),
++             pytest.param("True", id="bool"),
++             pytest.param("...", id="ellipsis"),
++         ],
++     )
++     def test_first_expression_is_not_a_docstring(self, first_statement: str) -> None:
++         # Issue #11143: a non-string first expression (e.g. a number) must not be
++         # mistaken for a docstring, which used to crash with a TypeError.
++         s = f"{first_statement}\nassert 1 == 2"
++         m = rewrite(s)
++         # The special imports are inserted at the very top of the module and the
++         # non-string expression is kept as a statement of its own.
++         assert isinstance(m.body[0], ast.Import)
++         assert isinstance(m.body[1], ast.Import)
++         assert isinstance(m.body[2], ast.Expr)
++         assert isinstance(m.body[2].value, ast.Constant)
++         assert not isinstance(m.body[2].value.value, str)
++         # The assert statement has been rewritten.
++         assert not any(isinstance(node, ast.Assert) for node in ast.walk(m))
+
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -m pytest testing/test_assertrewrite.py -k "first_expression or dont_rewrite" -q 2>&1 | tail -8
+
+...........                                                              [100%]
+11 passed, 111 deselected in 0.18s
+[0mNow verify these tests fail without the fix. Temporarily revert rewrite.py change with git stash? Use `git stash push src/_pytest/assertion/rewrite.py`? Simpler: `git stash` then run then pop — but test file changes would be stashed too. Use:
+
+`git diff src/_pytest/assertion/rewrite.py > /tmp/fix.patch; git checkout src/_pytest/assertion/rewrite.py; run; git apply /tmp/fix.patch`
+
+But careful: git checkout would discard... I have the patch saved. Let's do it.
+
+Note: stale __pycache__ may interfere; pytest recompiles based on mtime so fine.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && git diff src/_pytest/assertion/rewrite.py > /tmp/fix11143.patch && git checkout src/_pytest/assertion/rewrite.py && python -m pytest testing/test_assertrewrite.py -k "first_expression" -q 2>&1 | tail -6; git apply /tmp/fix11143.patch && git diff --stat
+
+Updated 1 path from the index
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[bytes]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[none]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[bool]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_not_a_docstring[ellipsis]
+FAILED testing/test_assertrewrite.py::TestAssertionRewrite::test_first_expression_is_number_and_assert_rewritten
+7 failed, 115 deselected in 0.30s
+ src/_pytest/assertion/rewrite.py |  1 +
+ testing/test_assertrewrite.py    | 37 +++++++++++++++++++++++++++++++++++++
+ 2 files changed, 38 insertions(+)
+[0mTests fail without the fix (7 failures) and pass with it. Good.
+
+Now add a changelog entry: changelog/11143.bugfix.rst. Let's check the format of an existing one and the changelog README requirements.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && cat changelog/10337.bugfix.rst && echo "=====" && sed -n 1,40p changelog/README.rst
+
+Fixed that fake intermediate modules generated by ``--import-mode=importlib`` would not include the
+child modules as attributes of the parent modules.
+=====
+This directory contains "newsfragments" which are short files that contain a small **ReST**-formatted
+text that will be added to the next ``CHANGELOG``.
+
+The ``CHANGELOG`` will be read by **users**, so this description should be aimed to pytest users
+instead of describing internal changes which are only relevant to the developers.
+
+Make sure to use full sentences in the **past or present tense** and use punctuation, examples::
+
+    Improved verbose diff output with sequences.
+
+    Terminal summary statistics now use multiple colors.
+
+Each file should be named like ``<ISSUE>.<TYPE>.rst``, where
+``<ISSUE>`` is an issue number, and ``<TYPE>`` is one of:
+
+* ``feature``: new user facing features, like new command-line options and new behavior.
+* ``improvement``: improvement of existing functionality, usually without requiring user intervention (for example, new fields being written in ``--junitxml``, improved colors in terminal, etc).
+* ``bugfix``: fixes a bug.
+* ``doc``: documentation improvement, like rewording an entire session or adding missing docs.
+* ``deprecation``: feature deprecation.
+* ``breaking``: a change which may break existing suites, such as feature removal or behavior change.
+* ``vendor``: changes in packages vendored in pytest.
+* ``trivial``: fixing a small typo or internal change that might be noteworthy.
+
+So for example: ``123.feature.rst``, ``456.bugfix.rst``.
+
+If your PR fixes an issue, use that number here. If there is no issue,
+then after you submit the PR and get the PR number you can add a
+changelog using that instead.
+
+If you are not sure what issue type to use, don't hesitate to ask in your PR.
+
+``towncrier`` preserves multiple paragraphs and formatting (code blocks, lists, and so on), but for entries
+other than ``features`` it is usually better to stick to a single paragraph to keep it concise.
+
+You can also run ``tox -e docs`` to build the documentation
+with the draft changelog (``doc/en/_build/html/changelog.html``) if you want to get a preview of how your change will look in the final release notes.
+[0m
+🛠️ write  path=
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/changelog/11143.bugfix.rst
+
+Fixed an assertion rewriting crash (``TypeError: argument of type 'int' is not iterable``)
+for modules whose first statement was a non-string expression, such as a number: such an
+expression is no longer mistaken for a module docstring.
+
+
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -m pytest testing/test_assertrewrite.py -q 2>&1 | tail -8
+
+........................................................................ [ 59%]
+..................................................                       [100%]
+122 passed in 2.82s
+[0mAll 122 tests in test_assertrewrite.py pass. Let me also run a couple of related areas: testing/test_collection.py? Maybe testing/test_importmark.py or testing/test_assertion? The changed area is assertion rewriting; running test_assertrewrite.py is the focused area. Let me also run testing/test_setup_only? Better: run `testing/test_collection.py -q` quickly and maybe `testing/test_assertion.py`.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -m pytest testing/test_collection.py testing/test_assertion.py testing/test_importmark.py -q 2>&1 | tail -6
+
+ERROR: file or directory not found: testing/test_importmark.py
+
+
+no tests ran in 0.00s
+[0m
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -m pytest testing/test_collection.py testing/test_assertion.py testing/test_python.py -q 2>&1 | tail -6
+
+ERROR: file or directory not found: testing/test_python.py
+
+
+no tests ran in 0.00s
+[0m
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -m pytest testing/test_collection.py testing/test_assertion.py testing/acceptance --timeout=300 -q -p no:randomly 2>&1 | tail -6
+
+ERROR: usage: __main__.py [options] [file_or_dir] [file_or_dir] [...]
+__main__.py: error: unrecognized arguments: --timeout=300
+  inifile: /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/pyproject.toml
+  rootdir: /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143
+
+[0m
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -m pytest testing/test_collection.py testing/test_assertion.py testing/acceptance -q 2>&1 | tail -6
+
+ERROR: file or directory not found: testing/acceptance
+
+
+no tests ran in 0.00s
+[0m
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && ls testing | head -70
+
+_py
+acceptance_test.py
+code
+conftest.py
+deprecated_test.py
+example_scripts
+examples
+freeze
+io
+logging
+plugins_integration
+python
+test_argcomplete.py
+test_assertion.py
+test_assertrewrite.py
+test_cacheprovider.py
+test_capture.py
+test_collection.py
+test_compat.py
+test_config.py
+test_conftest.py
+test_debugging.py
+test_doctest.py
+test_entry_points.py
+test_error_diffs.py
+test_faulthandler.py
+test_findpaths.py
+test_helpconfig.py
+test_junitxml.py
+test_legacypath.py
+test_link_resolve.py
+test_main.py
+test_mark.py
+test_mark_expression.py
+test_meta.py
+test_monkeypatch.py
+test_nodes.py
+test_nose.py
+test_parseopt.py
+test_pastebin.py
+test_pathlib.py
+test_pluginmanager.py
+test_pytester.py
+test_python_path.py
+test_recwarn.py
+test_reports.py
+test_runner.py
+test_runner_xunit.py
+test_scope.py
+test_session.py
+test_setuponly.py
+test_setupplan.py
+test_skipping.py
+test_stash.py
+test_stepwise.py
+test_terminal.py
+test_threadexception.py
+test_tmpdir.py
+test_unittest.py
+test_unraisableexception.py
+test_warning_types.py
+test_warnings.py
+typing_checks.py
+[0m
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -m pytest testing/test_collection.py testing/test_assertion.py testing/python/collect -q 2>&1 | tail -6
+
+ERROR: file or directory not found: testing/python/collect
+
+
+no tests ran in 0.00s
+[0m
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -m pytest testing/test_collection.py testing/test_assertion.py -q 2>&1 | tail -6
+
+........................................................................ [ 35%]
+.........................x........................................s..... [ 70%]
+............................................................             [100%]
+202 passed, 1 skipped, 1 xfailed in 3.78s
+[0mds4-agent: compacting context
+Good. Now let me double-check the diff of the source fix and the added tests one more time, and confirm that no existing tests/config were modified.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && git status --short && echo "=== DIFF ===" && git diff
+
+ M src/_pytest/assertion/rewrite.py
+ M testing/test_assertrewrite.py
+?? changelog/11143.bugfix.rst
+=== DIFF ===
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903faf..9bf79f1e1 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -676,6 +676,7 @@ class AssertionRewriter(ast.NodeVisitor):
+                 expect_docstring
+                 and isinstance(item, ast.Expr)
+                 and isinstance(item.value, ast.Constant)
++                and isinstance(item.value.value, str)
+             ):
+                 doc = item.value.value
+                 if self.is_rewrite_disabled(doc):
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d01803204..13728d0ae 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -141,6 +141,43 @@ class TestAssertionRewrite:
+         assert isinstance(m.body[1], ast.Assert)
+         assert m.body[1].msg is None
+ 
++    @pytest.mark.parametrize(
++        "first_statement",
++        [
++            pytest.param("1", id="int"),
++            pytest.param("1.5", id="float"),
++            pytest.param("b'bytes'", id="bytes"),
++            pytest.param("None", id="none"),
++            pytest.param("True", id="bool"),
++            pytest.param("...", id="ellipsis"),
++        ],
++    )
++    def test_first_expression_is_not_a_docstring(self, first_statement: str) -> None:
++        # Issue #11143: a non-string first expression (e.g. a number) must not be
++        # mistaken for a docstring, which used to crash with a TypeError.
++        s = f"{first_statement}\nassert 1 == 2"
++        m = rewrite(s)
++        # The special imports are inserted at the very top of the module and the
++        # non-string expression is kept as a statement of its own.
++        assert isinstance(m.body[0], ast.Import)
++        assert isinstance(m.body[1], ast.Import)
++        assert isinstance(m.body[2], ast.Expr)
++        assert isinstance(m.body[2].value, ast.Constant)
++        assert not isinstance(m.body[2].value.value, str)
++        # The assert statement has been rewritten.
++        assert not any(isinstance(node, ast.Assert) for node in ast.walk(m))
++
++    def test_first_expression_is_number_and_assert_rewritten(
++        self, pytester: Pytester
++    ) -> None:
++        # Issue #11143: the module could not even be imported/collected.
++        pytester.makepyfile(
++            test_number_first="1\ndef test_foo():\n    assert 1 == 2\n"
++        )
++        result = pytester.runpytest()
++        result.assert_outcomes(failed=1, errors=0)
++        result.stdout.fnmatch_lines(["*assert 1 == 2*"])
++
+     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+         contents = {
+             "conftest.py": "pytest_plugins = 'plugin'; import plugin",
+[0mEverything is in place. Let me run a quick lint/format check if available (ruff/black) — but no installs. Check if ruff is available in the environment.
+
+Also check that the test file style conforms (line lengths ≤ 88 for ruff config). Let's check quickly.
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && (command -v ruff >/dev/null && ruff check src/_pytest/assertion/rewrite.py testing/test_assertrewrite.py; command -v black >/dev/null && black --check src/_pytest/assertion/rewrite.py testing/test_assertrewrite.py) 2>&1 | tail -5; echo "exit:$?"; awk 'length > 88 {print FILENAME": "FNR": "length}' testing/test_assertrewrite.py changelog/11143.bugfix.rst
+
+exit:0
+testing/test_assertrewrite.py: 462: 89
+testing/test_assertrewrite.py: 829: 91
+testing/test_assertrewrite.py: 1424: 104
+testing/test_assertrewrite.py: 1593: 111
+testing/test_assertrewrite.py: 1594: 105
+testing/test_assertrewrite.py: 1629: 108
+testing/test_assertrewrite.py: 1691: 108
+testing/test_assertrewrite.py: 1692: 108
+testing/test_assertrewrite.py: 1753: 96
+testing/test_assertrewrite.py: 1832: 96
+changelog/11143.bugfix.rst: 1: 90
+[0mThe >88 lines in the test file are pre-existing (my added block is lines ~144-180). The changelog line 1 is 90 chars — towncrier/rst doesn't enforce 88, but let me keep it shorter to be tidy. Let me reformat the changelog entry to ≤88 chars per line.
+
+Also consider: black would format `pytester.makepyfile("1\ndef test_foo():\n    assert 1 == 2\n")` — my version wraps it across lines; black with magic trailing comma absent would join it into one line if it fits (length?). Let's compute: `        pytester.makepyfile("1\ndef test_foo():\n    assert 1 == 2\n")` — with escapes counted as characters in source: that's about 8 + 26 + ... roughly 66 chars, fits in 88, so black would reformat to a single line. Let me match that to keep formatting consistent.
+
+Let me check exact: `        pytester.makepyfile(` is 8 spaces + 19 = 27, then string `"1\ndef test_foo():\n    assert 1 == 2\n"` is 37 chars, then `)` = 65 total. Yes fits. Reformat manually.
+
+🛠️ edit  path=
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/testing/test_assertrewrite.py
+- 
+-         pytester.makepyfile(
+-             test_number_first="1\ndef test_foo():\n    assert 1 == 2\n"
+-         )
+-         result = pytester.runpytest()
++ 
++         pytester.makepyfile("1\ndef test_foo():\n    assert 1 == 2\n")
++         result = pytester.runpytest()
+
+
+🛠️ write  path=
+/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143/changelog/11143.bugfix.rst
+
+Fixed a crash (``TypeError: argument of type 'int' is not iterable``) when an
+assertion-rewritten module started with a non-string expression, such as a number: it is
+no longer mistaken for a module docstring, so such modules can be imported and collected.
+
+
+
+🛠️ $ 
+cd /Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/repos/pytest-dev__pytest-11143 && python -m pytest testing/test_assertrewrite.py -q 2>&1 | tail -3 && python -m pytest testing/test_assertrewrite.py -k "first_expression" -q 2>&1 | tail -3
+
+........................................................................ [ 59%]
+..................................................                       [100%]
+122 passed in 1.79s
+.......                                                                  [100%]
+7 passed, 115 deselected in 0.08s
+[0m
+Done. Summary of the change:
+
+**Bug**: `AssertionRewriter.run()` treated *any* leading `ast.Expr` with a `Constant` value as a module docstring. When the first statement was e.g. `1` (an int constant), the code did `doc in self._assert2str_cache` / substring checks against a non-`str`, raising `TypeError: argument of type 'int' is not iterable` — so such modules could not be imported/collected at all.
+
+**Fix** — `src/_pytest/assertion/rewrite.py` (1 line added in the docstring-detection condition):
+```python
+expect_docstring
+and isinstance(item, ast.Expr)
+and isinstance(item.value, ast.Constant)
+and isinstance(item.value.value, str)   # <-- new
+```
+Non-string constants are now left as ordinary statements (and `# pragma: no cover` / `PYTEST_DONT_REWRITE` docstring handling is unaffected, since a real docstring is always a `str` constant).
+
+**Tests** — `testing/test_assertrewrite.py`, `TestAssertionRewrite`:
+- `test_first_expression_is_not_a_docstring` (parametrized: int, float, bytes, None, bool, ellipsis): asserts the constant survives as an expression statement and the following `assert` is rewritten (no raw `ast.Assert` left).
+- `test_first_expression_is_number_and_assert_rewritten`: end-to-end via `pytester`, a test module starting with `1` now runs and reports a normal assertion failure instead of an import error.
+
+Both new tests fail (7 failures) with the fix reverted and pass with it.
+
+**Changelog**: added `changelog/11143.bugfix.rst`.
+
+**Test runs**: `testing/test_assertrewrite.py` → 122 passed; `testing/test_collection.py testing/test_assertion.py` → 202 passed, 1 skipped, 1 xfailed. No existing tests or config were modified, no dependencies installed.
+
+ds4: Qwen4-35B-A3B mtp: 5500 verify cycles, 4346 first drafts accepted (79.0%)

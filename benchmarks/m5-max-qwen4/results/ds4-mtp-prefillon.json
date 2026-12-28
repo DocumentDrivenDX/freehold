@@ -1,0 +1,50 @@
+[
+  {
+    "context_target": 8192,
+    "prompt_tokens": 8409,
+    "completion_tokens": 256,
+    "ttft_s": 6.696,
+    "prefill_tps": 1255.8,
+    "decode_tps": 92.68,
+    "peak_footprint_gib": 9.46,
+    "swap": "total = 12288.00M  used = 10772.31M  free = 1515.69M  (encrypted)",
+    "label": "ds4-mtp-prefillon",
+    "repeat": 1
+  },
+  {
+    "context_target": 8192,
+    "prompt_tokens": 8409,
+    "completion_tokens": 256,
+    "ttft_s": 7.44,
+    "prefill_tps": 1130.2,
+    "decode_tps": 88.78,
+    "peak_footprint_gib": 9.46,
+    "swap": "total = 12288.00M  used = 10756.31M  free = 1531.69M  (encrypted)",
+    "label": "ds4-mtp-prefillon",
+    "repeat": 2
+  },
+  {
+    "context_target": 32768,
+    "prompt_tokens": 33895,
+    "completion_tokens": 256,
+    "ttft_s": 27.393,
+    "prefill_tps": 1237.4,
+    "decode_tps": 90.22,
+    "peak_footprint_gib": 9.52,
+    "swap": "total = 12288.00M  used = 10692.31M  free = 1595.69M  (encrypted)",
+    "label": "ds4-mtp-prefillon",
+    "repeat": 1
+  },
+  {
+    "context_target": 32768,
+    "prompt_tokens": 33895,
+    "completion_tokens": 256,
+    "ttft_s": 27.564,
+    "prefill_tps": 1229.7,
+    "decode_tps": 92.1,
+    "peak_footprint_gib": 9.52,
+    "swap": "total = 12288.00M  used = 10684.31M  free = 1603.69M  (encrypted)",
+    "label": "ds4-mtp-prefillon",
+    "repeat": 2
+  }
+]

@@ -1,0 +1,105 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 88bfbc68..0ae75277 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -3,6 +3,10 @@ Version 2.3.0
+ 
+ Unreleased
+ 
++-   ``Config.from_file()`` accepts a ``mode`` parameter to control how the
++    file is opened. Use ``mode="rb"`` for loaders such as ``tomllib.load``
++    that require binary mode. :issue:`4992`
++
+ -   Remove previously deprecated code. :pr:`4995`
+ 
+     -   The ``push`` and ``pop`` methods of the deprecated ``_app_ctx_stack`` and
+diff --git a/docs/config.rst b/docs/config.rst
+index d71f0326..aed41718 100644
+--- a/docs/config.rst
++++ b/docs/config.rst
+@@ -420,6 +420,15 @@ Or from a JSON file:
+     import json
+     app.config.from_file("config.json", load=json.load)
+ 
++Some loaders, such as :mod:`tomllib` added in Python 3.11, require the
++file to be opened in binary mode. Use the ``mode`` parameter to control
++how the file is opened:
++
++.. code-block:: python
++
++    import tomllib
++    app.config.from_file("config.toml", load=tomllib.load, mode="rb")
++
+ 
+ Configuring from Environment Variables
+ --------------------------------------
+diff --git a/src/flask/config.py b/src/flask/config.py
+index d4fc310f..a35f783f 100644
+--- a/src/flask/config.py
++++ b/src/flask/config.py
+@@ -234,6 +234,7 @@ class Config(dict):
+         filename: str,
+         load: t.Callable[[t.IO[t.Any]], t.Mapping],
+         silent: bool = False,
++        mode: str = "r",
+     ) -> bool:
+         """Update the values in the config from a file that is loaded
+         using the ``load`` parameter. The loaded data is passed to the
+@@ -254,14 +255,20 @@ class Config(dict):
+         :type load: ``Callable[[Reader], Mapping]`` where ``Reader``
+             implements a ``read`` method.
+         :param silent: Ignore the file if it doesn't exist.
++        :param mode: The mode to open the file in. Defaults to ``"r"``
++            (text mode). Pass ``"rb"`` for loaders that require binary
++            mode, such as :func:`tomllib.load`.
+         :return: ``True`` if the file was loaded successfully.
+ 
+         .. versionadded:: 2.0
++
++        .. versionchanged:: 2.3
++            Added the ``mode`` parameter.
+         """
+         filename = os.path.join(self.root_path, filename)
+ 
+         try:
+-            with open(filename) as f:
++            with open(filename, mode=mode) as f:
+                 obj = load(f)
+         except OSError as e:
+             if silent and e.errno in (errno.ENOENT, errno.EISDIR):
+diff --git a/tests/test_config.py b/tests/test_config.py
+index 76c5d272..22039178 100644
+--- a/tests/test_config.py
++++ b/tests/test_config.py
+@@ -37,6 +37,31 @@ def test_config_from_file():
+     common_object_test(app)
+ 
+ 
++def test_config_from_file_mode(tmp_path):
++    # Binary mode works for loaders that require it, e.g. tomllib.load.
++    import tomllib
++
++    toml_file = tmp_path / "config.toml"
++    toml_file.write_text('TEST_KEY = "foo"\nSECRET_KEY = "config"\n')
++
++    app = flask.Flask(__name__)
++    app.config.from_file(str(toml_file), load=tomllib.load, mode="rb")
++    common_object_test(app)
++
++    # The default mode is still text.
++    app = flask.Flask(__name__)
++    json_file = tmp_path / "config.json"
++    json_file.write_text('{"TEST_KEY": "foo", "SECRET_KEY": "config"}')
++    app.config.from_file(str(json_file), load=json.load)
++    common_object_test(app)
++
++    # Binary mode with silent=True still ignores missing files.
++    app = flask.Flask(__name__)
++    assert not app.config.from_file(
++        "missing.toml", load=tomllib.load, mode="rb", silent=True
++    )
++
++
+ def test_from_prefixed_env(monkeypatch):
+     monkeypatch.setenv("FLASK_STRING", "value")
+     monkeypatch.setenv("FLASK_BOOL", "true")

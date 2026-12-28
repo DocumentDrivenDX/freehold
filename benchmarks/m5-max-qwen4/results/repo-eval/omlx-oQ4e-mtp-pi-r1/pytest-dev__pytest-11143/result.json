@@ -1,0 +1,49 @@
+{
+  "label": "omlx-oQ4e-mtp-pi",
+  "instance_id": "pytest-dev__pytest-11143",
+  "seconds": 27.9,
+  "agent_returncode": 0,
+  "stop_reason": "completed",
+  "source_files": [
+    "src/_pytest/assertion/rewrite.py"
+  ],
+  "all_modified_files": [
+    "changelog/11143.bugfix.rst",
+    "src/_pytest/assertion/rewrite.py",
+    "testing/test_assertrewrite.py"
+  ],
+  "grading": {
+    "returncode": 0,
+    "seconds": 1.9469267090000102,
+    "tests": 116,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "command": [
+      "/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/repo-eval/envs/pytest-dev__pytest-11143/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "--tb=short",
+      "--junitxml=/Users/erik/orca/workspaces/freehold/dottyback/benchmarks/m5-max-qwen4/results/repo-eval/omlx-oQ4e-mtp-pi/pytest-dev__pytest-11143/agent-final.xml",
+      "testing/test_assertrewrite.py"
+    ]
+  },
+  "resolved": true,
+  "events": 361,
+  "command": [
+    "pi",
+    "-p",
+    "--model",
+    "local/Qwen4-35B-A3B-oQ4e-mtp",
+    "--thinking",
+    "high",
+    "--no-session",
+    "--no-extensions",
+    "--no-skills",
+    "--no-context-files",
+    "--no-mcp",
+    "--mode",
+    "json"
+  ]
+}

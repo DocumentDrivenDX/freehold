@@ -1,0 +1,26 @@
+[
+  {
+    "context_target": 8192,
+    "prompt_tokens": 8409,
+    "completion_tokens": 256,
+    "ttft_s": 6.139,
+    "prefill_tps": 1369.9,
+    "decode_tps": 90.11,
+    "peak_footprint_gib": 9.46,
+    "swap": "total = 12288.00M  used = 10684.31M  free = 1603.69M  (encrypted)",
+    "label": "ds4-acc8192",
+    "repeat": 1
+  },
+  {
+    "context_target": 8192,
+    "prompt_tokens": 8409,
+    "completion_tokens": 256,
+    "ttft_s": 6.124,
+    "prefill_tps": 1373.1,
+    "decode_tps": 93.64,
+    "peak_footprint_gib": 9.46,
+    "swap": "total = 12288.00M  used = 10668.31M  free = 1619.69M  (encrypted)",
+    "label": "ds4-acc8192",
+    "repeat": 2
+  }
+]
