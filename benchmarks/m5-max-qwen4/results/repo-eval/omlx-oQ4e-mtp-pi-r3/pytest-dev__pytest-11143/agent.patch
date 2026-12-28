@@ -1,0 +1,45 @@
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903faf..21e6c0bfb 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -678,6 +678,8 @@ class AssertionRewriter(ast.NodeVisitor):
+                 and isinstance(item.value, ast.Constant)
+             ):
+                 doc = item.value.value
++                if not isinstance(doc, str):
++                    break
+                 if self.is_rewrite_disabled(doc):
+                     return
+                 expect_docstring = False
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d01803204..9d213df0c 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -141,6 +141,27 @@ class TestAssertionRewrite:
+         assert isinstance(m.body[1], ast.Assert)
+         assert m.body[1].msg is None
+ 
++    def test_first_expression_is_a_number(self) -> None:
++        # Issue #11143: the first expression of the file may be a
++        # non-string constant, which must not be treated as a docstring.
++        s = """42
++assert 14"""
++        m = rewrite(s)
++        # The numeric expression must remain intact, and the assert must
++        # have been rewritten (no exception raised).
++        assert any(
++            isinstance(node, ast.Expr)
++            and isinstance(node.value, ast.Constant)
++            and node.value.value == 42
++            for node in m.body
++        )
++        assert any(
++            isinstance(node, ast.Assign)
++            and isinstance(node.targets[0], ast.Name)
++            and node.targets[0].id.startswith("@py_assert")
++            for node in m.body
++        )
++
+     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+         contents = {
+             "conftest.py": "pytest_plugins = 'plugin'; import plugin",

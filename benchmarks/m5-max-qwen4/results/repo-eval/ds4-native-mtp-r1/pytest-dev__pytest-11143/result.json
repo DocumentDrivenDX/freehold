@@ -1,0 +1,61 @@
+{
+  "label": "ds4-native-mtp-r1",
+  "instance_id": "pytest-dev__pytest-11143",
+  "seconds": 83.8,
+  "agent_returncode": 0,
+  "stop_reason": "completed",
+  "source_files": [
+    "src/_pytest/assertion/rewrite.py"
+  ],
+  "all_modified_files": [
+    "changelog/11143.bugfix.rst",
+    "src/_pytest/assertion/rewrite.py",
+    "testing/test_assertrewrite.py"
+  ],
+  "grading": {
+    "returncode": 0,
+    "seconds": 1.931360833000042,
+    "tests": 116,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "command": [
+      "<freehold>/benchmarks/repo-eval/envs/pytest-dev__pytest-11143/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "--tb=short",
+      "--junitxml=<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r1/pytest-dev__pytest-11143/agent-final.xml",
+      "testing/test_assertrewrite.py"
+    ]
+  },
+  "resolved": true,
+  "events": 0,
+  "command": [
+    "<freehold>/ds4/ds4-agent",
+    "-m",
+    "<freehold>/ds4/gguf/Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf",
+    "--metal",
+    "--ctx",
+    "32768",
+    "--think",
+    "--temp",
+    "1",
+    "--top-p",
+    "0.95",
+    "--min-p",
+    "0",
+    "--seed",
+    "42",
+    "--tokens",
+    "8192",
+    "--non-interactive",
+    "--chdir",
+    "<freehold>/benchmarks/repo-eval/repos/pytest-dev__pytest-11143",
+    "--prompt-file",
+    "<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r1/pytest-dev__pytest-11143/prompt.txt",
+    "--trace",
+    "<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/ds4-native-mtp-r1/pytest-dev__pytest-11143/trace.log",
+    "--mtp-timing"
+  ]
+}

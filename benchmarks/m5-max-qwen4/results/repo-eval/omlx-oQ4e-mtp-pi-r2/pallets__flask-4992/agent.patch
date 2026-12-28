@@ -1,0 +1,101 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 88bfbc68..c25e4427 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -23,6 +23,9 @@ Unreleased
+     -   Calling setup methods on blueprints after registration is an error instead of a
+         warning. :pr:`4997`
+ 
++-   ``Config.from_file`` takes ``encoding`` and ``mode`` parameters so it can
++    load files that need a binary file handle, such as TOML files loaded with
++    ``tomllib.load``. :issue:`4992`
+ -   Importing ``escape`` and ``Markup`` from ``flask`` is deprecated. Import them
+     directly from ``markupsafe`` instead. :pr:`4996`
+ -   The ``app.got_first_request`` property is deprecated. :pr:`4997`
+diff --git a/src/flask/config.py b/src/flask/config.py
+index d4fc310f..50498718 100644
+--- a/src/flask/config.py
++++ b/src/flask/config.py
+@@ -234,6 +234,8 @@ class Config(dict):
+         filename: str,
+         load: t.Callable[[t.IO[t.Any]], t.Mapping],
+         silent: bool = False,
++        encoding: t.Optional[str] = None,
++        mode: str = "r",
+     ) -> bool:
+         """Update the values in the config from a file that is loaded
+         using the ``load`` parameter. The loaded data is passed to the
+@@ -254,6 +256,13 @@ class Config(dict):
+         :type load: ``Callable[[Reader], Mapping]`` where ``Reader``
+             implements a ``read`` method.
+         :param silent: Ignore the file if it doesn't exist.
++        :param encoding: The encoding used to open the file. Defaults
++            to ``None``, which uses the default encoding. Should be
++            ``None`` when opening the file in binary mode.
++        :param mode: The mode used to open the file, like the built-in
++            :func:`open`. Use ``"b"`` or ``"rb"`` if the ``load``
++            callable requires a binary file handle, e.g.
++            ``tomllib.load``. Defaults to text mode (``"r"``).
+         :return: ``True`` if the file was loaded successfully.
+ 
+         .. versionadded:: 2.0
+@@ -261,7 +270,9 @@ class Config(dict):
+         filename = os.path.join(self.root_path, filename)
+ 
+         try:
+-            with open(filename) as f:
++            open_mode = "rb" if mode == "b" else mode
++
++            with open(filename, mode=open_mode, encoding=encoding) as f:
+                 obj = load(f)
+         except OSError as e:
+             if silent and e.errno in (errno.ENOENT, errno.EISDIR):
+diff --git a/tests/test_config.py b/tests/test_config.py
+index 76c5d272..ea5388cd 100644
+--- a/tests/test_config.py
++++ b/tests/test_config.py
+@@ -4,6 +4,11 @@ import textwrap
+ 
+ import pytest
+ 
++try:
++    import tomllib
++except ImportError:
++    tomllib = None
++
+ import flask
+ 
+ 
+@@ -37,6 +42,32 @@ def test_config_from_file():
+     common_object_test(app)
+ 
+ 
++@pytest.mark.skipif(tomllib is None, reason="Python 3.11+")
++def test_config_from_file_binary_mode():
++    app = flask.Flask(__name__)
++    current_dir = os.path.dirname(os.path.abspath(__file__))
++    toml_path = os.path.join(current_dir, "static", "config.toml")
++
++    with open(toml_path, "w", encoding="utf-8") as f:
++        f.write('TEST = "value"\n')
++
++    try:
++        app.config.from_file(toml_path, tomllib.load, mode="b")
++        assert app.config["TEST"] == "value"
++    finally:
++        os.unlink(toml_path)
++
++    # Also works with "rb"
++    with open(toml_path, "w", encoding="utf-8") as f:
++        f.write('TEST2 = "value2"\n')
++
++    try:
++        app.config.from_file(toml_path, tomllib.load, mode="rb")
++        assert app.config["TEST2"] == "value2"
++    finally:
++        os.unlink(toml_path)
++
++
+ def test_from_prefixed_env(monkeypatch):
+     monkeypatch.setenv("FLASK_STRING", "value")
+     monkeypatch.setenv("FLASK_BOOL", "true")

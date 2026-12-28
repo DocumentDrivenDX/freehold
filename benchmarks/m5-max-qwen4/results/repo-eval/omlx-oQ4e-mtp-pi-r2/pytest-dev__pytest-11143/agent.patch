@@ -1,0 +1,45 @@
+diff --git a/changelog/11143.bugfix.rst b/changelog/11143.bugfix.rst
+new file mode 100644
+index 000000000..6c8c95cb2
+--- /dev/null
++++ b/changelog/11143.bugfix.rst
+@@ -0,0 +1 @@
++Fix a crash (``TypeError: argument of type 'int' is not iterable``) during assertion rewriting when the first expression of a module is a non-string constant, such as a number, which was mistakenly treated as a docstring.
+\ No newline at end of file
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903faf..9bf79f1e1 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -676,6 +676,7 @@ class AssertionRewriter(ast.NodeVisitor):
+                 expect_docstring
+                 and isinstance(item, ast.Expr)
+                 and isinstance(item.value, ast.Constant)
++                and isinstance(item.value.value, str)
+             ):
+                 doc = item.value.value
+                 if self.is_rewrite_disabled(doc):
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d01803204..3bb68bd9f 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -113,6 +113,20 @@ class TestAssertionRewrite:
+             assert imp.col_offset == 0
+         assert isinstance(m.body[3], ast.Expr)
+ 
++    def test_first_expr_is_non_string_constant(self) -> None:
++        # Issue #11143: a module whose first expression is a non-string
++        # constant (e.g. a number) must not be mistaken for a docstring.
++        m = rewrite("42\nassert True")
++        # The special imports are inserted at the top of the module.
++        assert isinstance(m.body[0], ast.Import)
++        assert isinstance(m.body[1], ast.Import)
++        # The number is not treated as a docstring and is preserved.
++        assert isinstance(m.body[2], ast.Expr)
++        assert isinstance(m.body[2].value, ast.Constant)
++        assert m.body[2].value.value == 42
++        # The assert was still rewritten.
++        assert not any(isinstance(n, ast.Assert) for n in ast.walk(m))
++
+     def test_location_is_set(self) -> None:
+         s = textwrap.dedent(
+             """

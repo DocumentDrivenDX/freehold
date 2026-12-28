@@ -1,0 +1,129 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 88bfbc68..eca1432b 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -3,6 +3,10 @@ Version 2.3.0
+ 
+ Unreleased
+ 
++-   Add a ``mode`` parameter to ``Config.from_file()`` so loaders that
++    require a binary file object, such as ``tomllib.load``, can be used.
++    :issue:`4992`
++
+ -   Remove previously deprecated code. :pr:`4995`
+ 
+     -   The ``push`` and ``pop`` methods of the deprecated ``_app_ctx_stack`` and
+diff --git a/docs/config.rst b/docs/config.rst
+index d71f0326..c1066873 100644
+--- a/docs/config.rst
++++ b/docs/config.rst
+@@ -420,6 +420,16 @@ Or from a JSON file:
+     import json
+     app.config.from_file("config.json", load=json.load)
+ 
++.. versionadded:: 2.3
++    The *mode* parameter was added. Loaders that require a binary file
++    object, such as :func:`tomllib.load`, can be used by passing
++    ``mode="rb"``:
++
++    .. code-block:: python
++
++        import tomllib
++        app.config.from_file("config.toml", load=tomllib.load, mode="rb")
++
+ 
+ Configuring from Environment Variables
+ --------------------------------------
+diff --git a/src/flask/config.py b/src/flask/config.py
+index d4fc310f..e09b4768 100644
+--- a/src/flask/config.py
++++ b/src/flask/config.py
+@@ -234,6 +234,7 @@ class Config(dict):
+         filename: str,
+         load: t.Callable[[t.IO[t.Any]], t.Mapping],
+         silent: bool = False,
++        mode: str = "r",
+     ) -> bool:
+         """Update the values in the config from a file that is loaded
+         using the ``load`` parameter. The loaded data is passed to the
+@@ -247,6 +248,9 @@ class Config(dict):
+             import toml
+             app.config.from_file("config.toml", load=toml.load)
+ 
++            import tomllib
++            app.config.from_file("config.toml", load=tomllib.load, mode="rb")
++
+         :param filename: The path to the data file. This can be an
+             absolute path or relative to the config root path.
+         :param load: A callable that takes a file handle and returns a
+@@ -254,14 +258,27 @@ class Config(dict):
+         :type load: ``Callable[[Reader], Mapping]`` where ``Reader``
+             implements a ``read`` method.
+         :param silent: Ignore the file if it doesn't exist.
++        :param mode: The mode the file is opened with, passed to
++            :func:`open`. The default is ``"r"``, text mode. Loaders
++            that require a binary file object, such as
++            :func:`tomllib.load`, should use ``"rb"``. ``"b"`` is
++            accepted as a shorthand for ``"rb"``.
+         :return: ``True`` if the file was loaded successfully.
+ 
+         .. versionadded:: 2.0
++
++        .. versionchanged:: 2.3
++            The ``mode`` parameter was added.
+         """
+         filename = os.path.join(self.root_path, filename)
+ 
++        # Accept "b" as a shorthand for "rb" so loaders that require a
++        # binary file object can be used without repeating the read mode.
++        if mode == "b":
++            mode = "rb"
++
+         try:
+-            with open(filename) as f:
++            with open(filename, mode) as f:
+                 obj = load(f)
+         except OSError as e:
+             if silent and e.errno in (errno.ENOENT, errno.EISDIR):
+diff --git a/tests/test_config.py b/tests/test_config.py
+index 76c5d272..a14f6893 100644
+--- a/tests/test_config.py
++++ b/tests/test_config.py
+@@ -37,6 +37,37 @@ def test_config_from_file():
+     common_object_test(app)
+ 
+ 
++def test_config_from_file_mode(tmp_path):
++    path = tmp_path / "config.json"
++    path.write_text('{"TEST_KEY": "foo", "SECRET_KEY": "config"}')
++    app = flask.Flask(__name__)
++
++    def load(f):
++        assert f.mode == "rb"
++        return json.load(f)
++
++    app.config.from_file(str(path), load, mode="rb")
++    common_object_test(app)
++
++
++def test_config_from_file_tomllib(tmp_path):
++    tomllib = pytest.importorskip("tomllib")
++    path = tmp_path / "config.toml"
++    path.write_text('TEST_KEY = "foo"\nSECRET_KEY = "config"\n')
++    app = flask.Flask(__name__)
++    app.config.from_file(str(path), tomllib.load, mode="rb")
++    common_object_test(app)
++
++
++def test_config_from_file_mode_shorthand(tmp_path):
++    tomllib = pytest.importorskip("tomllib")
++    path = tmp_path / "config.toml"
++    path.write_text('TEST_KEY = "foo"\nSECRET_KEY = "config"\n')
++    app = flask.Flask(__name__)
++    app.config.from_file(str(path), tomllib.load, mode="b")
++    common_object_test(app)
++
++
+ def test_from_prefixed_env(monkeypatch):
+     monkeypatch.setenv("FLASK_STRING", "value")
+     monkeypatch.setenv("FLASK_BOOL", "true")

@@ -1,0 +1,182 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index e75719ee..95cd4690 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -35,6 +35,9 @@ Unreleased
+     :issue:`4993`
+ -   Use modern packaging metadata with ``pyproject.toml`` instead of ``setup.cfg``.
+     :pr:`4947`
++-   ``flask routes`` shows a ``Domain`` column with the host each rule is
++    registered for, based on the ``SERVER_NAME`` config and the rule's
++    subdomain or host, when that information is available. :issue:`5063`
+ -   Ensure subdomains are applied with nested blueprints. :issue:`4834`
+ -   ``config.from_file`` can use ``text=False`` to indicate that the parser wants a
+     binary file instead. :issue:`4989`
+diff --git a/src/flask/cli.py b/src/flask/cli.py
+index 37a15ff2..52f088d8 100644
+--- a/src/flask/cli.py
++++ b/src/flask/cli.py
+@@ -1018,20 +1018,50 @@ def routes_command(sort: str, all_methods: bool) -> None:
+         for rule in rules
+     ]
+ 
+-    headers = ("Endpoint", "Methods", "Rule")
+-    widths = (
+-        max(len(rule.endpoint) for rule in rules),
+-        max(len(methods) for methods in rule_methods),
+-        max(len(rule.rule) for rule in rules),
++    # Determine the domain each rule is served on, based on the SERVER_NAME
++    # config value and the subdomain or host of each rule. The column is only
++    # shown when it provides useful information.
++    server_name = current_app.config.get("SERVER_NAME")
++    rule_domains = []
++
++    for rule in rules:
++        if rule.host:
++            rule_domains.append(str(rule.host))
++        elif server_name:
++            if rule.subdomain:
++                rule_domains.append(f"{rule.subdomain}.{server_name}")
++            else:
++                rule_domains.append(str(server_name))
++        elif rule.subdomain:
++            rule_domains.append(str(rule.subdomain))
++        else:
++            rule_domains.append("-")
++
++    show_domains = bool(server_name) or any(
++        rule.host or rule.subdomain for rule in rules
+     )
+-    widths = [max(len(h), w) for h, w in zip(headers, widths)]
+-    row = "{{0:<{0}}}  {{1:<{1}}}  {{2:<{2}}}".format(*widths)
++
++    columns: list[tuple[str, list[str]]] = []
++
++    if show_domains:
++        columns.append(("Domain", rule_domains))
++
++    columns.append(("Endpoint", [rule.endpoint for rule in rules]))
++    columns.append(("Methods", rule_methods))
++    columns.append(("Rule", [rule.rule for rule in rules]))
++
++    headers = [name for name, _ in columns]
++    widths = [
++        max(len(name), max(len(value) for value in values))
++        for name, values in columns
++    ]
++    row = "  ".join("{%d:<%d}" % (i, width) for i, width in enumerate(widths))
+ 
+     click.echo(row.format(*headers).strip())
+     click.echo(row.format(*("-" * width for width in widths)))
+ 
+-    for rule, methods in zip(rules, rule_methods):
+-        click.echo(row.format(rule.endpoint, methods, rule.rule).rstrip())
++    for values in zip(*(values for _, values in columns)):
++        click.echo(row.format(*values).rstrip())
+ 
+ 
+ cli = FlaskGroup(
+diff --git a/tests/test_cli_routes_domain.py b/tests/test_cli_routes_domain.py
+new file mode 100644
+index 00000000..127d6456
+--- /dev/null
++++ b/tests/test_cli_routes_domain.py
+@@ -0,0 +1,97 @@
++"""Tests for the domain column shown by the ``flask routes`` command.
++
++See https://github.com/pallets/flask/issues/5063
++"""
++from functools import partial
++
++import pytest
++from click.testing import CliRunner
++from flask import Blueprint
++from flask.cli import FlaskGroup
++
++
++@pytest.fixture
++def runner():
++    return CliRunner()
++
++
++@pytest.fixture
++def invoke(app, runner):
++    cli = FlaskGroup(create_app=lambda: app)
++    return partial(runner.invoke, cli)
++
++
++def test_routes_no_domain_column(app, invoke):
++    # Without SERVER_NAME or subdomain rules, the output is unchanged.
++    app.add_url_rule("/aaa", "aaa_post", lambda: "", methods=["POST"])
++    app.add_url_rule("/yyy", "yyy_get", lambda: "", methods=["GET"])
++    result = invoke(["routes"])
++    assert result.exit_code == 0
++    assert "Domain" not in result.output
++    assert "Endpoint" in result.output
++    assert "aaa_post" in result.output
++
++
++def test_routes_server_name_only(app, invoke):
++    app.config["SERVER_NAME"] = "test.local"
++    app.add_url_rule("/", "index", lambda: "")
++    result = invoke(["routes"])
++    assert result.exit_code == 0
++    lines = result.output.splitlines()
++    assert lines[0].startswith("Domain")
++    assert "test.local" in result.output
++    # The index rule is served on the server name itself.
++    assert any(
++        line.startswith("test.local") and " index " in f" {line} "
++        for line in lines[2:]
++    )
++
++
++def test_routes_with_subdomains(app, invoke):
++    app.config["SERVER_NAME"] = "test.local"
++
++    admin_bp = Blueprint("admin_blueprint", __name__)
++
++    @admin_bp.route("/home")
++    def home():
++        return ""
++
++    app.register_blueprint(admin_bp, subdomain="admin")
++    app.add_url_rule("/", "index", lambda: "")
++
++    result = invoke(["routes"])
++    assert result.exit_code == 0
++    output = result.output
++    assert "admin.test.local" in output
++    assert "test.local" in output
++    # A line for the blueprint rule with its domain.
++    assert any(
++        "admin_blueprint.home" in line and line.startswith("admin.test.local")
++        for line in output.splitlines()[2:]
++    )
++    # The rule without a subdomain uses the plain server name.
++    assert any(
++        line.startswith("test.local") and "index" in line
++        for line in output.splitlines()[2:]
++    )
++
++
++def test_routes_subdomain_without_server_name(app, invoke):
++    admin_bp = Blueprint("admin_blueprint", __name__)
++
++    @admin_bp.route("/home")
++    def home():
++        return ""
++
++    app.register_blueprint(admin_bp, subdomain="admin")
++    app.add_url_rule("/", "index", lambda: "")
++
++    result = invoke(["routes"])
++    assert result.exit_code == 0
++    output = result.output
++    assert "Domain" in output
++    # Without SERVER_NAME only the subdomain itself can be shown.
++    assert any(
++        "admin_blueprint.home" in line and line.startswith("admin")
++        for line in output.splitlines()[2:]
++    )
+\ No newline at end of file

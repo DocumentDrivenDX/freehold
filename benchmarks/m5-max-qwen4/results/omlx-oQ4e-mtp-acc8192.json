@@ -1,0 +1,26 @@
+[
+  {
+    "context_target": 8192,
+    "prompt_tokens": 8409,
+    "completion_tokens": 256,
+    "ttft_s": 2.183,
+    "prefill_tps": 3851.3,
+    "decode_tps": 122.81,
+    "peak_footprint_gib": 36.52,
+    "swap": "total = 8192.00M  used = 7042.19M  free = 1149.81M  (encrypted)",
+    "label": "omlx-oQ4e-mtp-acc8192",
+    "repeat": 1
+  },
+  {
+    "context_target": 8192,
+    "prompt_tokens": 8409,
+    "completion_tokens": 256,
+    "ttft_s": 2.481,
+    "prefill_tps": 3389.7,
+    "decode_tps": 125.39,
+    "peak_footprint_gib": 36.5,
+    "swap": "total = 8192.00M  used = 7026.19M  free = 1165.81M  (encrypted)",
+    "label": "omlx-oQ4e-mtp-acc8192",
+    "repeat": 2
+  }
+]

@@ -1,0 +1,145 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 88bfbc68..715481b8 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -25,6 +25,9 @@ Unreleased
+ 
+ -   Importing ``escape`` and ``Markup`` from ``flask`` is deprecated. Import them
+     directly from ``markupsafe`` instead. :pr:`4996`
++-   Add a ``mode`` parameter to ``Config.from_file`` so the file can be opened
++    in binary mode, for example to load TOML files with ``tomllib.load``.
++    :issue:`4992`
+ -   The ``app.got_first_request`` property is deprecated. :pr:`4997`
+ -   The ``locked_cached_property`` decorator is deprecated. Use a lock inside the
+     decorated function if locking is needed. :issue:`4993`
+diff --git a/docs/config.rst b/docs/config.rst
+index d71f0326..2ec054c0 100644
+--- a/docs/config.rst
++++ b/docs/config.rst
+@@ -420,6 +420,17 @@ Or from a JSON file:
+     import json
+     app.config.from_file("config.json", load=json.load)
+ 
++Some loaders require the file to be opened in binary mode, such as
++:func:`tomllib.load` from the standard library. Pass ``mode="rb"`` to open
++the file in binary mode:
++
++.. versionadded:: 2.3
++
++.. code-block:: python
++
++    import tomllib
++    app.config.from_file("config.toml", load=tomllib.load, mode="rb")
++
+ 
+ Configuring from Environment Variables
+ --------------------------------------
+diff --git a/src/flask/config.py b/src/flask/config.py
+index d4fc310f..8aacb2d0 100644
+--- a/src/flask/config.py
++++ b/src/flask/config.py
+@@ -234,6 +234,7 @@ class Config(dict):
+         filename: str,
+         load: t.Callable[[t.IO[t.Any]], t.Mapping],
+         silent: bool = False,
++        mode: str = "r",
+     ) -> bool:
+         """Update the values in the config from a file that is loaded
+         using the ``load`` parameter. The loaded data is passed to the
+@@ -247,6 +248,14 @@ class Config(dict):
+             import toml
+             app.config.from_file("config.toml", load=toml.load)
+ 
++        Some loaders, such as :func:`tomllib.load`, require a binary file
++        object. Pass ``mode="rb"`` to open the file in binary mode:
++
++        .. code-block:: python
++
++            import tomllib
++            app.config.from_file("config.toml", load=tomllib.load, mode="rb")
++
+         :param filename: The path to the data file. This can be an
+             absolute path or relative to the config root path.
+         :param load: A callable that takes a file handle and returns a
+@@ -254,14 +263,19 @@ class Config(dict):
+         :type load: ``Callable[[Reader], Mapping]`` where ``Reader``
+             implements a ``read`` method.
+         :param silent: Ignore the file if it doesn't exist.
++        :param mode: The mode to open the file with. Defaults to ``"r"``
++            (text mode). Some loaders require a binary file object, such
++            as :func:`tomllib.load`; pass ``"rb"`` for those.
+         :return: ``True`` if the file was loaded successfully.
+ 
+         .. versionadded:: 2.0
++        .. versionchanged:: 2.3
++            Add the ``mode`` parameter.
+         """
+         filename = os.path.join(self.root_path, filename)
+ 
+         try:
+-            with open(filename) as f:
++            with open(filename, mode=mode) as f:
+                 obj = load(f)
+         except OSError as e:
+             if silent and e.errno in (errno.ENOENT, errno.EISDIR):
+diff --git a/tests/test_config.py b/tests/test_config.py
+index 76c5d272..0eb78315 100644
+--- a/tests/test_config.py
++++ b/tests/test_config.py
+@@ -37,6 +37,56 @@ def test_config_from_file():
+     common_object_test(app)
+ 
+ 
++def test_config_from_file_mode(tmp_path):
++    # The mode is passed through to open().
++    (tmp_path / "config.json").write_text('{"TEST_KEY": "foo", "SECRET_KEY": "config"}')
++
++    app = flask.Flask(__name__)
++    app.config.root_path = str(tmp_path)
++    seen_modes = []
++
++    def loader(f):
++        seen_modes.append(f.mode)
++        return json.load(f)
++
++    app.config.from_file("config.json", load=loader, mode="rb")
++    assert seen_modes == ["rb"]
++    common_object_test(app)
++
++    # The default mode is text mode.
++    seen_modes.clear()
++    app.config.from_file("config.json", load=loader)
++    assert seen_modes == ["r"]
++    common_object_test(app)
++
++
++def test_config_from_file_binary_mode(tmp_path):
++    # tomllib.load requires a binary file object, so the file must be
++    # opened in binary mode via the mode parameter.
++    (tmp_path / "config.toml").write_text('TEST_KEY = "foo"\nSECRET_KEY = "config"\n')
++
++    app = flask.Flask(__name__)
++    app.config.root_path = str(tmp_path)
++
++    tomllib = pytest.importorskip("tomllib")
++    app.config.from_file("config.toml", load=tomllib.load, mode="rb")
++    common_object_test(app)
++
++
++def test_config_from_file_binary_mode_requires_binary(tmp_path):
++    # Without binary mode, tomllib.load raises a TypeError. This is what
++    # the mode parameter is meant to avoid.
++    (tmp_path / "config.toml").write_text('TEST_KEY = "foo"\nSECRET_KEY = "config"\n')
++
++    app = flask.Flask(__name__)
++    app.config.root_path = str(tmp_path)
++
++    tomllib = pytest.importorskip("tomllib")
++
++    with pytest.raises(TypeError):
++        app.config.from_file("config.toml", load=tomllib.load)
++
++
+ def test_from_prefixed_env(monkeypatch):
+     monkeypatch.setenv("FLASK_STRING", "value")
+     monkeypatch.setenv("FLASK_BOOL", "true")

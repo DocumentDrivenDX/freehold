@@ -1,0 +1,80 @@
+diff --git a/changelog/11143.bugfix.rst b/changelog/11143.bugfix.rst
+new file mode 100644
+index 000000000..1b78435cc
+--- /dev/null
++++ b/changelog/11143.bugfix.rst
+@@ -0,0 +1 @@
++Assertion rewriting no longer mistakes a leading non-string expression statement (such as a number) for a module docstring, which previously caused ``TypeError: argument of type 'int' is not iterable``.
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 157903faf..eb4d01d03 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -676,6 +676,7 @@ class AssertionRewriter(ast.NodeVisitor):
+                 expect_docstring
+                 and isinstance(item, ast.Expr)
+                 and isinstance(item.value, ast.Constant)
++                and isinstance(item.value.value, str)
+             ):
+                 doc = item.value.value
+                 if self.is_rewrite_disabled(doc):
+@@ -742,8 +743,8 @@ class AssertionRewriter(ast.NodeVisitor):
+                     nodes.append(field)
+ 
+     @staticmethod
+-    def is_rewrite_disabled(docstring: str) -> bool:
+-        return "PYTEST_DONT_REWRITE" in docstring
++    def is_rewrite_disabled(docstring: Optional[str]) -> bool:
++        return docstring is not None and "PYTEST_DONT_REWRITE" in docstring
+ 
+     def variable(self) -> str:
+         """Get a new variable."""
+diff --git a/testing/test_assertrewrite.py b/testing/test_assertrewrite.py
+index d01803204..18d3f0129 100644
+--- a/testing/test_assertrewrite.py
++++ b/testing/test_assertrewrite.py
+@@ -141,6 +141,45 @@ class TestAssertionRewrite:
+         assert isinstance(m.body[1], ast.Assert)
+         assert m.body[1].msg is None
+ 
++    def test_non_string_first_statement_is_not_a_docstring(self) -> None:
++        # A leading non-string expression statement is not a module docstring,
++        # so it must not be mistaken for one (see #11143).
++        for src in (
++            "14\nassert 14\n",
++            "1.5\nassert 14\n",
++            "None\nassert 14\n",
++            "b'x'\nassert 14\n",
++            "1\n'PYTEST_DONT_REWRITE'\nassert 14\n",
++        ):
++            m = rewrite(src)
++            assert not any(isinstance(n, ast.Assert) for n in ast.walk(m)), src
++
++    def test_string_docstring_still_honored(self) -> None:
++        # Sanity check: a leading string is still treated as the docstring.
++        m = rewrite('"docstring"\nassert 14\n')
++        assert not any(isinstance(n, ast.Assert) for n in ast.walk(m))
++        m = rewrite('"PYTEST_DONT_REWRITE"\nassert 14\n')
++        assert any(isinstance(n, ast.Assert) for n in ast.walk(m))
++
++    def test_rewrite_module_starting_with_number(self, pytester: Pytester) -> None:
++        pytester.makepyfile(
++            test_number="""
++            123
++
++            def test_ok():
++                assert 1 == 1
++
++
++            def test_fails():
++                assert 1 == 2
++            """
++        )
++        result = pytester.runpytest_subprocess()
++        result.assert_outcomes(passed=1, failed=1)
++        assert "argument of type 'int' is not iterable" not in "\n".join(
++            result.outlines
++        )
++
+     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
+         contents = {
+             "conftest.py": "pytest_plugins = 'plugin'; import plugin",
