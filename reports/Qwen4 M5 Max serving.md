@@ -176,8 +176,9 @@ benchmarks/m5-max-qwen4/omlx-serve.sh oQ4e mtp cache 3
 That writes `mtp_enabled: true`, `mtp_adaptive_max_depth: 3`,
 `max_context_window: 262144`, temperature 1.0, top-p 0.95, top-k 20 for the
 model, and starts `omlx serve` on 127.0.0.1:18080 with API key `freehold-local`,
-a memory guard ceiling of 64 GB (the 4-bit build peaks at 44.8 GiB at 256K, measured with this ceiling: about 89 to 96 tok/s decode and 4,200 to 4,400 tok/s prefill at 259,493 prompt tokens; the throughput sweeps above used a 100 GB ceiling that was never reached),
-`--max-concurrent-requests 1`, a 16 GiB hot cache and a 100 GB SSD cold cache.
+a memory guard ceiling of 80 GB (one 256K stream peaks at 44.8 GiB: about 89 to 96 tok/s decode and 4,200 to 4,400 tok/s prefill at 259,493 prompt tokens; three at once peak at 66.6 GiB),
+`--max-concurrent-requests 3`, an 8 GB hot cache and a 300 GB SSD cold cache in `cache.noindex`.
+The shipped launcher (`serve-omlx.sh`, pins in `benchmarks/omlx-model.json`) uses these values.
 Note that oMLX saves CLI flags into `~/.omlx/settings.json`, so they persist for
 later launches. Choose 4-bit: it is 17% faster than 8-bit at 32K and uses 37.6
 against 62.6 GiB, and the 8-bit build solved no more tasks. 128 GiB leaves room
@@ -201,6 +202,92 @@ only setting that looked better and not by a margin larger than the noise.
   measurement of the mapped pages.
 - Each sweep cell is two timed requests, so the means carry visible noise.
   Other applications were running on the machine throughout.
-- `local-code` and the default engine were not changed. The old 147 GB
+- The old 147 GB
   `gguf/qwen-q2` in the ds4 checkout and the dirty `<checkout>
   tree were not touched.
+
+## Follow-up: Flask root cause, 256K concurrency, SSD cache
+
+### Why the two Flask tasks fail
+
+Both are hidden-test underspecification, not a harness or serving fault.
+
+- **flask-4992**: the issue asks for a file mode parameter (`mode="b"`); the
+  hidden test calls `from_file(..., text=False)`. All 11 patch sets across
+  every configuration implemented `mode`; none implemented `text`. The October
+  Qwen3.8-Flash-Next run passed because it added both. A few attempts also had
+  real bugs (one passes `mode="b"` straight to `open()` and raises).
+- **flask-5063**: the issue asks for a "Domain" column; the hidden tests assert
+  `Subdomain` and `Host`. Models chose Domain or Host. Qwen3.8 passed with
+  `"Host" if host_matching else "Subdomain"`. The 2/57 failure sometimes quoted
+  for this task belongs to GLM, not Qwen3.8.
+- Diagnostic only, not a score: `relaxed_grade.py` accepts `mode="b"`/`"rb"` for
+  `text=False` and Domain/Host/Subdomain headers. 10 of 11 patch sets then pass
+  flask-4992 and 9 of 11 pass flask-5063; the rest produced no source patch or
+  had a real bug. The grader was not changed.
+- Official one-attempt rerun through the shipped `local-code` on oMLX oQ4e MTP
+  (thinking high): **1 of 3** (pytest-11143 passes; flask-4992 fails 1 test,
+  flask-5063 fails 2), 36 s, 163 s, 51 s. Pi against `ds4-server` still made no
+  edits (0 of 3).
+
+### Concurrent 256K sessions (oQ4e, MTP on, cache on, about 245K-token prompts)
+
+| Config | Streams | Peak GiB | Per-stream decode tok/s | Mean TTFT |
+| --- | ---: | ---: | ---: | ---: |
+| hot 24 GB | 1 | 44.2 | 82.5 | 61.5 s |
+| hot 24 GB | 2 | 59.6 | 50 (min 11) | 105 s |
+| hot 24 GB | 3 | 85.1 | 40 (min 11) | 182 s |
+| hot 8 GB | 3 | 67.1 | 38 | 171 s |
+| final (guard 80, hot 8 GB, 3 slots, SSD 300 GB) | 2 | 61.5 | 55.9 | 108.5 s |
+| final | 3 | 66.6 | 38.9 | 167.8 s |
+
+Maximum safe configuration: 3 sessions at 256K under an 80 GB guard. The hot
+RAM tier is the memory variable (24 GB hot gives 85 GiB at three streams).
+What degrades first: prefill is serial (about 60 s per 256K prompt), so later
+streams' TTFT grows linearly, and running streams stall to about 11 tok/s while
+another prefills. Decode per stream then falls roughly as 1/N. MTP still helps
+under load but less: at 32K the gain is +29%, +8%, +6% at 1, 2, 4 streams
+(110.8/58.2/32.1 off, 143/63/34 on); at 253K and 2 streams 47.8 off versus 50.0
+on. Qwen4's native position limit is 1,048,576 with default rope, so 256K needs
+no YaRN; 262144 is only the configured cap.
+
+### SSD cache
+
+oMLX (write-through, 300 GB, `cache.noindex` on the internal NVMe, excluded from
+Spotlight and Time Machine; about 1.1 TB free):
+
+| Prompt | Cold | Warm, same server | Warm after restart |
+| --- | ---: | ---: | ---: |
+| 32K | 5.64 s | 0.31 s | 0.36 s |
+| 127K | 27.15 s | 1.15 s | 1.08 s |
+| 245K | 59.18 s | 2.07 s | 2.53 s |
+
+The cache survives restarts (51 blocks, 11.8 GB rescanned). Reads during hits
+peaked at 0.85 to 5.5 GB/s; decode on hits is unchanged. Blocks are 8,192 tokens,
+so `cached_tokens` rounds down. About 12 GB holds the three prompts. A shared
+128K prefix across sequential requests reused 122,880 tokens (TTFT 25.8 s to
+2.1 s); concurrent requests with a shared prefix also reuse it but the second
+waits for the first prefill. Pi and opencode prefixes are stable across turns
+(pi cached 2,757 tokens with a 99-token suffix; opencode cached 7,411 to 8,192
+of about 7.4 to 8.3K), so no client change was needed.
+
+ds4 (Q4_K, MTP, ctx 266240, `--kv-disk-dir .cache/kv-qwen4 --kv-disk-space-mb
+120000 --kv-cache-cold-max-tokens 266240`, on the internal NVMe):
+
+| Prompt | Cold | Live | After restart |
+| --- | ---: | ---: | ---: |
+| 32K | 17.9 s | 1.12 s | 0.97 s |
+| 127K | 72.0 s | 1.61 s | 0.54 s |
+| 245K | 169.7 s | 3.0 s | 1.65 s |
+
+ds4's default cold limit is 30,000 tokens, so it must be raised to the context
+length for long prompts. Its KV files are larger (46 GB for these three prompts
+against about 12 GB on oMLX) and the n-gram table (38 GiB) is read from disk at
+up to about 9.8 GB/s. Decode with MTP stayed at 78 to 94 tok/s.
+
+### Client alignment
+
+`ops/install-local-model.py` now writes the same oMLX provider into pi and
+opencode (127.0.0.1:18080, context 262144, output 32768, compaction reserve
+36,864, long idle and request timeouts). Both `pi -p` and `opencode run` fixed a
+bug in a scratch repo against the server.

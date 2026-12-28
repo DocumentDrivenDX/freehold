@@ -19,7 +19,7 @@ GATEWAY = {
 def run(script, home, extra=None):
     return subprocess.run(
         [sys.executable, str(OPS / script)],
-        env={"HOME": str(home), "PATH": "/usr/bin:/bin", **(extra or {})},
+        env={"HOME": str(home), "PATH": "/usr/bin:/bin", "FREEHOLD_ENGINE": "ds4", **(extra or {})},
         capture_output=True,
         text=True,
     )
@@ -44,6 +44,28 @@ class ClientInstallerTests(unittest.TestCase):
         result = run("install-local-model.py", self.home)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.check_configs(["dwarfstar4"])
+
+    def test_local_installer_omlx_matches_the_server(self):
+        result = run("install-local-model.py", self.home, {"FREEHOLD_ENGINE": "omlx"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        pin = json.loads((OPS.parent / "benchmarks/omlx-model.json").read_text())
+        model_id = pin["model"]["served_id"]
+        base = "http://%s:%s/v1" % (pin["server"]["host"], pin["server"]["port"])
+        pi = json.loads((self.home / ".pi/agent/models.json").read_text())["providers"]["omlx"]
+        entry = pi["models"][0]
+        self.assertEqual((pi["baseUrl"], entry["id"]), (base, model_id))
+        self.assertEqual(entry["contextWindow"], pin["model_settings"]["max_context_window"])
+        self.assertEqual(entry["maxTokens"], pin["agent"]["max_tokens"])
+        settings = json.loads((self.home / ".pi/agent/settings.json").read_text())
+        self.assertEqual(settings["compaction"]["reserveTokens"], pin["agent"]["compaction_reserve_tokens"])
+        self.assertEqual(settings["httpIdleTimeoutMs"], pin["agent"]["http_idle_timeout_ms"])
+        oc = json.loads((self.home / ".config/opencode/config.json").read_text())
+        provider = oc["provider"]["omlx"]
+        self.assertEqual(provider["options"]["baseURL"], base)
+        self.assertEqual(provider["models"][model_id]["limit"],
+                         {"context": pin["model_settings"]["max_context_window"], "output": pin["agent"]["max_tokens"]})
+        self.assertEqual(oc["model"], "omlx/" + model_id)
+        self.assertTrue(oc["compaction"]["auto"])
 
     def test_gateway_installer_without_omnigent(self):
         result = run("install-gateway-model.py", self.home, GATEWAY)

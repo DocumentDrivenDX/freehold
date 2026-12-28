@@ -1,0 +1,24 @@
+[
+  {
+    "streams": 2,
+    "context": 253000,
+    "prompt_tokens": 244988,
+    "wall_s": 147.1,
+    "aggregate_completion_tps_over_wall": 3.5,
+    "per_stream_decode_tps_mean": 55.9,
+    "per_stream_decode_tps_min": 11.9,
+    "mean_ttft_s": 108.5,
+    "peak_footprint_gib": 61.53
+  },
+  {
+    "streams": 3,
+    "context": 253000,
+    "prompt_tokens": 244988,
+    "wall_s": 233.0,
+    "aggregate_completion_tps_over_wall": 3.3,
+    "per_stream_decode_tps_mean": 38.9,
+    "per_stream_decode_tps_min": 10.7,
+    "mean_ttft_s": 167.8,
+    "peak_footprint_gib": 66.56
+  }
+]
