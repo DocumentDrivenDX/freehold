@@ -141,6 +141,28 @@ harness and server mismatch, not the model. The agent event streams and the
 agent home directories (which hold KV caches) were deleted to keep the PR small;
 patches, grader logs and JUnit XML are kept.
 
+## Concurrent sessions
+
+oMLX oQ4e, MTP on, caches on, 64 GB guard, `--max-concurrent-requests 8`
+(`concurrency.py`; each stream has its own 8K or 32K prompt, 256 tokens out). The
+other columns count only decode after each stream's first token.
+
+| Streams | Context | Per-stream decode tok/s (mean, slowest) | Mean first token | Peak GiB |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 8K | 138 | warm-up run | 35.7 |
+| 2 | 8K | 65, 49 | 2.4 s | 37.2 |
+| 4 | 8K | 44, 31 | 4.2 s | 38.4 |
+| 8 | 8K | 24, 14 | 8.9 s | 42.2 |
+| 1 | 32K | 143 | 6.2 s | 40.2 |
+| 2 | 32K | 63, 28 | 10.0 s | 43.2 |
+| 4 | 32K | 34, 12 | 17.6 s | 46.5 |
+| 8 | 32K | 22, 12 | 34.5 s | 52.3 |
+
+Memory is not the limit: eight 32K sessions fit in 52 GiB. Decode shares the
+GPU, so per-stream speed falls roughly as 1/N while the total decode rate is
+about 130 to 180 tok/s from two streams up. Prefill is serial and dominates at
+32K, so first-token waits grow quickly. Two to four sessions stay interactive.
+
 ## Recommended settings
 
 oMLX:
