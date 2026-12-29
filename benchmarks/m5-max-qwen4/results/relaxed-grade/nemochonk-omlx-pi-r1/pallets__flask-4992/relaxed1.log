@@ -1,0 +1,12 @@
+...F...............                                                      [100%]
+=================================== FAILURES ===================================
+__________________________ test_config_from_file_toml __________________________
+tests/test_config.py:43: in test_config_from_file_toml
+    app.config.from_file(
+src/flask/config.py:272: in from_file
+    with open(filename, f"r{mode}") as f:
+E   ValueError: invalid mode: 'rrb'
+- generated xml file: <freehold>/benchmarks/m5-max-qwen4/results/relaxed-grade/nemochonk-omlx-pi-r1/pallets__flask-4992/relaxed1.xml -
+=========================== short test summary info ============================
+FAILED tests/test_config.py::test_config_from_file_toml - ValueError: invalid...
+1 failed, 18 passed in 0.04s

@@ -1,0 +1,124 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+2026-12-29 17:15:24,972 - omlx.settings - INFO - Saved settings to <freehold>/.cache/omlx-nemo/settings.json
+INFO:     Uvicorn running on http://127.0.0.1:18080 (Press CTRL+C to quit)
+2026-12-29 17:15:27,951 - omlx.scheduler - INFO - ChunkedKVCache patch: methods already present upstream, skipped: size
+2026-12-29 17:15:31,222 - omlx.server - INFO - CORS origins: ['*']
+2026-12-29 17:15:31,224 - omlx.model_settings - INFO - Loaded settings for 1 models
+2026-12-29 17:15:31,242 - omlx.model_discovery - INFO - mistral_large5 detected as mlx-vlm native text model
+2026-12-29 17:15:31,273 - omlx.model_discovery - INFO - Discovered model: NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp (type: vlm, engine: vlm, size: 57.14GB, text-only: 53.88GB)
+2026-12-29 17:15:31,276 - omlx.engine_pool - INFO - Discovered 1 models
+2026-12-29 17:15:31,278 - omlx.server_metrics - INFO - Loaded all-time stats from <freehold>/.cache/omlx-nemo/stats.json
+2026-12-29 17:15:31,285 - omlx.server - INFO - Server initialized with 1 models
+2026-12-29 17:15:31,285 - omlx.server - INFO - Default model: NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+2026-12-29 17:15:31,285 - omlx.server - INFO - Memory guard tier: custom (guard on)
+2026-12-29 17:15:31,285 - omlx.server - INFO - Default max tokens: 32768
+2026-12-29 17:15:31,285 - omlx.server - INFO - API key authentication: enabled
+2026-12-29 17:15:31,285 - omlx.server - INFO - HF Downloader initialized
+2026-12-29 17:15:31,486 - omlx.server - INFO - ModelScope Downloader initialized
+2026-12-29 17:15:31,513 - omlx.server - INFO - oQ Quantizer initialized
+2026-12-29 17:15:31,516 - omlx.server - INFO - HF Uploader initialized
+INFO:     Started server process [76889]
+INFO:     Waiting for application startup.
+2026-12-29 17:15:31,626 - omlx.process_memory_enforcer - INFO - Process memory enforcer started (tier=custom, ceiling=80.0GB, interval=1.0s)
+INFO:     Application startup complete.
+2026-12-29 17:15:34,426 - omlx.engine_pool - INFO - Loading model: NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+2026-12-29 17:15:34,430 - omlx.utils.model_loading - INFO - M5 sorted gather_qmm reroute installed (issue #2267)
+2026-12-29 17:15:34,464 - omlx.patches.mlx_lm_mtp.qwen35_model - INFO - Qwen3.5/3.6 MTP model patch applied (PR 990)
+2026-12-29 17:15:34,469 - omlx.patches.mlx_lm_mtp.nemotron_h_chain - INFO - nemotron_h MTP chain patch applied (depth-k drafting, sequential fused verify, replay-free rollback)
+2026-12-29 17:15:34,469 - omlx.patches.qwen35_verify_qmm - INFO - MTP verify qmm patch applied (rows 2..6 split-K, 7..8 sg8, 9..24 mma; NAX: skinny 9..48)
+2026-12-29 17:15:34,470 - omlx.utils.model_loading - INFO - Speculative backend selected for <freehold>/.cache/omlx-nemo/serve/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp: Lightning MTP (model_type=mistral_large5, active)
+2026-12-29 17:15:34,483 - omlx.patches.mlx_vlm_mtp.qwen35_vlm_model - INFO - Patched mlx_vlm.models.qwen3_5.Model.sanitize for MTP
+2026-12-29 17:15:34,492 - omlx.patches.mlx_vlm_mtp.qwen35_moe_vlm_model - INFO - Patched mlx_vlm.models.qwen3_5_moe.Model.sanitize for MTP
+2026-12-29 17:15:34,509 - omlx.patches.mlx_vlm_inkling_compat - INFO - Inkling mlx-vlm compatibility patch applied
+2026-12-29 17:15:34,509 - omlx.utils.model_loading - INFO - mlx-vlm MTP sanitize patch applied for <freehold>/.cache/omlx-nemo/serve/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+2026-12-29 17:15:48,346 - omlx.engine.vlm - INFO - Vision feature cache enabled (SSD: disabled)
+2026-12-29 17:15:49,663 - omlx.scheduler - INFO - Decode KV cache materialization interval set to 256 row steps
+2026-12-29 17:15:49,663 - omlx.memory_monitor - INFO - MemoryMonitor initialized (estimator-only, eviction disabled)
+2026-12-29 17:15:49,676 - omlx.memory_monitor - INFO - Model info set: 40 layers (16 KVCache), 1 KV heads, 16 Q heads, 256 head_dim. Estimated memory per 64-token block: 640.00 KB, KV override 10.00 KB/tok
+2026-12-29 17:15:49,676 - omlx.scheduler - INFO - oMLX cache disabled (mlx-lm BatchGenerator manages KV internally)
+2026-12-29 17:15:49,676 - omlx.scheduler - INFO - Output parser detected: mistral_large5 for NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, stop_tokens=[]
+2026-12-29 17:15:49,677 - omlx.engine_core - INFO - Engine started
+2026-12-29 17:15:49,678 - omlx.patches.sdpa256_attention - INFO - sdpa256 attention patch applied (head_dim=256 prefill, kv_len>=8192, always force bounded for qualifying calls (#2025))
+2026-12-29 17:15:49,678 - omlx.patches.qwen35_fa256_attention - INFO - Qwen FA-256 steel patch skipped: NAX GPU, MLX native fused SDPA is faster
+2026-12-29 17:15:49,678 - omlx.patches.qwen35_gdn_prework - INFO - mlx-vlm Qwen3.5 GDN q/k normalization follows mlx-lm normalize_qk
+2026-12-29 17:15:49,678 - omlx.patches.qwen35_gdn_verify_fused - INFO - GDN verify replay commit patch applied
+2026-12-29 17:15:49,678 - omlx.patches.qwen35_gdn_prework - INFO - Qwen fused GDN prework patch applied
+2026-12-29 17:15:49,926 - omlx.patches.qwen35_verify_sdpa_split - INFO - Qwen3.5/3.6 verify-width causal vector attention patch applied
+2026-12-29 17:15:49,930 - omlx.patches.qwen35_gdn_chunked - INFO - Qwen3.5/3.6 GDN prefill kernel patch applied (Metal, impl=pipelined, min_t=64)
+2026-12-29 17:15:49,930 - omlx.patches.qwen35_q4_mlp - INFO - Qwen quantized MLP prefill patch applied (variant=8, min_tokens=2048, q8_min_tokens=16384)
+2026-12-29 17:15:49,931 - omlx.patches.qwen35_moe_router - INFO - Qwen MoE fused router top-k patch applied
+2026-12-29 17:15:49,935 - omlx.patches.qwen35_moe_routed_decode - INFO - Qwen MoE fused routed-expert decode patch applied
+2026-12-29 17:15:49,938 - omlx.patches.qwen35_moe_weighted_sum - INFO - Qwen3.5/3.6 MoE weighted-sum patch applied (min_tokens=1024)
+2026-12-29 17:15:49,939 - omlx.patches.qwen35_ragged_decode - INFO - qwen3_5 ragged decode threadgroup fallback patch applied
+2026-12-29 17:15:49,941 - omlx.patches.qwen35_padded_row_attention - INFO - qwen3_5 padded-row attention patch applied
+2026-12-29 17:15:49,941 - omlx.patches.qwen35_deferred_realign - INFO - qwen3_5 deferred ragged-rollback realignment patch applied
+2026-12-29 17:15:50,007 - omlx.engine.vlm - INFO - VLM tool calling enabled: parser=mistral
+2026-12-29 17:15:50,011 - omlx.engine.vlm - INFO - VLMBatchedEngine loaded: <freehold>/.cache/omlx-nemo/serve/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+2026-12-29 17:15:50,015 - omlx.engine_pool - INFO - Loaded model: NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp (actual: 54.84GB, local estimate: 57.14GB, full model: 57.14GB, total: 57.14GB)
+2026-12-29 17:16:10,309 - omlx.scheduler - INFO - Enabled boundary cache snapshots for stateful non-sliceable cache layers
+2026-12-29 17:16:10,310 - omlx.scheduler - INFO - Prefill lm_head skip enabled: chunk logits are discarded, vocabulary projection deferred to first decode step.
+2026-12-29 17:16:11,581 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=0 (model has mtp_forward, batch=1, primed=18)
+2026-12-29 17:16:11,640 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[0] finish=length tokens=8 cycles=2 tok/cycle=4.00 accept=4/5 (80.0%) depth[d1=2/2,d2=1/2,d3=1/1] emits[init=2,draft=4,bonus=1,verify=1] timing[backbone=54.2ms mtp=2.8ms sample=0.1ms cache=0.2ms]
+2026-12-29 17:16:11,643 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=2.7ms/1
+2026-12-29 17:16:11,645 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 8 tokens in 21.61s (15.8 tok/s), prompt: 18, finish_reason=length, max_tokens=8, request_max_tokens=8, stream_model_ttft=21.10s, stream_visible_ttft=21.52s
+2026-12-29 17:16:13,143 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=1 (model has mtp_forward, batch=1, primed=550)
+2026-12-29 17:16:16,220 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[1] finish=length tokens=256 cycles=149 tok/cycle=1.72 accept=104/188 (55.3%) depth[d1=84/146,d2=13/29,d3=7/13] d0=3 emits[init=2,draft=104,bonus=66,verify=84] timing[backbone=2870.4ms mtp=105.2ms sample=8.9ms cache=15.2ms]
+2026-12-29 17:16:16,222 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=2.8ms/2
+2026-12-29 17:16:16,223 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 256 tokens in 4.57s (82.4 tok/s), prompt: 550, finish_reason=length, max_tokens=256, request_max_tokens=256, stream_model_ttft=1.47s, stream_visible_ttft=1.47s
+2026-12-29 17:16:16,601 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=2 (model has mtp_forward, batch=1, primed=515)
+2026-12-29 17:16:19,610 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[2] finish=length tokens=256 cycles=149 tok/cycle=1.72 accept=105/193 (54.4%) depth[d1=86/146,d2=13/34,d3=6/13] d0=3 emits[init=2,draft=105,bonus=61,verify=88] timing[backbone=2797.3ms mtp=106.0ms sample=9.8ms cache=17.1ms]
+2026-12-29 17:16:19,612 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=2.8ms/3
+2026-12-29 17:16:19,613 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 256 tokens in 3.28s (84.4 tok/s), prompt: 515, finish_reason=length, max_tokens=256, request_max_tokens=256, stream_model_ttft=0.25s, stream_visible_ttft=0.25s
+2026-12-29 17:16:20,000 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=3 (model has mtp_forward, batch=1, primed=515)
+2026-12-29 17:16:22,915 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[3] finish=length tokens=256 cycles=155 tok/cycle=1.65 accept=98/160 (61.3%) depth[d1=95/152,d2=2/6,d3=1/2] d0=3 emits[init=2,draft=98,bonus=94,verify=62] timing[backbone=2740.7ms mtp=82.2ms sample=8.4ms cache=10.1ms]
+2026-12-29 17:16:22,917 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=3.1ms/4
+2026-12-29 17:16:22,918 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 256 tokens in 3.19s (87.1 tok/s), prompt: 515, finish_reason=length, max_tokens=256, request_max_tokens=256, stream_model_ttft=0.25s, stream_visible_ttft=0.25s
+2026-12-29 17:16:24,086 - omlx.scheduler - INFO - Reserved prefill capacity for 7893 tokens across 16 caches (+0.06GB)
+2026-12-29 17:16:26,923 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=4 (model has mtp_forward, batch=1, primed=7893)
+2026-12-29 17:16:30,211 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[4] finish=length tokens=256 cycles=162 tok/cycle=1.58 accept=92/170 (54.1%) depth[d1=88/159,d2=3/9,d3=1/2] d0=3 emits[init=2,draft=92,bonus=84,verify=78] timing[backbone=3084.6ms mtp=104.0ms sample=10.8ms cache=16.4ms]
+2026-12-29 17:16:30,213 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=3.6ms/5
+2026-12-29 17:16:30,213 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 256 tokens in 7.17s (77.3 tok/s), prompt: 7893, finish_reason=length, max_tokens=256, request_max_tokens=256, stream_model_ttft=3.86s, stream_visible_ttft=3.86s
+2026-12-29 17:16:30,963 - omlx.scheduler - INFO - Reserved prefill capacity for 7893 tokens across 16 caches (+0.06GB)
+2026-12-29 17:16:32,978 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=5 (model has mtp_forward, batch=1, primed=7893)
+2026-12-29 17:16:36,150 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[5] finish=length tokens=256 cycles=134 tok/cycle=1.91 accept=119/209 (56.9%) depth[d1=78/131,d2=40/73,d3=1/5] d0=3 emits[init=2,draft=119,bonus=45,verify=90] timing[backbone=2940.7ms mtp=141.3ms sample=8.2ms cache=17.2ms]
+2026-12-29 17:16:36,152 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=3.9ms/6
+2026-12-29 17:16:36,152 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 256 tokens in 5.83s (80.1 tok/s), prompt: 7893, finish_reason=length, max_tokens=256, request_max_tokens=256, stream_model_ttft=2.63s, stream_visible_ttft=2.63s
+2026-12-29 17:16:37,014 - omlx.scheduler - INFO - Reserved prefill capacity for 31813 tokens across 16 caches (+0.29GB)
+2026-12-29 17:16:47,822 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=6 (model has mtp_forward, batch=1, primed=31813)
+2026-12-29 17:16:50,863 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[6] finish=length tokens=256 cycles=128 tok/cycle=2.00 accept=125/212 (59.0%) depth[d1=78/125,d2=42/75,d3=5/12] d0=3 emits[init=2,draft=125,bonus=42,verify=87] timing[backbone=2785.4ms mtp=167.6ms sample=8.1ms cache=16.9ms]
+2026-12-29 17:16:50,866 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=5.5ms/7
+2026-12-29 17:16:50,866 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 256 tokens in 14.56s (83.4 tok/s), prompt: 31813, finish_reason=length, max_tokens=256, request_max_tokens=256, stream_model_ttft=11.49s, stream_visible_ttft=11.49s
+2026-12-29 17:16:51,769 - omlx.scheduler - INFO - Reserved prefill capacity for 31813 tokens across 16 caches (+0.29GB)
+2026-12-29 17:17:03,987 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=7 (model has mtp_forward, batch=1, primed=31813)
+2026-12-29 17:17:07,234 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[7] finish=length tokens=256 cycles=138 tok/cycle=1.86 accept=115/195 (59.0%) depth[d1=83/135,d2=31/59,d3=1/1] d0=3 emits[init=2,draft=115,bonus=59,verify=80] timing[backbone=3024.8ms mtp=131.8ms sample=8.3ms cache=14.4ms]
+2026-12-29 17:17:07,236 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=6.1ms/8
+2026-12-29 17:17:07,236 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 256 tokens in 16.21s (78.2 tok/s), prompt: 31813, finish_reason=length, max_tokens=256, request_max_tokens=256, stream_model_ttft=12.94s, stream_visible_ttft=12.94s
+2026-12-29 17:17:08,447 - omlx.scheduler - INFO - Reserved prefill capacity for 126764 tokens across 16 caches (+1.21GB)
+2026-12-29 17:18:19,364 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=8 (model has mtp_forward, batch=1, primed=126764)
+2026-12-29 17:18:23,753 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[8] finish=length tokens=256 cycles=143 tok/cycle=1.79 accept=111/187 (59.4%) depth[d1=90/140,d2=20/45,d3=1/2] d0=3 emits[init=2,draft=111,bonus=67,verify=76] timing[backbone=4120.4ms mtp=173.4ms sample=9.3ms cache=13.5ms]
+2026-12-29 17:18:23,755 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=6.9ms/9
+2026-12-29 17:18:23,756 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 256 tokens in 76.24s (57.9 tok/s), prompt: 126764, finish_reason=length, max_tokens=256, request_max_tokens=256, stream_model_ttft=71.82s, stream_visible_ttft=71.82s
+2026-12-29 17:18:25,294 - omlx.scheduler - INFO - Reserved prefill capacity for 126764 tokens across 16 caches (+1.21GB)
+2026-12-29 17:19:41,218 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP path activated for uid=9 (model has mtp_forward, batch=1, primed=126764)
+2026-12-29 17:19:45,706 - omlx.patches.mlx_lm_mtp.batch_generator - INFO - MTP[9] finish=length tokens=256 cycles=137 tok/cycle=1.87 accept=116/199 (58.3%) depth[d1=85/134,d2=29/61,d3=2/4] d0=3 emits[init=2,draft=116,bonus=55,verify=83] timing[backbone=4016.8ms mtp=324.4ms sample=15.3ms cache=24.7ms]
+2026-12-29 17:19:45,707 - omlx.scheduler - INFO - Cache phase timings: cleanup_finished_sync=7.0ms/10
+2026-12-29 17:19:45,709 - omlx.server - INFO - Chat completion: model=NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, 256 tokens in 81.68s (56.6 tok/s), prompt: 126764, finish_reason=length, max_tokens=256, request_max_tokens=256, stream_model_ttft=77.16s, stream_visible_ttft=77.16s
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+2026-12-29 17:19:57,135 - omlx.process_memory_enforcer - INFO - Process memory enforcer stopped
+2026-12-29 17:19:57,135 - omlx.server - INFO - Process memory enforcer stopped
+2026-12-29 17:19:57,135 - omlx.admin.hf_downloader - INFO - HF Downloader shut down
+2026-12-29 17:19:57,135 - omlx.server - INFO - HF Downloader stopped
+2026-12-29 17:19:57,135 - omlx.admin.ms_downloader - INFO - MS Downloader shut down
+2026-12-29 17:19:57,135 - omlx.server - INFO - MS Downloader stopped
+2026-12-29 17:19:57,135 - omlx.engine_pool - INFO - Unloading model: NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp (immediate abort)
+2026-12-29 17:19:57,135 - omlx.engine_core - INFO - Engine stopped
+2026-12-29 17:19:57,162 - omlx.scheduler - INFO - Scheduler shutdown initiated...
+2026-12-29 17:19:57,162 - omlx.scheduler - INFO - Scheduler shutdown completed
+2026-12-29 17:19:57,244 - omlx.scheduler - INFO - Deep reset completed - all caches cleared
+2026-12-29 17:19:57,366 - omlx.engine.vlm - INFO - VLMBatchedEngine stopped
+2026-12-29 17:19:58,624 - omlx.engine_pool - INFO - Unloaded model: NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp, freed=54.85GB (expected>=54.29GB), active_memory: 1.02KB (settled)
+2026-12-29 17:19:58,702 - omlx.engine_pool - INFO - Engine pool shutdown complete
+2026-12-29 17:19:58,702 - omlx.server - INFO - Engine pool shutdown
+INFO:     Application shutdown complete.
+INFO:     Finished server process [76889]

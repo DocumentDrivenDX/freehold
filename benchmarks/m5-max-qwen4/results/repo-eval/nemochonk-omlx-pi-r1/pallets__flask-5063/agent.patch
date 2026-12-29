@@ -1,0 +1,108 @@
+diff --git a/src/flask/cli.py b/src/flask/cli.py
+index 37a15ff2..6c88ed70 100644
+--- a/src/flask/cli.py
++++ b/src/flask/cli.py
+@@ -1018,20 +1018,44 @@ def routes_command(sort: str, all_methods: bool) -> None:
+         for rule in rules
+     ]
+ 
+-    headers = ("Endpoint", "Methods", "Rule")
+-    widths = (
+-        max(len(rule.endpoint) for rule in rules),
+-        max(len(methods) for methods in rule_methods),
+-        max(len(rule.rule) for rule in rules),
++    server_name = current_app.config["SERVER_NAME"]
++    show_domain = server_name is not None or any(
++        rule.subdomain or rule.host for rule in rules
+     )
+-    widths = [max(len(h), w) for h, w in zip(headers, widths)]
+-    row = "{{0:<{0}}}  {{1:<{1}}}  {{2:<{2}}}".format(*widths)
++    rows: list[tuple[str, ...]] = []
++
++    for rule, methods in zip(rules, rule_methods):
++        if show_domain:
++            domain = rule.host or ""
++
++            if not domain:
++                subdomain = rule.subdomain or current_app.url_map.default_subdomain
++
++                if subdomain and server_name:
++                    domain = f"{subdomain}.{server_name}"
++                else:
++                    domain = subdomain or server_name or ""
++
++            rows.append((domain, rule.endpoint, methods, rule.rule))
++        else:
++            rows.append((rule.endpoint, methods, rule.rule))
++
++    if show_domain:
++        headers = ("Domain", "Endpoint", "Methods", "Rule")
++    else:
++        headers = ("Endpoint", "Methods", "Rule")
++
++    widths = [
++        max(len(header), max(len(row[index]) for row in rows))
++        for index, header in enumerate(headers)
++    ]
++    row = "  ".join(f"{{{index}:<{width}}}" for index, width in enumerate(widths))
+ 
+     click.echo(row.format(*headers).strip())
+     click.echo(row.format(*("-" * width for width in widths)))
+ 
+-    for rule, methods in zip(rules, rule_methods):
+-        click.echo(row.format(rule.endpoint, methods, rule.rule).rstrip())
++    for values in rows:
++        click.echo(row.format(*values).rstrip())
+ 
+ 
+ cli = FlaskGroup(
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 0d9625b1..42291d08 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -472,6 +472,45 @@ class TestRoutes:
+         assert result.exit_code == 0
+         self.expect_order(["aaa_post", "static", "yyy_get_post"], result.output)
+ 
++    def test_domain(self, runner):
++        app = Flask(__name__, subdomain_matching=True, static_folder=None)
++        app.config["SERVER_NAME"] = "test.local"
++
++        def make_blueprint(name):
++            blueprint = Blueprint(name, __name__)
++
++            @blueprint.route("/home")
++            def home():
++                pass
++
++            return blueprint
++
++        app.register_blueprint(make_blueprint("admin_blueprint"), subdomain="admin")
++        app.register_blueprint(
++            make_blueprint("test_subdomain_blueprint"), subdomain="test"
++        )
++
++        @app.route("/home")
++        def default_home():
++            pass
++
++        cli = FlaskGroup(create_app=lambda: app)
++        result = runner.invoke(cli, ["routes"])
++
++        assert result.exit_code == 0
++        lines = result.output.splitlines()
++        assert lines[0].split() == ["Domain", "Endpoint", "Methods", "Rule"]
++        assert [line.split() for line in lines[2:]] == [
++            ["admin.test.local", "admin_blueprint.home", "GET", "/home"],
++            ["test.local", "default_home", "GET", "/home"],
++            [
++                "test.test.local",
++                "test_subdomain_blueprint.home",
++                "GET",
++                "/home",
++            ],
++        ]
++
+     def test_sort(self, app, invoke):
+         default_output = invoke(["routes"]).output
+         endpoint_output = invoke(["routes", "-s", "endpoint"]).output

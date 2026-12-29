@@ -1,0 +1,98 @@
+[
+  {
+    "context_target": 512,
+    "prompt_tokens": 515,
+    "completion_tokens": 256,
+    "ttft_s": 0.254,
+    "prefill_tps": 2028.7,
+    "decode_tps": 84.12,
+    "peak_footprint_gib": 56.28,
+    "swap": "total = 13312.00M  used = 11976.25M  free = 1335.75M  (encrypted)",
+    "label": "nemochonk-mtp",
+    "repeat": 1
+  },
+  {
+    "context_target": 512,
+    "prompt_tokens": 515,
+    "completion_tokens": 256,
+    "ttft_s": 0.257,
+    "prefill_tps": 2002.0,
+    "decode_tps": 86.78,
+    "peak_footprint_gib": 56.29,
+    "swap": "total = 13312.00M  used = 11968.25M  free = 1343.75M  (encrypted)",
+    "label": "nemochonk-mtp",
+    "repeat": 2
+  },
+  {
+    "context_target": 8192,
+    "prompt_tokens": 7893,
+    "completion_tokens": 256,
+    "ttft_s": 3.87,
+    "prefill_tps": 2039.8,
+    "decode_tps": 77.05,
+    "peak_footprint_gib": 58.85,
+    "swap": "total = 13312.00M  used = 11912.25M  free = 1399.75M  (encrypted)",
+    "label": "nemochonk-mtp",
+    "repeat": 1
+  },
+  {
+    "context_target": 8192,
+    "prompt_tokens": 7893,
+    "completion_tokens": 256,
+    "ttft_s": 2.639,
+    "prefill_tps": 2990.6,
+    "decode_tps": 79.77,
+    "peak_footprint_gib": 59.77,
+    "swap": "total = 13312.00M  used = 11824.25M  free = 1487.75M  (encrypted)",
+    "label": "nemochonk-mtp",
+    "repeat": 2
+  },
+  {
+    "context_target": 32768,
+    "prompt_tokens": 31813,
+    "completion_tokens": 256,
+    "ttft_s": 11.533,
+    "prefill_tps": 2758.5,
+    "decode_tps": 83.11,
+    "peak_footprint_gib": 59.88,
+    "swap": "total = 13312.00M  used = 11664.25M  free = 1647.75M  (encrypted)",
+    "label": "nemochonk-mtp",
+    "repeat": 1
+  },
+  {
+    "context_target": 32768,
+    "prompt_tokens": 31813,
+    "completion_tokens": 256,
+    "ttft_s": 12.979,
+    "prefill_tps": 2451.1,
+    "decode_tps": 77.94,
+    "peak_footprint_gib": 60.03,
+    "swap": "total = 12288.00M  used = 11270.12M  free = 1017.88M  (encrypted)",
+    "label": "nemochonk-mtp",
+    "repeat": 2
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 126764,
+    "completion_tokens": 256,
+    "ttft_s": 71.95,
+    "prefill_tps": 1761.8,
+    "decode_tps": 57.73,
+    "peak_footprint_gib": 61.58,
+    "swap": "total = 12288.00M  used = 11062.12M  free = 1225.88M  (encrypted)",
+    "label": "nemochonk-mtp",
+    "repeat": 1
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 126764,
+    "completion_tokens": 256,
+    "ttft_s": 77.311,
+    "prefill_tps": 1639.7,
+    "decode_tps": 56.45,
+    "peak_footprint_gib": 61.85,
+    "swap": "total = 10240.00M  used = 9337.25M  free = 902.75M  (encrypted)",
+    "label": "nemochonk-mtp",
+    "repeat": 2
+  }
+]

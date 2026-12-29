@@ -1,0 +1,15 @@
+oMLX up: NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp mtp=true depth=3 cache=cache pid=83093
+{"streams": 1, "context": 245000, "prompt_tokens": 223194, "wall_s": 153.2, "aggregate_completion_tps_over_wall": 1.7, "per_stream_decode_tps_mean": 55.8, "per_stream_decode_tps_min": 55.8, "mean_ttft_s": 148.7, "peak_footprint_gib": 62.83}
+{"streams": 2, "context": 245000, "prompt_tokens": 223194, "wall_s": 303.1, "aggregate_completion_tps_over_wall": 1.7, "per_stream_decode_tps_mean": 28.5, "per_stream_decode_tps_min": 10.3, "mean_ttft_s": 218.4, "peak_footprint_gib": 73.68}
+{"streams": 3, "context": 245000, "prompt_tokens": 223194, "wall_s": 495.2, "aggregate_completion_tps_over_wall": 1.6, "per_stream_decode_tps_mean": 10.4, "per_stream_decode_tps_min": 6.6, "mean_ttft_s": 353.0, "peak_footprint_gib": 79.18}
+oMLX up: NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp mtp=true depth=3 cache=cache pid=89730
+{"context_target": 32768, "prompt_tokens": 30040, "cached_tokens": 0, "ttft_s": 9.48, "decode_tps": 83.4, "disk_read_mb_s_peak": 249.7, "label": "nemochonk-cold-ram", "request": 1}
+{"context_target": 32768, "prompt_tokens": 30040, "cached_tokens": 30039, "ttft_s": 0.55, "decode_tps": 88.0, "disk_read_mb_s_peak": 769.0, "label": "nemochonk-cold-ram", "request": 2}
+{"context_target": 131072, "prompt_tokens": 119444, "cached_tokens": 0, "ttft_s": 43.01, "decode_tps": 78.1, "disk_read_mb_s_peak": 591.8, "label": "nemochonk-cold-ram", "request": 1}
+{"context_target": 131072, "prompt_tokens": 119444, "cached_tokens": 119443, "ttft_s": 2.91, "decode_tps": 81.7, "disk_read_mb_s_peak": 1797.4, "label": "nemochonk-cold-ram", "request": 2}
+{"context_target": 245000, "prompt_tokens": 223193, "cached_tokens": 0, "ttft_s": 105.39, "decode_tps": 54.6, "disk_read_mb_s_peak": 709.9, "label": "nemochonk-cold-ram", "request": 1}
+{"context_target": 245000, "prompt_tokens": 223193, "cached_tokens": 221184, "ttft_s": 8.45, "decode_tps": 71.0, "disk_read_mb_s_peak": 1762.7, "label": "nemochonk-cold-ram", "request": 2}
+oMLX up: NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp mtp=true depth=3 cache=cache pid=92330
+{"context_target": 32768, "prompt_tokens": 30040, "cached_tokens": 30039, "ttft_s": 0.37, "decode_tps": 73.2, "disk_read_mb_s_peak": 714.4, "label": "nemochonk-warm-ssd", "request": 1}
+{"context_target": 131072, "prompt_tokens": 119444, "cached_tokens": 119443, "ttft_s": 2.0, "decode_tps": 73.1, "disk_read_mb_s_peak": 1610.9, "label": "nemochonk-warm-ssd", "request": 1}
+{"context_target": 245000, "prompt_tokens": 223193, "cached_tokens": 221184, "ttft_s": 4.68, "decode_tps": 70.0, "disk_read_mb_s_peak": 3844.3, "label": "nemochonk-warm-ssd", "request": 1}

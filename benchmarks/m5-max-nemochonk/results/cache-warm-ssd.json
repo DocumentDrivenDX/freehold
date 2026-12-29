@@ -1,0 +1,32 @@
+[
+  {
+    "context_target": 32768,
+    "prompt_tokens": 30040,
+    "cached_tokens": 30039,
+    "ttft_s": 0.37,
+    "decode_tps": 73.2,
+    "disk_read_mb_s_peak": 714.4,
+    "label": "nemochonk-warm-ssd",
+    "request": 1
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 119444,
+    "cached_tokens": 119443,
+    "ttft_s": 2.0,
+    "decode_tps": 73.1,
+    "disk_read_mb_s_peak": 1610.9,
+    "label": "nemochonk-warm-ssd",
+    "request": 1
+  },
+  {
+    "context_target": 245000,
+    "prompt_tokens": 223193,
+    "cached_tokens": 221184,
+    "ttft_s": 4.68,
+    "decode_tps": 70.0,
+    "disk_read_mb_s_peak": 3844.3,
+    "label": "nemochonk-warm-ssd",
+    "request": 1
+  }
+]

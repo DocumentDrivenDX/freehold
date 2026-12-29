@@ -1,0 +1,62 @@
+[
+  {
+    "context_target": 32768,
+    "prompt_tokens": 30040,
+    "cached_tokens": 0,
+    "ttft_s": 9.48,
+    "decode_tps": 83.4,
+    "disk_read_mb_s_peak": 249.7,
+    "label": "nemochonk-cold-ram",
+    "request": 1
+  },
+  {
+    "context_target": 32768,
+    "prompt_tokens": 30040,
+    "cached_tokens": 30039,
+    "ttft_s": 0.55,
+    "decode_tps": 88.0,
+    "disk_read_mb_s_peak": 769.0,
+    "label": "nemochonk-cold-ram",
+    "request": 2
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 119444,
+    "cached_tokens": 0,
+    "ttft_s": 43.01,
+    "decode_tps": 78.1,
+    "disk_read_mb_s_peak": 591.8,
+    "label": "nemochonk-cold-ram",
+    "request": 1
+  },
+  {
+    "context_target": 131072,
+    "prompt_tokens": 119444,
+    "cached_tokens": 119443,
+    "ttft_s": 2.91,
+    "decode_tps": 81.7,
+    "disk_read_mb_s_peak": 1797.4,
+    "label": "nemochonk-cold-ram",
+    "request": 2
+  },
+  {
+    "context_target": 245000,
+    "prompt_tokens": 223193,
+    "cached_tokens": 0,
+    "ttft_s": 105.39,
+    "decode_tps": 54.6,
+    "disk_read_mb_s_peak": 709.9,
+    "label": "nemochonk-cold-ram",
+    "request": 1
+  },
+  {
+    "context_target": 245000,
+    "prompt_tokens": 223193,
+    "cached_tokens": 221184,
+    "ttft_s": 8.45,
+    "decode_tps": 71.0,
+    "disk_read_mb_s_peak": 1762.7,
+    "label": "nemochonk-cold-ram",
+    "request": 2
+  }
+]
