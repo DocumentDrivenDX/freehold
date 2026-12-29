@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - benchmarks/m5-comparison.json
+      - benchmarks/omlx-model.json
+      - benchmarks/qengine-qwen4.json
       - bootstrap.sh
       - benchmarks/dwarfstar-glm-tool-types.patch
       - qwen4-3090ti/lib.sh
@@ -40,3 +42,20 @@ jobs:
           check "$ds4_url" "$ds4_commit" benchmarks/dwarfstar-glm-tool-types.patch
           qwen4=$(bash -c '. qwen4-3090ti/lib.sh && printf "%s %s" "$QWEN4_REPO" "$QWEN4_PIN"')
           check ${qwen4% *} ${qwen4#* } qwen4-3090ti/patches/pi-setup-qwen4.patch
+          python3 - <<'PY'
+          import json
+          pin = json.load(open("benchmarks/omlx-model.json"))
+          assert pin["server"]["host"] == "127.0.0.1"
+          assert pin["server"]["port"] == 18080
+          missing = [name for name, meta in pin["model"]["files"].items() if not meta.get("sha256")]
+          assert not missing, missing
+          print("omlx pin: localhost 18080 and every file hashed")
+          pin = json.load(open("benchmarks/qengine-qwen4.json"))
+          assert pin["server"]["host"] == "127.0.0.1"
+          assert pin["server"]["port"] == 8232
+          assert pin["gateway"]["host"] == "127.0.0.1"
+          for section in ("model", "drafter"):
+              missing = [name for name, meta in pin[section]["files"].items() if not meta.get("sha256")]
+              assert not missing, missing
+          print("qengine pin: localhost binds and every file hashed")
+          PY

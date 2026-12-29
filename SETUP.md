@@ -1,12 +1,14 @@
 # Set up Freehold on macOS and Linux
 
-Freehold serves one local OpenAI-compatible model on `127.0.0.1:18000`.
-The engine is DwarfStar4 at the commit in `benchmarks/m5-comparison.json`.
-The default weights are Qwen3.8-Flash-Next Q4K. GLM-5.3-Flash Q2 is the
-baseline server, not the default.
+Freehold serves one local OpenAI-compatible model on localhost.
+On macOS the default is oMLX serving Qwen4-35B-A3B oQ4e on
+`127.0.0.1:18080`. On an NVIDIA host the recommended server is QEngine
+serving Qwen4-35B-A3B, started with `./serve-qwen4.sh`. On Linux,
+`./serve.sh` still starts DwarfStar4 with Qwen3.8-Flash-Next Q4K on
+`127.0.0.1:18000`. GLM-5.3-Flash Q2 is the baseline server, not the
+default. `FREEHOLD_ENGINE=ds4` selects DwarfStar on a Mac.
 
-The same commands run on macOS and Linux. `ops/backend.sh` selects the build
-and the runtime flag:
+`ops/backend.sh` selects the DS4 build and the runtime flag:
 
 | Host | Build | Server flag |
 | --- | --- | --- |
@@ -23,7 +25,21 @@ this repository, then build on the host that will serve.
 
 ## Every host
 
-Install git, python3, make, and a C compiler. From the clone:
+Install git, python3, make, and a C compiler. From the clone on macOS:
+
+```sh
+./bootstrap.sh
+./bootstrap.sh --with-omlx
+./serve.sh
+```
+
+On an NVIDIA host, start the recommended Qwen4 server:
+
+```sh
+./serve-qwen4.sh
+```
+
+On Linux, for the DS4 path:
 
 ```sh
 ./bootstrap.sh
@@ -33,16 +49,27 @@ Install git, python3, make, and a C compiler. From the clone:
 
 `./bootstrap.sh` clones DS4, applies `benchmarks/dwarfstar-glm-tool-types.patch`,
 builds the host backend, and installs `requirements.txt` into `.venv`.
+`--with-omlx` installs oMLX 0.8.9 and the pinned Qwen4 build.
 `--with-qwen` downloads about 177 GB into `ds4/gguf/` and checks the SHA-256
 in `benchmarks/qwen-model.json`. `--with-glm` does the same for the GLM
 baseline in `benchmarks/model.json` (about 97 GB). A re-run leaves a checkout
 that is already on the pinned commit and already patched. It refuses to check
 out over a dirty `ds4/` tree at a different commit.
 
-The server listens on `127.0.0.1:18000` only. Do not publish that port.
+The default server listens on localhost only. Do not publish that port.
 Tailscale Serve, or another tailnet forward, is configured on each machine
-separately. The chat name is `qwen3.8-flash-next-chat`. The reasoning name is
-`qwen3.8-flash-next-reasoner`.
+separately. On macOS the model name is `Qwen4-35B-A3B-oQ4e-mtp` and the
+loopback key is `freehold-local`:
+
+```sh
+curl http://127.0.0.1:18080/v1/chat/completions \
+  -H 'Authorization: Bearer freehold-local' \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"Qwen4-35B-A3B-oQ4e-mtp","messages":[{"role":"user","content":"Write a Python binary search."}],"max_tokens":512}'
+```
+
+On the DS4 path the chat name is `qwen3.8-flash-next-chat` and the reasoning
+name is `qwen3.8-flash-next-reasoner`:
 
 ```sh
 curl http://127.0.0.1:18000/v1/chat/completions \
@@ -50,10 +77,10 @@ curl http://127.0.0.1:18000/v1/chat/completions \
   -d '{"model":"qwen3.8-flash-next-chat","messages":[{"role":"user","content":"Write a Python binary search."}],"max_tokens":512}'
 ```
 
-Stop any other model process first. One resident session, 131072 context,
-8192 output tokens, and an 8 GiB disk prefix cache are the Qwen defaults in
-`serve-qwen.sh`. `./serve.sh` is that server. `./local-code` runs the agent
-against a repository with the same backend, context, and model.
+Stop any other model process first. On Linux, 131072 context, 8192 output
+tokens, and an 8 GiB disk prefix cache are the Qwen defaults in
+`serve-qwen.sh`. `./local-code` runs the agent against a repository with the
+host default model.
 
 ```sh
 python3 ops/qwen-service.py start
@@ -61,13 +88,13 @@ python3 ops/qwen-service.py status
 python3 ops/qwen-service.py stop
 ```
 
-The process is detached from the shell and is not installed as a login
-service. `status` counts the launcher and its checksum step as running until
-`ds4-server` listens, so a second `start` is refused during startup. `stop`
-signals the whole process group and leaves alone a process it cannot prove it
-started. On the M2 Ultra, launchd could not reach this workspace on an
-external volume, so the service script is the start path there too. Logs go
-to `logs/qwen-service.log`.
+Those commands manage the DS4 process. The process is detached from the shell
+and is not installed as a login service. `status` counts the launcher and its
+checksum step as running until `ds4-server` listens, so a second `start` is
+refused during startup. `stop` signals the whole process group and leaves
+alone a process it cannot prove it started. Logs go to `logs/qwen-service.log`.
+On macOS, `./serve-omlx.sh --detach`, `--status`, and `--stop` manage the
+oMLX server.
 
 After the server answers, register it with the current user's clients:
 
@@ -101,7 +128,7 @@ brew install pi-coding-agent       # the agent client local-code runs
 | Server | 127.0.0.1:18080, state in `.cache/omlx` (not `~/.omlx`), memory guard 80 GB, 3 concurrent requests, MTP adaptive depth 3, 262144 context (native 1M, no YaRN needed) |
 | Cache | 8 GB hot RAM, 300 GB SSD cold tier in `.cache/omlx/cache.noindex` (write-through, survives restarts, excluded from Spotlight and Time Machine) |
 | Clients | `ops/install-local-model.py` writes matching pi and opencode providers (window 262144, output 32768, compaction, long timeouts) |
-| Client | pi with a private config in `.cache/omlx/pi-agent`; your `~/.pi` is not touched |
+| Client | `local-code` uses a private pi config in `.cache/omlx/pi-agent` and does not rewrite `~/.pi`. `ops/install-local-model.py` updates the home catalogs. |
 
 `FREEHOLD_ENGINE=ds4` selects DwarfStar on a Mac for `local-code` and
 `serve.sh`. `./serve-omlx.sh --stop` stops the server this checkout started.
@@ -150,6 +177,12 @@ system default until the next change. The October M2 measurements were
 taken at the default, not at this fence.
 
 ## Linux with NVIDIA
+
+The recommended NVIDIA server is Qwen4-35B-A3B on QEngine. Start it with
+`./serve-qwen4.sh`. The pins, card profiles, and agent settings are in
+[Qwen4 on an NVIDIA GPU](#qwen4-on-an-nvidia-gpu). The CUDA steps below
+build DwarfStar for the DS4 fallback. `./serve.sh` on this host still starts
+that DS4 server.
 
 Install the NVIDIA driver and the CUDA toolkit for that machine. `nvidia-smi`
 must list the GPU, and `nvcc` plus cuBLAS must be on the build. The DS4
@@ -204,14 +237,18 @@ pool with `rocminfo` before downloading a 70 GiB resident model.
 
 ## Weight integrity
 
-`serve-qwen.sh`, `serve-glm.sh` and `agent-qwen.sh` (and so `serve.sh` and
-`./local-code`) share one check in `ops/gate.sh`. Each checks its default
-GGUF against the `lfs.sha256` in `benchmarks/qwen-model.json` or
-`benchmarks/model.json` before it starts `ds4-server` or `ds4-agent`. A missing file or a
-digest mismatch stops the launch with a nonzero exit. The launchers pass
+On the DS4 path, `serve-qwen.sh`, `serve-glm.sh` and `agent-qwen.sh` share
+one check in `ops/gate.sh`. On Linux that is also `serve.sh` and
+`./local-code`. On macOS those two commands use oMLX unless
+`FREEHOLD_ENGINE=ds4`. Each DS4 launcher checks its default GGUF against
+the `lfs.sha256` in `benchmarks/qwen-model.json` or `benchmarks/model.json`
+before it starts `ds4-server` or `ds4-agent`. A missing file or a digest
+mismatch stops the launch with a nonzero exit. The launchers pass
 `--no-delete`, so a corrupt file stays in place for inspection.
 `./bootstrap.sh --with-qwen` and `--with-glm` behave differently: a mismatch
 deletes the file and its sidecar, and the next run downloads it again.
+`ops/omlx-setup.sh` checks every pinned oMLX file size and SHA-256 in
+`benchmarks/omlx-model.json`.
 
 A passing check writes `ds4/gguf/<file>.gguf.sha256.verified`, a JSON record
 of the digest, file size, and mtime. A start whose size and mtime still match
@@ -239,50 +276,58 @@ size check.
 
 `reports/M2 Ultra local serving.md` describes a later plan: Unsloth's
 Qwen4 GGUF on llama.cpp, inside the 96 GiB fence. The scripts in this
-repository do not build or launch llama.cpp. They rebuild the DS4 commit
-the Qwen3.8 launchers were measured with.
+repository do not build or launch llama.cpp. Bootstrap rebuilds the DS4
+commit the Qwen3.8 and GLM launchers were measured with. On macOS the
+default server is the pinned oMLX build, not that llama.cpp plan.
 
 The repository-pilot trees under `benchmarks/repo-eval/repos/` are not in
 git. Their commits are in `benchmarks/repo-eval/tasks.json`.
 
-## Qwen4 on an RTX 3090 Ti
+## Qwen4 on an NVIDIA GPU
 
-`qwen4-3090ti/serve.sh` serves Qwen4-35B-A3B through the upstream club-3090
-QEngine stack pinned in `qwen4-3090ti/lib.sh` (`QWEN4_REPO`). The stack is
-Apache-2.0; its LICENSE travels with the clone, and nothing from it is
-vendored here. The script needs Docker with the NVIDIA Container Toolkit,
-git, python3, and room for about 45 GB of weights plus a 3 GB image. Re-runs
-skip completed steps.
+This is the recommended NVIDIA stack: Qwen4-35B-A3B on QEngine 2.7.1.
+The engine image, checkpoint, drafter, and card profiles are pinned in
+`benchmarks/qengine-qwen4.json`. `qwen4-3090ti/serve.sh` still clones
+club-3090 at the commit in `qwen4-3090ti/lib.sh` for the gateway and the pi
+setup patch. Nothing from that checkout is vendored here. The script needs
+Docker with the NVIDIA Container Toolkit, git, python3, and room for about
+46 GB of weights, a 0.8 GB drafter, a 100 GB disk cache, and the engine
+image. Re-runs skip a download whose files already match the pin.
 `pi-local.sh` drives the result and `agent-bench.sh` benchmarks it; each
 prints usage with `--help`.
 
-The checkout and the weight caches live under `$FREEHOLD_QWEN4_HOME`
-(default `~/.local/share/freehold/qwen4-3090ti`), never inside this
-repository. The checkout is pinned to one upstream commit. If it is at
-another commit and has local changes, the scripts refuse to continue;
-commit or stash them, or point `FREEHOLD_QWEN4_HOME` elsewhere.
+The checkout, weights, drafter, and disk cache live under
+`$FREEHOLD_QWEN4_HOME` (default `~/.local/share/freehold/qwen4-3090ti`),
+never inside this repository. The checkout is pinned to one upstream commit.
+If it is at another commit and has local changes, the scripts refuse to
+continue; commit or stash them, or point `FREEHOLD_QWEN4_HOME` elsewhere.
 `patches/pi-setup-qwen4.patch` is applied once. It gives pi-setup the
 model's thinking-level map, because the Qwen4 chat template accepts only
 `xhigh`, `high`, `low` and `off`.
 
 The scripts create `.venv` in the repository from `requirements.txt`, which
-installs `huggingface_hub` and `PyYAML` for club-3090's fetchers.
+installs `huggingface_hub` and `PyYAML`.
 
-`REASONING_EFFORT` defaults to `high`. club-3090's env file carries `medium`
-for its other engines, but this compose accepts only `low`, `high` and
-`xhigh`, and QEngine maps `medium` onto `high`. `QE_EXTRA_ARGS` defaults to
-`--max-ctx 458752`, the 16-slot window a 3090 Ti fits beside a compositor;
-asking for 524288 with 16 slots is lowered to it. The arguments are appended
-after the compose's own flags, so the last `--max-ctx` wins.
+The engine listens on `127.0.0.1:8232` and the gateway on `127.0.0.1:4000`.
+The served model id is `qwen4-35b-a3b`. Vision input is off. Context is
+262144, with `--disk-cache` on a 100 GB cache. `QE_EXTRA_ARGS` overrides
+those engine arguments.
 
-The agent settings come from measurement (see `reports/Qwen4 RTX 3090 Ti
-QEngine serving.md`): thinking at `low` budgets 8192 tokens, the reply cap
-is 32768, and the server effort default is `high`. The card is shared with a
-desktop. QEngine keeps the n-gram table and any experts that miss the card
-in host RAM; the slug wants at least 30 GB, and on the measured host with
-125 GiB, 4.32 GB of experts ended up host-backed. `agent-bench.sh` runs the
-bench with thinking off, then on at `low`, and writes
-`qwen4-3090ti/logs/agent-bench.log`.
+The launcher picks a card profile from the GPU name.
+`FREEHOLD_QWEN4_PROFILE` selects `rtx-3090-ti` or `rtx-5090-laptop`
+explicitly. The RTX 3090 Ti profile uses 4 slots, a 16 GB KV archive, an
+8 GB prefix cache, prompt lookup off, a 32 GB host reserve, and reasoning
+effort `high`. The RTX 5090 Laptop profile uses 2 slots, an 8 GB KV archive,
+no prefix cache, a 10 GB host reserve, a 40 GB container memory limit, and
+reasoning effort `low`. Any of those values can be overridden in the
+environment. An unknown GPU name uses the RTX 3090 Ti profile.
+
+`REASONING_EFFORT` accepts `low`, `high`, and `xhigh`. QEngine maps `medium`
+onto `high`. The agent settings keep pi thinking at `low`, which budgets
+8192 tokens, and the reply cap is 32768. `agent-bench.sh` runs the bench
+with thinking off, then on at `low`, and writes
+`qwen4-3090ti/logs/agent-bench.log`. The earlier RTX 3090 Ti throughput
+numbers are in `reports/Qwen4 RTX 3090 Ti QEngine serving.md`.
 
 ## Tests
 

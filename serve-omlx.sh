@@ -38,6 +38,11 @@ case "${1-}" in
     -h|--help) usage; exit 0 ;;
     --status)
         if answers; then echo "oMLX answers on $HOST:$PORT"; exit 0; fi
+        code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $KEY" "$URL" 2>/dev/null || true)
+        if [ "$code" = 401 ]; then
+            echo "oMLX is listening on $HOST:$PORT but rejected the API key" >&2
+            exit 1
+        fi
         echo "oMLX is not running on $HOST:$PORT"; exit 1
         ;;
     --stop)
@@ -79,14 +84,29 @@ set -- --model-dir "$BASE/serve" --host "$HOST" --port "$PORT" --api-key "$KEY" 
 export OMLX_BASE_PATH=$BASE
 
 if [ "$MODE" = --detach ]; then
-    LOG=$BASE/server.log
-    nohup omlx serve "$@" > "$LOG" 2>&1 < /dev/null &
-    echo $! > "$PIDFILE"
+    SERVER_LOG=$BASE/server.log
+    # New session: the server must outlive the launching shell's process group.
+    python3 -c '
+import os, sys
+pidfile, log, *cmd = sys.argv[1:]
+pid = os.fork()
+if pid:
+    with open(pidfile, "w") as handle:
+        handle.write(str(pid) + "\n")
+    raise SystemExit(0)
+os.setsid()
+fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+os.dup2(fd, 1)
+os.dup2(fd, 2)
+null = os.open(os.devnull, os.O_RDONLY)
+os.dup2(null, 0)
+os.execvp(cmd[0], cmd)
+' "$PIDFILE" "$SERVER_LOG" omlx serve "$@"
     until answers; do
-        kill -0 "$(cat "$PIDFILE")" 2>/dev/null || { echo "serve-omlx: server exited; see $LOG" >&2; exit 1; }
+        kill -0 "$(cat "$PIDFILE")" 2>/dev/null || { echo "serve-omlx: server exited; see $SERVER_LOG" >&2; exit 1; }
         sleep 1
     done
-    echo "oMLX up on $HOST:$PORT (pid $(cat "$PIDFILE"), log $LOG)"
+    echo "oMLX up on $HOST:$PORT (pid $(cat "$PIDFILE"), log $SERVER_LOG)"
 else
     exec omlx serve "$@"
 fi

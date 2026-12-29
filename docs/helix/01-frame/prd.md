@@ -10,7 +10,7 @@ kind: product
 
 ## Summary
 
-Freehold is a set of shell and Python scripts that lets an operator serve one open-weight coding model on a machine they run. It builds the DwarfStar4 (DS4) engine at a pinned commit, downloads and verifies the weights, and launches a localhost-only OpenAI-compatible server on `127.0.0.1:18000`. It also ships client installers, a benchmark harness and a repository-pilot protocol that justify the default model. The weights never leave the machine, and no endpoint is public.
+Freehold is a set of shell and Python scripts that lets an operator serve one open-weight coding model on a machine they run. On macOS it installs pinned oMLX and serves Qwen4-35B-A3B on `127.0.0.1:18080`. On an NVIDIA host the recommended server is Qwen4-35B-A3B on QEngine 2.7.1, started with `serve-qwen4.sh`. On Linux, `serve.sh` builds the DwarfStar4 (DS4) engine at a pinned commit, downloads and verifies the weights, and launches a localhost-only OpenAI-compatible server on `127.0.0.1:18000`. It also ships client installers, a benchmark harness and a repository-pilot protocol. The weights never leave the machine, and no endpoint is public.
 
 ## Problem and Goals
 
@@ -34,7 +34,7 @@ Running a large open-weight model locally needs an engine build, a 97 to 177 GB 
 ### Non-Goals
 
 - No public or internet-facing endpoint.
-- No multi-tenant serving, authentication layer or load balancing.
+- No multi-tenant serving or load balancing.
 - No concurrent model processes on one machine.
 - No weights, DS4 checkout or caches in git.
 
@@ -71,13 +71,13 @@ Running a large open-weight model locally needs an engine build, a 97 to 177 GB 
 ### Subsystem: Weight integrity
 
 - **FR-3** — Downloads verify the published SHA-256 and a mismatched file is deleted and refetched. Proof: `tests/test_weight_integrity.py` (`DownloadRangesTests`, `VerifyWeightTests`, `BootstrapGateTests`).
-- **FR-4** — Serving refuses a missing or mismatched default weight, using a verified-hash sidecar; a custom model override skips the gate with a note. Proof: `tests/test_weight_integrity.py` (`ServeScriptGateTests`, `MidHashMutationTests`).
+- **FR-4** — Serving refuses a missing or mismatched default weight, using a verified-hash sidecar; a custom model override skips the gate with a note. The NVIDIA launcher refuses a checkpoint or drafter whose SHA-256 does not match `benchmarks/qengine-qwen4.json`. Proof: `tests/test_weight_integrity.py` (`ServeScriptGateTests`, `MidHashMutationTests`), `tests/test_pins.py`.
 
 ### Subsystem: Serving
 
-- **FR-5** — The Qwen and GLM servers bind `127.0.0.1:18000` only. Proof: `tests/test_weight_integrity.py::ServeScriptGateTests::test_servers_bind_localhost_port_18000`.
+- **FR-5** — The DS4 Qwen and GLM servers bind `127.0.0.1:18000` only. The macOS oMLX server binds `127.0.0.1:18080` only. The NVIDIA Qwen4 launcher publishes the engine on `127.0.0.1:8232` and the gateway on `127.0.0.1:4000`. Proof: `tests/test_weight_integrity.py::ServeScriptGateTests::test_servers_bind_localhost_port_18000`, `tests/test_launchers.py` (`OmlxServeTests`), `tests/test_pins.py`.
 - **FR-6** — At most one model process runs; a second start is refused and stop signals only this checkout's processes. Proof: `tests/test_weight_integrity.py` (`QwenServiceTests`).
-- **FR-7** — `local-code` launches the agent from the caller's directory against the local server. Proof: `tests/test_launchers.py` (`LocalCodeTests`, `AgentQwenTests`).
+- **FR-7** — `local-code` launches the agent from the caller's directory against the local server. On macOS that server is oMLX unless `FREEHOLD_ENGINE=ds4`. Proof: `tests/test_launchers.py` (`LocalCodeTests`, `AgentQwenTests`, `OmlxDispatchTests`).
 
 ### Subsystem: Client catalog
 
@@ -108,7 +108,7 @@ Running a large open-weight model locally needs an engine build, a 97 to 177 GB 
 
 ### Constraints
 
-- **Technical**: One resident model needs about 70 GiB of memory for the default weights.
+- **Technical**: One resident model needs about 33 GiB for the macOS Qwen4 oQ4e build, about 46 GB of weights plus a 100 GB disk cache for the NVIDIA Qwen4 QEngine build, and about 70 GiB for the DS4 Qwen3.8 Q4K weights.
 - **Legal/Compliance**: Scripts are MIT; DS4, weights and task sources keep their own licenses.
 
 ### Assumptions and dependencies
@@ -124,7 +124,7 @@ Running a large open-weight model locally needs an engine build, a 97 to 177 GB 
 
 ## Open Questions
 
-- [ ] None recorded; the alignment queue in `docs/alignment/2026-12-24-alignment.md` lists remaining work.
+- [ ] None recorded. The 2026-12-24 alignment note is a dated snapshot and is superseded by later commits.
 
 ## Success Criteria
 

@@ -50,6 +50,7 @@ ensure_checkout() {
 }
 
 ensure_weights() {
-  qwen4_log "fetching qengine/qwen4-35b-a3b-single weights (tens of GB; resumable)"
-  ( cd "$QWEN4_ROOT" && bash scripts/setup.sh qengine/qwen4-35b-a3b-single )
+  local model_root="$QWEN4_HOME/models"
+  qwen4_log "verifying pinned Qwen4 weights in $model_root"
+  "$FREEHOLD_ROOT/.venv/bin/python" "$QWEN4_DIR/fetch_weights.py" "$model_root"
 }

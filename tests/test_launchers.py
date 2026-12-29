@@ -213,17 +213,20 @@ class LocalCodeTests(unittest.TestCase):
     def test_directory_argument_becomes_the_working_directory(self):
         proc, calls = self.run_launcher([str(self.repo), '-p', 'hi there'])
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(calls, [str(self.repo.resolve()), 'arg:-p', 'arg:hi there'])
+        self.assertEqual([str(Path(calls[0]).resolve()), *calls[1:]],
+                         [str(self.repo.resolve()), 'arg:-p', 'arg:hi there'])
 
     def test_options_without_directory_run_in_the_current_directory(self):
         proc, calls = self.run_launcher(['--help', 'extra'], cwd=self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(calls, [str(self.repo.resolve()), 'arg:--help', 'arg:extra'])
+        self.assertEqual([str(Path(calls[0]).resolve()), *calls[1:]],
+                         [str(self.repo.resolve()), 'arg:--help', 'arg:extra'])
 
     def test_directory_then_help_forwards_help(self):
         proc, calls = self.run_launcher([str(self.repo), '--help'])
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(calls, [str(self.repo.resolve()), 'arg:--help'])
+        self.assertEqual([str(Path(calls[0]).resolve()), *calls[1:]],
+                         [str(self.repo.resolve()), 'arg:--help'])
 
     def test_missing_directory_exits_2_without_launching(self):
         proc, calls = self.run_launcher([str(self.box.root / 'absent')])
@@ -289,7 +292,7 @@ class AgentQwenTests(unittest.TestCase):
         calls = box.calls()
         self.assertEqual(calls[0], 'gate local-code gguf/Qwen3.8-Flash-Next-Q4.gguf '
                                    'benchmarks/qwen-model.json -p go')
-        self.assertEqual(calls[1], str((checkout / 'ds4').resolve()))
+        self.assertEqual(str(Path(calls[1]).resolve()), str((checkout / 'ds4').resolve()))
         args = calls[2:]
         self.assertEqual(args[args.index('-m') + 1], 'gguf/Qwen3.8-Flash-Next-Q4.gguf')
         self.assertIn('--stub', args)
@@ -324,6 +327,74 @@ class OmlxDispatchTests(unittest.TestCase):
         for backend in ('cuda', 'rocm'):
             with self.subTest(backend=backend):
                 self.assertEqual(self.run_agent(backend), ['gate', 'ds4-agent'])
+
+
+class OmlxServeTests(unittest.TestCase):
+    def test_serve_omlx_binds_localhost_port_18080(self):
+        box = Sandbox(self)
+        box.link('dirname', 'python3', 'mkdir', 'ln', 'cat')
+        checkout = box.root / 'checkout'
+        (checkout / 'ops').mkdir(parents=True)
+        (checkout / 'benchmarks').mkdir()
+        shutil.copy(REPO / 'serve-omlx.sh', checkout / 'serve-omlx.sh')
+        shutil.copy(REPO / 'benchmarks/omlx-model.json', checkout / 'benchmarks/omlx-model.json')
+        (checkout / 'ops/omlx-config.py').write_text('#!/usr/bin/env python3\n')
+        models = box.root / 'models'
+        served = 'Qwen4-35B-A3B-oQ4e-mtp'
+        (models / served).mkdir(parents=True)
+        (models / served / 'config.json').write_text('{}\n')
+        stub(box.bin, 'uname', 'echo Darwin\n')
+        stub(box.bin, 'curl', 'exit 1\n')
+        stub(box.bin, 'omlx', 'printf "%s\\n" "$@" >> "$LOG"\n')
+        stub(box.bin, 'tmutil', 'exit 0\n')
+        proc = box.run(['/bin/sh', str(checkout / 'serve-omlx.sh')],
+                       env={'FREEHOLD_OMLX_MODELS': str(models),
+                            'FREEHOLD_OMLX_BASE': str(box.root / 'base')})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        args = box.calls()
+        self.assertEqual(args[args.index('--host') + 1], '127.0.0.1')
+        self.assertEqual(args[args.index('--port') + 1], '18080')
+        self.assertEqual(args[args.index('--api-key') + 1], 'freehold-local')
+
+    def test_serve_omlx_detach_leaves_the_launching_process_group(self):
+        box = Sandbox(self)
+        box.link('dirname', 'python3', 'mkdir', 'ln', 'cat', 'sleep', 'kill')
+        checkout = box.root / 'checkout'
+        (checkout / 'ops').mkdir(parents=True)
+        (checkout / 'benchmarks').mkdir()
+        shutil.copy(REPO / 'serve-omlx.sh', checkout / 'serve-omlx.sh')
+        shutil.copy(REPO / 'benchmarks/omlx-model.json', checkout / 'benchmarks/omlx-model.json')
+        (checkout / 'ops/omlx-config.py').write_text('#!/usr/bin/env python3\n')
+        models = box.root / 'models'
+        served = 'Qwen4-35B-A3B-oQ4e-mtp'
+        (models / served).mkdir(parents=True)
+        (models / served / 'config.json').write_text('{}\n')
+        base = box.root / 'base'
+        stub(box.bin, 'uname', 'echo Darwin\n')
+        stub(box.bin, 'curl', f'[ -s "{base}/server.log" ] && exit 0\nexit 1\n')
+        stub(box.bin, 'omlx', 'printf "%s\\n" "$@"\nwhile :; do sleep 1; done\n')
+        stub(box.bin, 'tmutil', 'exit 0\n')
+        proc = box.run(['/bin/sh', str(checkout / 'serve-omlx.sh'), '--detach'],
+                       env={'FREEHOLD_OMLX_MODELS': str(models),
+                            'FREEHOLD_OMLX_BASE': str(base)})
+        pidfile = base / 'omlx.pid'
+
+        def stop():
+            if not pidfile.exists():
+                return
+            try:
+                os.kill(int(pidfile.read_text()), 15)
+            except ProcessLookupError:
+                pass
+
+        self.addCleanup(stop)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        args = (base / 'server.log').read_text().splitlines()
+        self.assertEqual(args[args.index('--host') + 1], '127.0.0.1')
+        self.assertEqual(args[args.index('--port') + 1], '18080')
+        pid = int(pidfile.read_text())
+        self.assertNotEqual(os.getpgid(pid), os.getpgid(0))
+        os.kill(pid, 0)
 
 
 if __name__ == '__main__':

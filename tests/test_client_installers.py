@@ -67,6 +67,17 @@ class ClientInstallerTests(unittest.TestCase):
         self.assertEqual(oc["model"], "omlx/" + model_id)
         self.assertTrue(oc["compaction"]["auto"])
 
+    def test_local_installer_updates_existing_opencode_json(self):
+        path = self.home / ".config/opencode/opencode.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"provider": {"other": {"npm": "keep"}}, "model": "other/keep"}))
+        result = run("install-local-model.py", self.home, {"FREEHOLD_ENGINE": "omlx"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        oc = json.loads(path.read_text())
+        self.assertIn("other", oc["provider"])
+        self.assertIn("omlx", oc["provider"])
+        self.assertEqual(oc["provider"]["omlx"]["options"]["baseURL"], "http://127.0.0.1:18080/v1")
+
     def test_gateway_installer_without_omnigent(self):
         result = run("install-gateway-model.py", self.home, GATEWAY)
         self.assertEqual(result.returncode, 0, result.stderr)

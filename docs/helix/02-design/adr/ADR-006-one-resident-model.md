@@ -11,11 +11,11 @@ Status: Accepted. Recorded 2026-12-11 in commit `6622650`.
 
 ## Problem
 
-The default weights occupy about 70 GiB resident, so two model processes cannot share a typical host.
+The default weights occupy about 33 GiB on the macOS oMLX path, about 46 GB plus a 100 GB disk cache on the NVIDIA Qwen4 path, and about 70 GiB on the DS4 path, so two model processes cannot share a typical host.
 
 ## Decision
 
-One model process serves one session at a time. A second start is refused while port 18000 serves, and stop signals only this checkout's processes.
+One model process runs on a host at a time. A second start is refused while the default port already serves, and stop signals only this checkout's processes. The DS4 path serves one session. The macOS oMLX path may accept the concurrent requests pinned in `benchmarks/omlx-model.json` inside that one process.
 
 ## Why We Chose This
 
@@ -27,7 +27,7 @@ Good: predictable memory and a single port. Trade-offs: switching models means s
 
 ## Evidence
 
-`SETUP.md`, `ops/qwen-service.py`, `tests/test_weight_integrity.py::QwenServiceTests`, `benchmarks/repo-eval/PROTOCOL.md`.
+`SETUP.md`, `ops/qwen-service.py`, `serve-omlx.sh`, `tests/test_weight_integrity.py::QwenServiceTests`, `benchmarks/repo-eval/PROTOCOL.md`, `benchmarks/omlx-model.json`.
 
 ## Concern Impact
 

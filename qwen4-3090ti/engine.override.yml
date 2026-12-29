@@ -1,0 +1,11 @@
+services:
+  qengine-qwen4-35b-a3b-single:
+    image: ghcr.io/bpx03/qengine@sha256:7023e1f96b50160f98aefdea8eb10ea19d5c52afef5d1b2f2652ca25cf37c16b
+    ports: !override
+      - "127.0.0.1:8232:8080"
+    volumes: !override
+      - ${FREEHOLD_QWEN4_MODEL}:/app/models/Qwen4-35B-A3B-QE:ro
+      - ${FREEHOLD_QWEN4_DFLASH}:/app/models/Qwen4-35B-A3B-DFlash2:ro
+      - ${FREEHOLD_QWEN4_ENGINE_CACHE}:/root/.cache/qengine
+      - ${FREEHOLD_QWEN4_VECTORS}:/vectors:ro
+      - ${FREEHOLD_QWEN4_KV_CACHE}:/kv-cache

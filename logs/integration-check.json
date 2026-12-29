@@ -7,6 +7,6 @@
   "context": 131072,
   "model": "qwen3.8-flash-next-reasoner",
   "local_base_url": "http://127.0.0.1:18000/v1",
-  "tailnet_base_url": "http://vidar.zubron-orfe.ts.net:18000/v1",
+  "tailnet_base_url": "http://<host>.<tailnet-name>.ts.net:18000/v1",
   "background_mode": "detached process; no login restart due macOS external-volume restrictions"
 }

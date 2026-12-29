@@ -1,5 +1,9 @@
 # Freehold alignment and work queue, 2026-12-24
 
+This is a dated snapshot of `c24bebb`. Later commits added CI, the HELIX
+marker, the oMLX macOS default, and the M5 Max measurements. Do not treat the
+queue below as the current state of the repository.
+
 Base: `origin/main` at `c24bebb`. In flight elsewhere: branch `easel/qwen4-router` (adds `qwen4-router/`, edits `.gitignore`). It is not touched here. There were no open pull requests or issues at alignment time; the slices built since are listed by number in the queue.
 
 This is a dated snapshot. File:line references and test counts are as of `c24bebb`.

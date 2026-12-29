@@ -23,11 +23,11 @@ Over trusting the file size: same-size corruption passes. Over hashing on every 
 
 ## Consequences
 
-Good: a bad weight never serves. Trade-offs: the first start after a download hashes the whole file; `local-code` and `agent-qwen.sh` are not yet gated and are on the alignment queue.
+Good: a bad weight never serves. Trade-offs: the first start after a download hashes the whole file. The DS4 launchers, including `agent-qwen.sh`, share `ops/gate.sh`. The macOS oMLX setup checks every pinned file size and SHA-256 in `benchmarks/omlx-model.json`.
 
 ## Evidence
 
-`ops/verify_weight.py`, `serve-qwen.sh`, `serve-glm.sh`, `bootstrap.sh`, `tests/test_weight_integrity.py`.
+`ops/verify_weight.py`, `ops/gate.sh`, `serve-qwen.sh`, `serve-glm.sh`, `agent-qwen.sh`, `ops/omlx-setup.sh`, `ops/omlx-config.py`, `bootstrap.sh`, `tests/test_weight_integrity.py`, `tests/test_pins.py`.
 
 ## Concern Impact
 

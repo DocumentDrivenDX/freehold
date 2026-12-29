@@ -37,10 +37,14 @@ models=[{'id':id,'name':name,'reasoning':reason,'input':['text'],'contextWindow'
 d.setdefault('providers',{})[PROVIDER]={'baseUrl':BASE,'api':'openai-completions','apiKey':KEY,'compat':{'supportsStore':False,'supportsDeveloperRole':False,'supportsReasoningEffort':True,'supportsStrictMode':False,'maxTokensField':'max_tokens'},'models':models}
 savej(pi,d)
 p=USER/'.pi/agent/settings.json';d=loadj(p);d.update(defaultProvider=PROVIDER,defaultModel=MODEL,defaultThinkingLevel='high');d.update(PI_SETTINGS);savej(p,d)
-p=USER/'.config/opencode/config.json';d=loadj(p)
-d.setdefault('provider',{})[PROVIDER]={'npm':'@ai-sdk/openai-compatible','name':TITLE,'options':{'baseURL':BASE,'apiKey':KEY,**OC_OPTIONS},'models':{m['id']:{'name':m['name'],'reasoning':m['reasoning'],'tool_call':True,'limit':{'context':WINDOW,'output':OUT},'options':{'temperature':1,'topP':0.95},**({'interleaved':{'field':'reasoning_content'}} if m['reasoning'] else {})} for m in models}}
-d['model']=PROVIDER+'/'+MODEL;d['small_model']=PROVIDER+'/'+CHAT;d.update(OC_TOP)
-savej(p,d)
+def write_opencode(path):
+    d=loadj(path)
+    d.setdefault('provider',{})[PROVIDER]={'npm':'@ai-sdk/openai-compatible','name':TITLE,'options':{'baseURL':BASE,'apiKey':KEY,**OC_OPTIONS},'models':{m['id']:{'name':m['name'],'reasoning':m['reasoning'],'tool_call':True,'limit':{'context':WINDOW,'output':OUT},'options':{'temperature':1,'topP':0.95},**({'interleaved':{'field':'reasoning_content'}} if m['reasoning'] else {})} for m in models}}
+    d['model']=PROVIDER+'/'+MODEL;d['small_model']=PROVIDER+'/'+CHAT;d.update(OC_TOP)
+    savej(path,d)
+write_opencode(USER/'.config/opencode/config.json')
+opencode_json=USER/'.config/opencode/opencode.json'
+if opencode_json.exists(): write_opencode(opencode_json)
 p=USER/'.omnigent/config.yaml';d=(yaml.safe_load(p.read_text()) if p.exists() else None) or {}
 providers=d.setdefault('providers',{})
 for v in providers.values():

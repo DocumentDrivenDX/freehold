@@ -1,0 +1,7 @@
+services:
+  qengine-qwen4-35b-a3b-single:
+    deploy: !reset {}
+    devices:
+      - nvidia.com/gpu=0
+    memswap_limit: 40g
+    mem_limit: 40g

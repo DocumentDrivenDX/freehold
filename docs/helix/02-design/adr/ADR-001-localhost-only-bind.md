@@ -15,7 +15,7 @@ A model server that listens on a network interface exposes private code and weig
 
 ## Decision
 
-The servers bind `127.0.0.1:18000` only. Reaching a machine from elsewhere is done by a per-machine forward (a tailnet forward) that the operator configures on that machine, not by changing the bind.
+The DS4 servers bind `127.0.0.1:18000` only. The macOS oMLX server binds `127.0.0.1:18080` only. The NVIDIA Qwen4 launcher publishes the engine on `127.0.0.1:8232` and the gateway on `127.0.0.1:4000`. Reaching a machine from elsewhere is done by a per-machine forward (a tailnet forward) that the operator configures on that machine, not by changing the bind.
 
 ## Why We Chose This
 
@@ -27,7 +27,7 @@ Good: no public endpoint by default. Trade-offs: remote clients need a per-machi
 
 ## Evidence
 
-`SETUP.md` (localhost and forward), `serve-qwen.sh`, `serve-glm.sh`, `tests/test_weight_integrity.py::ServeScriptGateTests::test_servers_bind_localhost_port_18000`.
+`SETUP.md` (localhost and forward), `serve-qwen.sh`, `serve-glm.sh`, `serve-omlx.sh`, `tests/test_weight_integrity.py::ServeScriptGateTests::test_servers_bind_localhost_port_18000`, `tests/test_launchers.py` (`OmlxServeTests`).
 
 ## Concern Impact
 

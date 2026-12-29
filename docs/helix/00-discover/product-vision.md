@@ -25,7 +25,7 @@ A new machine reaches a working, verified local model server from a fresh clone 
 
 ## User Experience
 
-The operator clones the repository, runs `./bootstrap.sh --with-qwen`, and waits for the pinned engine to build and the weights to download and pass their SHA-256 check. They start the server with `serve-qwen.sh`, then launch a coding agent against any repository with `local-code`. If the weight file is missing or altered the launcher refuses to start. Clients on other machines reach the server only through a forward the operator configures on that machine.
+The operator clones the repository and installs the stack for that host: `./bootstrap.sh --with-omlx` on macOS, `./serve-qwen4.sh` on an NVIDIA host, and `./bootstrap.sh --with-qwen` for the Linux DS4 path. They wait for the pinned engine and weights to pass their checks, start the server, then launch a coding agent against any repository with `local-code` on the Mac and DS4 paths, or with `qwen4-3090ti/pi-local.sh` on the NVIDIA Qwen4 path. If a required weight file is missing or altered the launcher refuses to start. Clients on other machines reach the server only through a forward the operator configures on that machine.
 
 ## Target Market
 
