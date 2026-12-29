@@ -1,0 +1,118 @@
+{
+  "engine": "oMLX 0.8.9 (brew install --cask omlx)",
+  "model": {
+    "repo": "mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+    "revision": "61c1d01de54b593656b7120aadff1bf0b321c20f",
+    "served_id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+    "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "model_type": "mistral_large5",
+    "size": 58472964090,
+    "files": {
+      ".gitattributes": {
+        "size": 1570,
+        "sha256": null
+      },
+      "LICENSE.md": {
+        "size": 3010,
+        "sha256": null
+      },
+      "README.md": {
+        "size": 2983,
+        "sha256": null
+      },
+      "chat_template.jinja": {
+        "size": 3789,
+        "sha256": null
+      },
+      "config.json": {
+        "size": 76934,
+        "sha256": null
+      },
+      "model-00001-of-00012.safetensors": {
+        "size": 5016363833,
+        "sha256": "389da7153c0f5fb3796fec1aac879677ccbb8027cff8123071de810011ab7772"
+      },
+      "model-00002-of-00012.safetensors": {
+        "size": 5504112138,
+        "sha256": "84e6f33653d252f266f11ebaf5f200ea425ef47d709902858e3ccb9341e3cc89"
+      },
+      "model-00003-of-00012.safetensors": {
+        "size": 5133829730,
+        "sha256": "c998444f441e26b6f590cace769af698d6c90bd8d3564ba9d3c48f9fa85ca604"
+      },
+      "model-00004-of-00012.safetensors": {
+        "size": 5133829734,
+        "sha256": "0a0365c3e5fd623ab3494f38bf24a51e5255bd253dd93483340ca6395c2a4fef"
+      },
+      "model-00005-of-00012.safetensors": {
+        "size": 5133829740,
+        "sha256": "5717f798ed6080f66307d355b86186086f365c80d87390cbe3ce205396fc120a"
+      },
+      "model-00006-of-00012.safetensors": {
+        "size": 5133829732,
+        "sha256": "ef60641aeb527fdf7f250b46314d4488658dd193b2123bdc67c020afc998f6be"
+      },
+      "model-00007-of-00012.safetensors": {
+        "size": 5133829736,
+        "sha256": "2b0612582992f50e85cbbd095fdac8caf83da52d41af5c164d11c1f77c765e63"
+      },
+      "model-00008-of-00012.safetensors": {
+        "size": 5133829734,
+        "sha256": "f7ca94289eebf572ae789991869d8a35bbbca08c6a4311c49910ad0d48c23807"
+      },
+      "model-00009-of-00012.safetensors": {
+        "size": 5133829734,
+        "sha256": "8df86516fc4310c46a71133a62b8c1566c3e99f4d01255183629db76e9c3ffb3"
+      },
+      "model-00010-of-00012.safetensors": {
+        "size": 5133829734,
+        "sha256": "918ab63dfcee08bb2fa729f4eb169dabe6fb32da5d30fa29ab3e7382dacdff26"
+      },
+      "model-00011-of-00012.safetensors": {
+        "size": 5133829732,
+        "sha256": "64952ba926d670547b65e5ca7df11a92d020ba1cd5f4921e6591bb57d5c96bfd"
+      },
+      "model-00012-of-00012.safetensors": {
+        "size": 1711276586,
+        "sha256": "c048c4a76f7e381ba61d392aa39b5d484664c52f33bfa16b08c9744abca598c2"
+      },
+      "model.safetensors.index.json": {
+        "size": 172682,
+        "sha256": null
+      },
+      "oq_imatrix_report.json": {
+        "size": 15482,
+        "sha256": null
+      },
+      "preprocessor_config.json": {
+        "size": 442,
+        "sha256": null
+      },
+      "processor_config.json": {
+        "size": 190,
+        "sha256": null
+      },
+      "special_tokens_map.json": {
+        "size": 96,
+        "sha256": null
+      },
+      "tokenizer.json": {
+        "size": 36285807,
+        "sha256": "c6663b64469743192f708dfd2e20b3b352027a553043fb8735574b81fe8a36b0"
+      },
+      "tokenizer_config.json": {
+        "size": 180942,
+        "sha256": null
+      }
+    }
+  },
+  "model_settings": {
+    "mtp_enabled": true,
+    "mtp_adaptive_max_depth": 3,
+    "max_context_window": 262144,
+    "max_tokens": 32768,
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "min_p": 0.005
+  }
+}

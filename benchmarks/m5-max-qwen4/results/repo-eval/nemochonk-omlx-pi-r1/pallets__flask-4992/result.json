@@ -1,0 +1,50 @@
+{
+  "label": "nemochonk-omlx-pi-r1",
+  "instance_id": "pallets__flask-4992",
+  "seconds": 233.8,
+  "agent_returncode": 0,
+  "stop_reason": "completed",
+  "source_files": [
+    "src/flask/config.py"
+  ],
+  "all_modified_files": [
+    "CHANGES.rst",
+    "docs/config.rst",
+    "src/flask/config.py",
+    "tests/test_config.py"
+  ],
+  "grading": {
+    "returncode": 1,
+    "seconds": 2.2697388750000016,
+    "tests": 19,
+    "failed": 1,
+    "errors": 0,
+    "skipped": 0,
+    "command": [
+      "<freehold>/benchmarks/repo-eval/envs/pallets__flask-4992/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "--tb=short",
+      "--junitxml=<freehold>/benchmarks/m5-max-qwen4/results/repo-eval/nemochonk-omlx-pi-r1/pallets__flask-4992/agent-final.xml",
+      "tests/test_config.py"
+    ]
+  },
+  "resolved": false,
+  "events": 1038,
+  "command": [
+    "pi",
+    "-p",
+    "--model",
+    "local/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+    "--thinking",
+    "high",
+    "--no-session",
+    "--no-extensions",
+    "--no-skills",
+    "--no-context-files",
+    "--no-mcp",
+    "--mode",
+    "json"
+  ]
+}

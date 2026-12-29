@@ -7,4 +7,4 @@ E   TypeError: Config.from_file() got an unexpected keyword argument 'mode'
 - generated xml file: <freehold>/benchmarks/m5-max-qwen4/results/relaxed-grade/ds4-mtp-pi-r1/pallets__flask-4992/relaxed0.xml -
 =========================== short test summary info ============================
 FAILED tests/test_config.py::test_config_from_file_toml - TypeError: Config.f...
-1 failed, 18 passed in 0.04s
+1 failed, 18 passed in 0.09s

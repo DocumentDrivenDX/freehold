@@ -4,14 +4,14 @@ __________________________ TestRoutes.test_subdomain ___________________________
 tests/test_cli.py:495: in test_subdomain
     assert any(w in result.output for w in ("Subdomain", "Domain", "Host"))
 E   assert False
-E    +  where False = any(<generator object TestRoutes.test_subdomain.<locals>.<genexpr> at 0x10b2009e0>)
+E    +  where False = any(<generator object TestRoutes.test_subdomain.<locals>.<genexpr> at 0x109c3c9e0>)
 _____________________________ TestRoutes.test_host _____________________________
 tests/test_cli.py:504: in test_host
     assert any(w in result.output for w in ("Subdomain", "Domain", "Host"))
 E   assert False
-E    +  where False = any(<generator object TestRoutes.test_host.<locals>.<genexpr> at 0x10b21ea40>)
+E    +  where False = any(<generator object TestRoutes.test_host.<locals>.<genexpr> at 0x109c5aa40>)
 - generated xml file: <freehold>/benchmarks/m5-max-qwen4/results/relaxed-grade/ds4-native-mtp-r2/pallets__flask-5063/relaxed0.xml -
 =========================== short test summary info ============================
 FAILED tests/test_cli.py::TestRoutes::test_subdomain - assert False
 FAILED tests/test_cli.py::TestRoutes::test_host - assert False
-2 failed, 55 passed in 0.11s
+2 failed, 55 passed in 0.12s

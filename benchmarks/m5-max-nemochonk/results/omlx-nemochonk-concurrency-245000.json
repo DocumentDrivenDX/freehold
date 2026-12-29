@@ -1,0 +1,35 @@
+[
+  {
+    "streams": 1,
+    "context": 245000,
+    "prompt_tokens": 223194,
+    "wall_s": 153.2,
+    "aggregate_completion_tps_over_wall": 1.7,
+    "per_stream_decode_tps_mean": 55.8,
+    "per_stream_decode_tps_min": 55.8,
+    "mean_ttft_s": 148.7,
+    "peak_footprint_gib": 62.83
+  },
+  {
+    "streams": 2,
+    "context": 245000,
+    "prompt_tokens": 223194,
+    "wall_s": 303.1,
+    "aggregate_completion_tps_over_wall": 1.7,
+    "per_stream_decode_tps_mean": 28.5,
+    "per_stream_decode_tps_min": 10.3,
+    "mean_ttft_s": 218.4,
+    "peak_footprint_gib": 73.68
+  },
+  {
+    "streams": 3,
+    "context": 245000,
+    "prompt_tokens": 223194,
+    "wall_s": 495.2,
+    "aggregate_completion_tps_over_wall": 1.6,
+    "per_stream_decode_tps_mean": 10.4,
+    "per_stream_decode_tps_min": 6.6,
+    "mean_ttft_s": 353.0,
+    "peak_footprint_gib": 79.18
+  }
+]
