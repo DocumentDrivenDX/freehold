@@ -466,6 +466,40 @@
       "qe_mem_margin_gb": 10,
       "qe_load_drop": 1,
       "memory_limit": "40g"
+    },
+    "rtx-3090": {
+      "match": "3090",
+      "reasoning_effort": "high",
+      "flash_max_seqs": 4,
+      "flash_kv_archive_gb": 16,
+      "flash_prefix_gb": 8,
+      "flash_lookup": 0,
+      "flash_ngram_pin": 0,
+      "qe_host_reserve_gb": 32,
+      "qe_mem_margin_gb": 8
+    },
+    "rtx-5080": {
+      "match": "5080",
+      "reasoning_effort": "high",
+      "flash_max_seqs": 2,
+      "flash_kv_archive_gb": 8,
+      "flash_prefix_gb": 0,
+      "flash_dflash": 0,
+      "flash_ec_margin_mb": 1024,
+      "qe_host_reserve_gb": 32,
+      "qe_mem_margin_gb": 8
+    },
+    "rtx-3060": {
+      "match": "3060",
+      "reasoning_effort": "low",
+      "flash_max_seqs": 1,
+      "flash_kv_archive_gb": 4,
+      "flash_prefix_gb": 0,
+      "flash_lookup": 0,
+      "flash_dflash": 0,
+      "flash_ec_margin_mb": 1024,
+      "qe_host_reserve_gb": 10,
+      "qe_mem_margin_gb": 8
     }
   }
 }

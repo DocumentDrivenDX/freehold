@@ -313,13 +313,22 @@ The served model id is `qwen4-35b-a3b`. Vision input is off. Context is
 262144, with `--disk-cache` on a 100 GB cache. `QE_EXTRA_ARGS` overrides
 those engine arguments.
 
-The launcher picks a card profile from the GPU name.
-`FREEHOLD_QWEN4_PROFILE` selects `rtx-3090-ti` or `rtx-5090-laptop`
-explicitly. The RTX 3090 Ti profile uses 4 slots, a 16 GB KV archive, an
-8 GB prefix cache, prompt lookup off, a 32 GB host reserve, and reasoning
-effort `high`. The RTX 5090 Laptop profile uses 2 slots, an 8 GB KV archive,
-no prefix cache, a 10 GB host reserve, a 40 GB container memory limit, and
-reasoning effort `low`. Any of those values can be overridden in the
+The launcher picks a card profile from the GPU name. Profiles are matched
+in `benchmarks/qengine-qwen4.json` order, most specific first; `RTX 3090 Ti`
+is checked before bare `3090` so Ti hosts keep their profile.
+`FREEHOLD_QWEN4_PROFILE` selects one explicitly by name. The RTX 3090 Ti and
+RTX 3090 profiles use 4 slots, a 16 GB KV archive, an 8 GB prefix cache,
+prompt lookup off, a 32 GB host reserve, and reasoning effort `high`. The RTX
+5090 Laptop profile uses 2 slots, an 8 GB KV archive, no prefix cache, a 10 GB
+host reserve, a 40 GB container memory limit, and reasoning effort `low`. The
+RTX 5080 profile fits the sub-18 GiB small-VRAM path QEngine takes on its own:
+experts that miss the card stay host-backed, 2 slots, an 8 GB KV archive, the
+DFlash2 drafter off (`FLASH_DFLASH=0`, MTP drafting only) to leave the card
+room for the expert cache, a 1024 MB expert-cache margin, a 32 GB host reserve,
+and reasoning effort `high`. The RTX 3060 profile matches thor's running
+small-VRAM configuration: 1 slot, a 4 GB KV archive, prompt lookup and the
+DFlash2 drafter both off, a 1024 MB expert-cache margin, a 10 GB host reserve,
+and reasoning effort `low`. Any of those values can be overridden in the
 environment. An unknown GPU name uses the RTX 3090 Ti profile.
 
 `REASONING_EFFORT` accepts `low`, `high`, and `xhigh`. QEngine maps `medium`
