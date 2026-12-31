@@ -12,6 +12,7 @@ KEYS = {
     "flash_kv_archive_gb": "FLASH_KV_ARCHIVE_GB",
     "flash_prefix_gb": "FLASH_PREFIX_GB",
     "flash_lookup": "FLASH_LOOKUP",
+    "flash_dflash": "FLASH_DFLASH",
     "flash_ngram_pin": "FLASH_NGRAM_PIN",
     "flash_ec_margin_mb": "FLASH_EC_MARGIN_MB",
     "flash_vram_low_mb": "FLASH_VRAM_LOW_MB",
