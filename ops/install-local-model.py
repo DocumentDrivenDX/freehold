@@ -3,14 +3,18 @@ import datetime, json, os, pathlib, platform, shutil
 import yaml
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 USER=pathlib.Path.home()
+import importlib.util
 ENGINE=os.environ.get('FREEHOLD_ENGINE') or ('omlx' if platform.system()=='Darwin' else 'ds4')
 if ENGINE=='omlx':
-    PIN=json.loads((ROOT/'benchmarks/omlx-model.json').read_text())
-    PROVIDER='omlx';MODEL=CHAT=PIN['model']['served_id']
+    spec=importlib.util.spec_from_file_location('omlx_config',ROOT/'ops/omlx-config.py')
+    CONFIG=importlib.util.module_from_spec(spec);spec.loader.exec_module(CONFIG)
+    PIN=CONFIG.PIN;CATALOG=CONFIG.catalog()
+    ENTRIES=[(e['id'],e['label'],True) for e in CATALOG]
+    PROVIDER='omlx';MODEL=CHAT=CATALOG[0]['id']
     BASE='http://%s:%s/v1'%(PIN['server']['host'],PIN['server']['port'])
     KEY=os.environ.get('FREEHOLD_OMLX_API_KEY',PIN['server']['api_key'])
     WINDOW=PIN['agent']['context_window'];OUT=PIN['agent']['max_tokens']
-    LABEL='Qwen4-35B-A3B oQ4e MTP (oMLX)';TITLE='oMLX (local Qwen4 oQ4e MTP)'
+    TITLE='oMLX (local NemoChonk and Qwen4 oQ4e MTP)'
     A=PIN['agent']
     PI_SETTINGS={'compaction':{'enabled':True,'reserveTokens':A['compaction_reserve_tokens'],'keepRecentTokens':A['compaction_keep_recent_tokens']},'httpIdleTimeoutMs':A['http_idle_timeout_ms']}
     OC_OPTIONS={'timeout':A['request_timeout_ms'],'headerTimeout':A['http_idle_timeout_ms'],'chunkTimeout':A['http_idle_timeout_ms']}
@@ -21,7 +25,8 @@ else:
     CHAT='qwen3.8-flash-next-chat'
     BASE='http://127.0.0.1:18000/v1'
     KEY='ds4-local';WINDOW=131072;OUT=8192
-    LABEL='Qwen3.8 Flash Next Q4K (DS4, reasoning)';TITLE='DwarfStar4 (local Qwen Q4K)'
+    TITLE='DwarfStar4 (local Qwen Q4K)'
+    ENTRIES=[(MODEL,'Qwen3.8 Flash Next Q4K (DS4, reasoning)',True),(CHAT,'Qwen3.8 Flash Next Q4K (DS4, chat)',False)]
     PI_SETTINGS={};OC_OPTIONS={};OC_TOP={}
 STAMP=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
 def save(path,data):
@@ -33,7 +38,7 @@ def loadj(path):return json.loads(path.read_text()) if path.exists() else {}
 def savej(path,obj):save(path,(json.dumps(obj,indent=2)+'\n').encode())
 pi=USER/'.pi/agent/models.json'
 d=loadj(pi)
-models=[{'id':id,'name':name,'reasoning':reason,'input':['text'],'contextWindow':WINDOW,'maxTokens':OUT,'cost':{'input':0,'output':0,'cacheRead':0,'cacheWrite':0}} for id,name,reason in ([(MODEL,LABEL,True)] if MODEL==CHAT else [(MODEL,LABEL,True),(CHAT,'Qwen3.8 Flash Next Q4K (DS4, chat)',False)])]
+models=[{'id':id,'name':name,'reasoning':reason,'input':['text'],'contextWindow':WINDOW,'maxTokens':OUT,'cost':{'input':0,'output':0,'cacheRead':0,'cacheWrite':0}} for id,name,reason in ENTRIES]
 d.setdefault('providers',{})[PROVIDER]={'baseUrl':BASE,'api':'openai-completions','apiKey':KEY,'compat':{'supportsStore':False,'supportsDeveloperRole':False,'supportsReasoningEffort':True,'supportsStrictMode':False,'maxTokensField':'max_tokens'},'models':models}
 savej(pi,d)
 p=USER/'.pi/agent/settings.json';d=loadj(p);d.update(defaultProvider=PROVIDER,defaultModel=MODEL,defaultThinkingLevel='high');d.update(PI_SETTINGS);savej(p,d)

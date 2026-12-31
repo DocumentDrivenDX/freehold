@@ -1,12 +1,13 @@
 # Set up Freehold on macOS and Linux
 
 Freehold serves one local OpenAI-compatible model on localhost.
-On macOS the default is oMLX serving Qwen4-35B-A3B oQ4e on
-`127.0.0.1:18080`. On an NVIDIA host the recommended server is QEngine
+On macOS the default is oMLX serving NemoChonk-Nano-95B-A7B oQ4e, with
+Qwen4-35B-A3B oQ4e also available, on `127.0.0.1:18080`. On an NVIDIA host the recommended server is QEngine
 serving Qwen4-35B-A3B, started with `./serve-qwen4.sh`. On Linux,
 `./serve.sh` still starts DwarfStar4 with Qwen3.8-Flash-Next Q4K on
 `127.0.0.1:18000`. GLM-5.3-Flash Q2 is the baseline server, not the
-default. `FREEHOLD_ENGINE=ds4` selects DwarfStar on a Mac.
+default. `FREEHOLD_OMLX_MODEL=Qwen4-35B-A3B-oQ4e-mtp ./local-code` selects Qwen4.
+`FREEHOLD_ENGINE=ds4` selects DwarfStar on a Mac.
 
 `ops/backend.sh` selects the DS4 build and the runtime flag:
 
@@ -49,7 +50,7 @@ On Linux, for the DS4 path:
 
 `./bootstrap.sh` clones DS4, applies `benchmarks/dwarfstar-glm-tool-types.patch`,
 builds the host backend, and installs `requirements.txt` into `.venv`.
-`--with-omlx` installs oMLX 0.8.9 and the pinned Qwen4 build.
+`--with-omlx` installs oMLX 0.8.9 and both pinned models (NemoChonk Nano and Qwen4).
 `--with-qwen` downloads about 177 GB into `ds4/gguf/` and checks the SHA-256
 in `benchmarks/qwen-model.json`. `--with-glm` does the same for the GLM
 baseline in `benchmarks/model.json` (about 97 GB). A re-run leaves a checkout
@@ -58,14 +59,15 @@ out over a dirty `ds4/` tree at a different commit.
 
 The default server listens on localhost only. Do not publish that port.
 Tailscale Serve, or another tailnet forward, is configured on each machine
-separately. On macOS the model name is `Qwen4-35B-A3B-oQ4e-mtp` and the
+separately. On macOS the default model name is `NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp` (or
+`Qwen4-35B-A3B-oQ4e-mtp`; oMLX swaps to whichever a request names) and the
 loopback key is `freehold-local`:
 
 ```sh
 curl http://127.0.0.1:18080/v1/chat/completions \
   -H 'Authorization: Bearer freehold-local' \
   -H 'Content-Type: application/json' \
-  -d '{"model":"Qwen4-35B-A3B-oQ4e-mtp","messages":[{"role":"user","content":"Write a Python binary search."}],"max_tokens":512}'
+  -d '{"model":"NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp","messages":[{"role":"user","content":"Write a Python binary search."}],"max_tokens":512}'
 ```
 
 On the DS4 path the chat name is `qwen3.8-flash-next-chat` and the reasoning
@@ -94,7 +96,8 @@ checksum step as running until `ds4-server` listens, so a second `start` is
 refused during startup. `stop` signals the whole process group and leaves
 alone a process it cannot prove it started. Logs go to `logs/qwen-service.log`.
 On macOS, `./serve-omlx.sh --detach`, `--status`, and `--stop` manage the
-oMLX server.
+oMLX server. `ops/omlx-service.sh install` runs it instead as a per-user launchd
+agent that starts at login (see [macOS: oMLX default](#macos-omlx-default)).
 
 After the server answers, register it with the current user's clients:
 
@@ -112,11 +115,16 @@ into the config files.
 
 ## macOS: oMLX default
 
-Qwen4-35B-A3B oQ4e with MTP on oMLX is the default on a Mac. Everything below
-is pinned in `benchmarks/omlx-model.json`.
+NemoChonk-Nano-95B-A7B oQ4e with MTP on oMLX is the default model on a Mac;
+Qwen4-35B-A3B oQ4e stays available and selectable. The owner chose this default
+after the measurements in `reports/NemoChonk Nano vs Qwen4 on M5 Max.md`, which
+also show that Qwen4 is faster (142 against about 80 to 88 tok/s decode) and
+smaller (37.6 against 60 GiB footprint at 32K), and that the repository-task
+result is the same 1 of 3. Everything below is pinned in
+`benchmarks/omlx-model.json` and `benchmarks/nemochonk-model.json`.
 
 ```sh
-ops/omlx-setup.sh                  # oMLX 0.8.9 cask, model download, SHA-256 verify
+ops/omlx-setup.sh                  # oMLX 0.8.9 cask, both model downloads (~90 GiB), SHA-256 verify
 brew install pi-coding-agent       # the agent client local-code runs
 ./serve-omlx.sh --detach           # or just run ./local-code
 ```
@@ -124,16 +132,44 @@ brew install pi-coding-agent       # the agent client local-code runs
 | Item | Value |
 | --- | --- |
 | Engine | oMLX 0.8.9, `brew install --cask omlx` |
-| Model | `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` at `b2ba2a33a33b9885ec2795ad418bcf54735499d1`, 32.8 GiB, 22 files hashed |
-| Server | 127.0.0.1:18080, state in `.cache/omlx` (not `~/.omlx`), memory guard 80 GB, 3 concurrent requests, MTP adaptive depth 3, 262144 context (native 1M, no YaRN needed) |
+| Models | Default `mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp` at `61c1d01de54b593656b7120aadff1bf0b321c20f`, about 54 GiB of weights, and `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` at `b2ba2a33a33b9885ec2795ad418bcf54735499d1`, 32.8 GiB. Both are served from one directory of symlinks; oMLX loads the model each request names and swaps when it changes. |
+| Server | 127.0.0.1:18080, state in `.cache/omlx` (not `~/.omlx`) for `serve-omlx.sh`, memory guard 96 GB, 2 concurrent requests, MTP adaptive depth 3, 262144 context (native 1M for Qwen4, no YaRN needed) |
 | Cache | 8 GB hot RAM, 300 GB SSD cold tier in `.cache/omlx/cache.noindex` (write-through, survives restarts, excluded from Spotlight and Time Machine) |
 | Clients | `ops/install-local-model.py` writes matching pi and opencode providers (window 262144, output 32768, compaction, long timeouts) |
 | Client | `local-code` uses a private pi config in `.cache/omlx/pi-agent` and does not rewrite `~/.pi`. `ops/install-local-model.py` updates the home catalogs. |
 
+`FREEHOLD_OMLX_MODEL=Qwen4-35B-A3B-oQ4e-mtp ./local-code` selects Qwen4.
 `FREEHOLD_ENGINE=ds4` selects DwarfStar on a Mac for `local-code` and
 `serve.sh`. `./serve-omlx.sh --stop` stops the server this checkout started.
-Override with `FREEHOLD_OMLX_GUARD_GB`, `FREEHOLD_OMLX_MAX_CONCURRENT`, `FREEHOLD_OMLX_HOT_CACHE`, `FREEHOLD_OMLX_SSD_CACHE`, `FREEHOLD_OMLX_CACHE_DIR`, `FREEHOLD_OMLX_MTP=off`. Measured: 3 sessions at 256K peak 66.6 GiB; later sessions queue behind a serial prefill (about 60 s each) and per-stream decode falls about 1/N. A 245K prompt takes 59 s cold and 2 to 2.5 s from the SSD cache, also after a restart. For ds4 on a Mac, `serve-qwen.sh` keeps its KV cache in `.cache/kv-qwen38` (100 GB, cold limit 131072 tokens; override `FREEHOLD_KV_DISK_MB`). `bootstrap.sh --with-omlx` runs the setup.
+Override with `FREEHOLD_OMLX_GUARD_GB`, `FREEHOLD_OMLX_MAX_CONCURRENT`, `FREEHOLD_OMLX_HOT_CACHE`, `FREEHOLD_OMLX_SSD_CACHE`, `FREEHOLD_OMLX_CACHE_DIR`, `FREEHOLD_OMLX_MTP=off`. Measured on Qwen4: 3 sessions at 256K peak 66.6 GiB; later sessions queue behind a serial prefill (about 60 s each) and per-stream decode falls about 1/N. A 245K prompt takes 59 s cold and 2 to 2.5 s from the SSD cache, also after a restart. NemoChonk is heavier: three 256K streams reach 79 GiB and slow badly, so two sessions is the practical limit (`reports/oMLX two-model serving on M5 Max 2026-12-31.md`). For ds4 on a Mac, `serve-qwen.sh` keeps its KV cache in `.cache/kv-qwen38` (100 GB, cold limit 131072 tokens; override `FREEHOLD_KV_DISK_MB`). `bootstrap.sh --with-omlx` runs the setup.
 Model files default to `~/.omlx/models`; set `FREEHOLD_OMLX_MODELS` to move them.
+
+### Start at login (launchd)
+
+```sh
+ops/omlx-service.sh install    # idempotent; status | render | uninstall also exist
+```
+
+This installs `~/Library/LaunchAgents/dev.freehold.omlx.plist`, rendered for the
+current user from `ops/omlx-launchd.plist.template`. It runs
+`omlx serve --headless --base-path ~/.omlx --model-dir ~/.omlx/serve/oQ4e --host 127.0.0.1 --port 18080`
+with `RunAtLoad`, `KeepAlive` and `ThrottleInterval` 10, logging to
+`~/.omlx/logs`. It also links every downloaded pinned model into
+`~/.omlx/serve/oQ4e` and applies these oMLX settings, saving a
+`.bak-<timestamp>` copy of each file it changes first:
+
+| File | Setting |
+| --- | --- |
+| `~/.omlx/settings.json` | memory guard tier `custom`, ceiling 96 GB; `idle_timeout_seconds` 300; `single_model_mode` false |
+| `~/.omlx/model_settings.json` | per model: `mtp_enabled` true, `mtp_adaptive_max_depth` 3, `max_context_window` 262144, `max_tokens` 32768 |
+
+The 96 GB ceiling matters. At 80 GB, a 75K-token prefill on NemoChonk (weights
+about 57 GB, footprint about 75 GB) hit hard-pressure aborts. The default macOS
+GPU wired cap is about 96 GB; a higher ceiling needs
+`sudo sysctl iogpu.wired_limit_mb=...` (`ops/mac-wire-limit.sh`). The API key in
+`settings.json` is neither read nor written; use the same value in
+`FREEHOLD_OMLX_API_KEY` for the clients. The older `dev.freehold.qwen4` agent on
+port 18001 is retired; this agent does not touch it.
 
 ## Fit
 

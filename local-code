@@ -14,9 +14,10 @@ Run the local coding agent in the current directory, or in REPO_DIRECTORY.
   local-code /path/to/repo -p "Investigate the failing tests"
   local-code -p "Explain this repository"
 
-On macOS this runs pi against Qwen4-35B-A3B oQ4e with MTP served by oMLX
-(serve-omlx.sh is started if nothing answers on 127.0.0.1:18080), thinking
-high, 256K context. Set FREEHOLD_ENGINE=ds4 for the DwarfStar fallback:
+On macOS this runs pi against NemoChonk-Nano-95B-A7B oQ4e with MTP served by
+oMLX (serve-omlx.sh is started if nothing answers on 127.0.0.1:18080),
+thinking high, 256K context. FREEHOLD_OMLX_MODEL=Qwen4-35B-A3B-oQ4e-mtp
+selects the smaller, faster Qwen4. Set FREEHOLD_ENGINE=ds4 for the DwarfStar fallback:
 Qwen3.8-Flash-Next Q4K on ds4-agent, 128K context, MTP off. On Linux it
 always uses ds4-agent with the host backend (CUDA or ROCm; see SETUP.md).
 Stop any other local model process before launching.

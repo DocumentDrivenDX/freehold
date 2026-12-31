@@ -49,11 +49,13 @@ class ClientInstallerTests(unittest.TestCase):
         result = run("install-local-model.py", self.home, {"FREEHOLD_ENGINE": "omlx"})
         self.assertEqual(result.returncode, 0, result.stderr)
         pin = json.loads((OPS.parent / "benchmarks/omlx-model.json").read_text())
-        model_id = pin["model"]["served_id"]
+        model_id = pin["default_served_id"]
+        self.assertTrue(model_id.startswith("NemoChonk"))
         base = "http://%s:%s/v1" % (pin["server"]["host"], pin["server"]["port"])
         pi = json.loads((self.home / ".pi/agent/models.json").read_text())["providers"]["omlx"]
         entry = pi["models"][0]
         self.assertEqual((pi["baseUrl"], entry["id"]), (base, model_id))
+        self.assertEqual([m["id"] for m in pi["models"]], [model_id, pin["model"]["served_id"]])
         self.assertEqual(entry["contextWindow"], pin["model_settings"]["max_context_window"])
         self.assertEqual(entry["maxTokens"], pin["agent"]["max_tokens"])
         settings = json.loads((self.home / ".pi/agent/settings.json").read_text())
@@ -64,6 +66,7 @@ class ClientInstallerTests(unittest.TestCase):
         self.assertEqual(provider["options"]["baseURL"], base)
         self.assertEqual(provider["models"][model_id]["limit"],
                          {"context": pin["model_settings"]["max_context_window"], "output": pin["agent"]["max_tokens"]})
+        self.assertIn(pin["model"]["served_id"], provider["models"])
         self.assertEqual(oc["model"], "omlx/" + model_id)
         self.assertTrue(oc["compaction"]["auto"])
 
