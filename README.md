@@ -9,15 +9,17 @@ checkout-local Hugging Face CLI in `.venv/`; reproducible benchmarks are in
 are MIT, copyright DocumentDrivenDX. DwarfStar4, the model files, and the
 upstream task sources keep their own licenses.
 
-The recommended coding model on a Mac and on an NVIDIA card is
-Qwen4-35B-A3B. On macOS the default server is oMLX 0.8.9 serving the oQ4e
-build with MTP (see `SETUP.md`); `FREEHOLD_ENGINE=ds4` selects DwarfStar.
+The recommended coding model on an NVIDIA card is Qwen4-35B-A3B. On macOS the
+default server is oMLX 0.8.9 serving the oQ4e builds with MTP, with
+NemoChonk-Nano-95B-A7B as the default model and Qwen4-35B-A3B selectable (see
+`SETUP.md`); `FREEHOLD_ENGINE=ds4` selects DwarfStar.
 On an NVIDIA host the recommended server is QEngine, started with
 `./serve-qwen4.sh`. `./serve.sh` on a non-Metal host still starts DwarfStar
 with Qwen3.8-Flash-Next Q4K. That DS4 path passed 3/3 tasks in 19.0 active
 minutes in the matched pilot, compared with GLM Q2's 1/3 in 40.4 minutes.
-Qwen4 on oMLX solves 1 of 3 of the same Flask-heavy pilot; the cause is
-hidden-test underspecification (see `reports/Qwen4 M5 Max serving.md`).
+Qwen4 and NemoChonk on oMLX each solve 1 of 3 of the same Flask-heavy pilot;
+the cause is hidden-test underspecification (see `reports/Qwen4 M5 Max serving.md`
+and `reports/NemoChonk Nano vs Qwen4 on M5 Max.md`).
 On an M2 Ultra, short oMLX runs decoded at 141.8 and 152.3 tok/s, against
 34.40 tok/s for DS4 Qwen3.8 and 49.64 tok/s with DS4 MTP
 (`reports/M2 Ultra local serving.md`).
@@ -52,7 +54,7 @@ On Linux, including the DS4 fallback and a ROCm host:
 commit in `benchmarks/m5-comparison.json`, applies
 `benchmarks/dwarfstar-glm-tool-types.patch`, builds the host backend, and creates
 `.venv` from `requirements.txt`. `--with-omlx` installs oMLX 0.8.9 and downloads
-the pinned Qwen4-35B-A3B oQ4e build. `--with-qwen` downloads the 177 GB
+the pinned NemoChonk-Nano-95B-A7B and Qwen4-35B-A3B oQ4e builds. `--with-qwen` downloads the 177 GB
 Qwen3.8-Flash-Next Q4K file into `ds4/gguf/` and checks its published SHA-256.
 `--with-glm` does the same for the GLM baseline. Run `./bootstrap.sh --help`
 for the client-catalog commands. Those edit the current user's Pi, OpenCode,
@@ -129,11 +131,15 @@ matching explicitly declared JSON types while preserving text and unknown
 arguments. It is covered by the upstream server regression suite and saved as
 `benchmarks/dwarfstar-glm-tool-types.patch`. The inference engine is unchanged.
 
-## macOS default: oMLX with Qwen4-35B-A3B
+## macOS default: oMLX with NemoChonk Nano and Qwen4
 
 On macOS `./local-code` and `./serve.sh` (`local-code-serve`) use oMLX 0.8.9
-serving `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` with MTP on. `local-code` runs
-`pi` against it and starts the server if nothing answers on 127.0.0.1:18080.
+serving both `mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp` (the
+default) and `mlx-community/Qwen4-35B-A3B-oQ4e-mtp`, MTP on. oMLX swaps to the
+model each request names. `local-code` runs `pi` against NemoChonk
+(`FREEHOLD_OMLX_MODEL=Qwen4-35B-A3B-oQ4e-mtp` picks Qwen4) and starts the server
+if nothing answers on 127.0.0.1:18080. `ops/omlx-service.sh install` runs the
+server at login as a launchd agent.
 Every `./serve-*.sh` script run by name keeps its own engine. DwarfStar is the
 fallback on a Mac: `FREEHOLD_ENGINE=ds4 ./local-code` or
 `FREEHOLD_ENGINE=ds4 ./serve.sh`. On an M2 Ultra the short oMLX runs in
@@ -145,12 +151,18 @@ brew install pi-coding-agent
 ./local-code /path/to/repo -p "Fix the failing test"
 ```
 
-On an M5 Max with 128 GiB this build decodes about 140 tok/s at 32K and peaks
-near 38 GiB there; DwarfStar with MTP on the same machine decodes about 85. The
-numbers, the settings behind them and the repository-task results are in
-[reports/Qwen4 M5 Max serving.md](<reports/Qwen4 M5 Max serving.md>). The model
+The choice of NemoChonk as default is the owner's, not a measured win. On an
+M5 Max with 128 GiB Qwen4 is faster and smaller: it decodes 142 tok/s at 32K
+against about 80 to 88 for NemoChonk and peaks near 38 GiB against 60. The
+repository-task result is the same for both, 1 of 3. NemoChonk can hold two
+simultaneous 230K-token sessions (peak footprint about 76 GiB); a third slows
+badly. DwarfStar with MTP on the same machine decodes about 85. The numbers,
+the settings behind them and the repository-task results are in
+[reports/Qwen4 M5 Max serving.md](<reports/Qwen4 M5 Max serving.md>),
+[reports/NemoChonk Nano vs Qwen4 on M5 Max.md](<reports/NemoChonk Nano vs Qwen4 on M5 Max.md>)
+and [reports/oMLX two-model serving on M5 Max 2026-12-31.md](<reports/oMLX two-model serving on M5 Max 2026-12-31.md>). The model
 revision, file hashes and every server setting are pinned in
-`benchmarks/omlx-model.json`. The server key is a loopback placeholder; set
+`benchmarks/omlx-model.json` and `benchmarks/nemochonk-model.json`. The server key is a loopback placeholder; set
 `FREEHOLD_OMLX_API_KEY` to use another.
 
 ## Serve
@@ -161,15 +173,15 @@ After the model is downloaded and verified:
 ./serve.sh
 ```
 
-On macOS that starts oMLX on `127.0.0.1:18080` with the pinned Qwen4 build,
-262144 context, and the loopback key `freehold-local`. The model name is
-`Qwen4-35B-A3B-oQ4e-mtp`. For example:
+On macOS that starts oMLX on `127.0.0.1:18080` with both pinned builds,
+262144 context, and the loopback key `freehold-local`. The default model name is
+`NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp`; `Qwen4-35B-A3B-oQ4e-mtp` is also served. For example:
 
 ```sh
 curl http://127.0.0.1:18080/v1/chat/completions \
   -H 'Authorization: Bearer freehold-local' \
   -H 'Content-Type: application/json' \
-  -d '{"model":"Qwen4-35B-A3B-oQ4e-mtp","messages":[{"role":"user","content":"Write a Python binary search."}],"max_tokens":512}'
+  -d '{"model":"NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp","messages":[{"role":"user","content":"Write a Python binary search."}],"max_tokens":512}'
 ```
 
 On a non-Metal host, and on a Mac with `FREEHOLD_ENGINE=ds4`, `./serve.sh`
@@ -364,7 +376,7 @@ The NVIDIA Qwen4 gateway listens on `http://127.0.0.1:4000/v1`.
 
 Pi, OpenCode, and Omnigent receive the matching local provider from
 `ops/install-local-model.py`. On macOS that provider is `omlx` with a
-262144-token window. On Linux the installer still writes `dwarfstar4` with the
+262144-token window, listing both models and defaulting to NemoChonk. On Linux the installer still writes `dwarfstar4` with the
 Qwen3.8 aliases, 131072 context, and 8192 maximum output tokens, matching
 `./serve.sh`. The NVIDIA Qwen4 client settings are in `qwen4-3090ti/`. The installer resolves this
 checkout and the current user's home dynamically, preserves other providers,

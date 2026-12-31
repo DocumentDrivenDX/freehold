@@ -13,9 +13,12 @@ usage() {
     cat <<'EOT'
 Usage: serve-omlx.sh [--detach | --stop | --status]
 
-Serve Qwen4-35B-A3B oQ4e with MTP through oMLX on 127.0.0.1:18080 (OpenAI
-API, key freehold-local). Settings and pins: benchmarks/omlx-model.json.
-oMLX state lives in .cache/omlx, not ~/.omlx. Install first: ops/omlx-setup.sh.
+Serve NemoChonk-Nano-95B-A7B (default) and Qwen4-35B-A3B, both oQ4e with MTP,
+through oMLX on 127.0.0.1:18080 (OpenAI API, key freehold-local). oMLX loads
+the model each request names and swaps when it changes. Settings and pins:
+benchmarks/omlx-model.json and benchmarks/nemochonk-model.json. oMLX state
+lives in .cache/omlx, not ~/.omlx. Install first: ops/omlx-setup.sh. For a
+per-user launchd agent on ~/.omlx use ops/omlx-service.sh.
 
   (none)     run in the foreground
   --detach   start in the background and wait until it answers
@@ -62,8 +65,9 @@ MODE=${1-}
 
 [ "$(uname -s)" = Darwin ] || { echo "serve-omlx: oMLX needs macOS on Apple silicon." >&2; exit 1; }
 command -v omlx >/dev/null 2>&1 || { echo "serve-omlx: omlx is not installed. Run ops/omlx-setup.sh." >&2; exit 1; }
-NAME=$(pin model.served_id)
-[ -f "$MODELS/$NAME/config.json" ] || { echo "serve-omlx: model missing in $MODELS/$NAME. Run ops/omlx-setup.sh." >&2; exit 1; }
+IDS=$(python3 "$ROOT/ops/omlx-config.py" ids)
+DEFAULT=$(printf '%s\n' "$IDS" | head -n 1)
+[ -f "$MODELS/$DEFAULT/config.json" ] || { echo "serve-omlx: model missing in $MODELS/$DEFAULT. Run ops/omlx-setup.sh." >&2; exit 1; }
 if answers; then
     echo "serve-omlx: something already answers on $HOST:$PORT; not starting another." >&2
     exit 1
@@ -72,7 +76,13 @@ fi
 CACHE_DIR=${FREEHOLD_OMLX_CACHE_DIR:-$BASE/cache.noindex}
 mkdir -p "$BASE/serve" "$CACHE_DIR"
 tmutil addexclusion "$CACHE_DIR" >/dev/null 2>&1 || echo "serve-omlx: could not exclude $CACHE_DIR from Time Machine" >&2
-ln -sfn "$MODELS/$NAME" "$BASE/serve/$NAME"
+for NAME in $IDS; do
+    if [ -f "$MODELS/$NAME/config.json" ]; then
+        ln -sfn "$MODELS/$NAME" "$BASE/serve/$NAME"
+    else
+        echo "serve-omlx: $NAME is not downloaded; serving without it." >&2
+    fi
+done
 python3 "$ROOT/ops/omlx-config.py" model-settings "$BASE"
 
 set -- --model-dir "$BASE/serve" --host "$HOST" --port "$PORT" --api-key "$KEY" \

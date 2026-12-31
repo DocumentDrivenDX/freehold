@@ -23,8 +23,9 @@ DGX Spark. ROCM_ARCH=gfx942 overrides the gfx1151 ROCm default.
 
   --with-qwen   Download Qwen3.8-Flash-Next Q4K (about 177 GB) into ds4/gguf/
                 and verify its published SHA-256.
-  --with-omlx   macOS: install oMLX 0.8.9 and download the pinned Qwen4-35B-A3B oQ4e
-                MTP build (32.8 GiB, the macOS default engine); see ops/omlx-setup.sh.
+  --with-omlx   macOS: install oMLX 0.8.9 and download the pinned NemoChonk-Nano-95B-A7B
+                and Qwen4-35B-A3B oQ4e MTP builds (about 90 GiB, the macOS default
+                engine); see ops/omlx-setup.sh.
   --with-glm    Download the GLM-5.3-Flash Q2 baseline (about 97 GB) and
                 verify its published SHA-256.
 

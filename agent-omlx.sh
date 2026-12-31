@@ -10,7 +10,7 @@ if ! "$TASK_ROOT/serve-omlx.sh" --status >/dev/null 2>&1; then
     "$TASK_ROOT/serve-omlx.sh" --detach >&2
 fi
 python3 "$TASK_ROOT/ops/omlx-config.py" pi-agent-dir "$BASE/pi-agent"
-MODEL=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["model"]["served_id"])' "$TASK_ROOT/benchmarks/omlx-model.json")
+MODEL=${FREEHOLD_OMLX_MODEL:-$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["default_served_id"])' "$TASK_ROOT/benchmarks/omlx-model.json")}
 
 export PI_CODING_AGENT_DIR=$BASE/pi-agent
 cd "$TASK_WORKDIR"

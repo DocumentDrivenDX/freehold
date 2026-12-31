@@ -99,16 +99,22 @@
         "size": 471,
         "sha256": "c84e9c5e79d3d05b7cdd19362a03d9b41cc1cc1af4c41b7ddabe399c1628a85a"
       }
-    }
+    },
+    "label": "Qwen4-35B-A3B oQ4e MTP (oMLX)"
   },
+  "default_served_id": "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
+  "other_models": [
+    "benchmarks/nemochonk-model.json"
+  ],
   "server": {
     "host": "127.0.0.1",
     "port": 18080,
     "api_key": "freehold-local",
-    "memory_guard_gb": 80,
-    "max_concurrent_requests": 3,
+    "memory_guard_gb": 96,
+    "max_concurrent_requests": 2,
     "hot_cache": "8GB",
-    "ssd_cache": "300GB"
+    "ssd_cache": "300GB",
+    "idle_timeout_seconds": 300
   },
   "model_settings": {
     "mtp_enabled": true,

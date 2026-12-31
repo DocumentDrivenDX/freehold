@@ -1,4 +1,7 @@
+import json
 import os
+import plistlib
+import sys
 import shutil
 import subprocess
 import tempfile
@@ -332,17 +335,18 @@ class OmlxDispatchTests(unittest.TestCase):
 class OmlxServeTests(unittest.TestCase):
     def test_serve_omlx_binds_localhost_port_18080(self):
         box = Sandbox(self)
-        box.link('dirname', 'python3', 'mkdir', 'ln', 'cat')
+        box.link('dirname', 'python3', 'mkdir', 'ln', 'cat', 'head')
         checkout = box.root / 'checkout'
         (checkout / 'ops').mkdir(parents=True)
         (checkout / 'benchmarks').mkdir()
         shutil.copy(REPO / 'serve-omlx.sh', checkout / 'serve-omlx.sh')
         shutil.copy(REPO / 'benchmarks/omlx-model.json', checkout / 'benchmarks/omlx-model.json')
-        (checkout / 'ops/omlx-config.py').write_text('#!/usr/bin/env python3\n')
+        shutil.copy(REPO / 'benchmarks/nemochonk-model.json', checkout / 'benchmarks/nemochonk-model.json')
+        shutil.copy(REPO / 'ops/omlx-config.py', checkout / 'ops/omlx-config.py')
         models = box.root / 'models'
-        served = 'Qwen4-35B-A3B-oQ4e-mtp'
-        (models / served).mkdir(parents=True)
-        (models / served / 'config.json').write_text('{}\n')
+        for served in ('NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp', 'Qwen4-35B-A3B-oQ4e-mtp'):
+            (models / served).mkdir(parents=True)
+            (models / served / 'config.json').write_text('{}\n')
         stub(box.bin, 'uname', 'echo Darwin\n')
         stub(box.bin, 'curl', 'exit 1\n')
         stub(box.bin, 'omlx', 'printf "%s\\n" "$@" >> "$LOG"\n')
@@ -355,20 +359,24 @@ class OmlxServeTests(unittest.TestCase):
         self.assertEqual(args[args.index('--host') + 1], '127.0.0.1')
         self.assertEqual(args[args.index('--port') + 1], '18080')
         self.assertEqual(args[args.index('--api-key') + 1], 'freehold-local')
+        self.assertEqual(args[args.index('--memory-guard-gb') + 1], '96')
+        served = sorted(p.name for p in (box.root / 'base/serve').iterdir())
+        self.assertEqual(served, ['NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp', 'Qwen4-35B-A3B-oQ4e-mtp'])
 
     def test_serve_omlx_detach_leaves_the_launching_process_group(self):
         box = Sandbox(self)
-        box.link('dirname', 'python3', 'mkdir', 'ln', 'cat', 'sleep', 'kill')
+        box.link('dirname', 'python3', 'mkdir', 'ln', 'cat', 'sleep', 'kill', 'head')
         checkout = box.root / 'checkout'
         (checkout / 'ops').mkdir(parents=True)
         (checkout / 'benchmarks').mkdir()
         shutil.copy(REPO / 'serve-omlx.sh', checkout / 'serve-omlx.sh')
         shutil.copy(REPO / 'benchmarks/omlx-model.json', checkout / 'benchmarks/omlx-model.json')
-        (checkout / 'ops/omlx-config.py').write_text('#!/usr/bin/env python3\n')
+        shutil.copy(REPO / 'benchmarks/nemochonk-model.json', checkout / 'benchmarks/nemochonk-model.json')
+        shutil.copy(REPO / 'ops/omlx-config.py', checkout / 'ops/omlx-config.py')
         models = box.root / 'models'
-        served = 'Qwen4-35B-A3B-oQ4e-mtp'
-        (models / served).mkdir(parents=True)
-        (models / served / 'config.json').write_text('{}\n')
+        for served in ('NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp', 'Qwen4-35B-A3B-oQ4e-mtp'):
+            (models / served).mkdir(parents=True)
+            (models / served / 'config.json').write_text('{}\n')
         base = box.root / 'base'
         stub(box.bin, 'uname', 'echo Darwin\n')
         stub(box.bin, 'curl', f'[ -s "{base}/server.log" ] && exit 0\nexit 1\n')
@@ -395,6 +403,48 @@ class OmlxServeTests(unittest.TestCase):
         pid = int(pidfile.read_text())
         self.assertNotEqual(os.getpgid(pid), os.getpgid(0))
         os.kill(pid, 0)
+
+
+class OmlxServiceTests(unittest.TestCase):
+    def test_plist_is_rendered_for_the_current_user_without_secrets(self):
+        with tempfile.TemporaryDirectory() as home:
+            proc = subprocess.run(
+                ['/bin/sh', str(REPO / 'ops/omlx-service.sh'), 'render'],
+                env={'HOME': home, 'PATH': '/usr/bin:/bin', 'FREEHOLD_OMLX_BIN': '/opt/homebrew/bin/omlx'},
+                capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            plist = plistlib.loads(proc.stdout.encode())
+            self.assertEqual(plist['Label'], 'dev.freehold.omlx')
+            args = plist['ProgramArguments']
+            self.assertEqual(args[args.index('--model-dir') + 1], home + '/.omlx/serve/oQ4e')
+            self.assertEqual(args[args.index('--host') + 1], '127.0.0.1')
+            self.assertEqual(args[args.index('--port') + 1], '18080')
+            self.assertNotIn('--api-key', args)
+            self.assertTrue(plist['RunAtLoad'] and plist['KeepAlive'])
+            self.assertEqual(plist['ThrottleInterval'], 10)
+        template = (REPO / 'ops/omlx-launchd.plist.template').read_text()
+        self.assertNotIn('/Users/', template)
+
+    def test_service_settings_are_idempotent_and_back_up(self):
+        with tempfile.TemporaryDirectory() as base:
+            base = Path(base)
+            (base / 'settings.json').write_text(json.dumps(
+                {'auth': {'api_key': 'keep-me'}, 'model': {'single_model_mode': True}}))
+            command = [sys.executable, str(REPO / 'ops/omlx-config.py'), 'service-settings', str(base)]
+            first = subprocess.run(command, capture_output=True, text=True)
+            second = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual((first.stdout.strip(), second.stdout.strip()), ('changed', 'unchanged'))
+            settings = json.loads((base / 'settings.json').read_text())
+            self.assertEqual(settings['auth'], {'api_key': 'keep-me'})
+            self.assertFalse(settings['model']['single_model_mode'])
+            self.assertEqual(settings['memory']['memory_guard_custom_ceiling_gb'], 96.0)
+            self.assertEqual(settings['idle_timeout']['idle_timeout_seconds'], 300)
+            self.assertEqual(len(list(base.glob('settings.json.bak-*'))), 1)
+            models = json.loads((base / 'model_settings.json').read_text())['models']
+            self.assertEqual(sorted(models), ['NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp', 'Qwen4-35B-A3B-oQ4e-mtp'])
+            for entry in models.values():
+                self.assertEqual((entry['mtp_adaptive_max_depth'], entry['max_context_window'], entry['max_tokens']),
+                                 (3, 262144, 32768))
 
 
 if __name__ == '__main__':

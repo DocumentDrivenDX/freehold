@@ -104,7 +104,8 @@
         "size": 180942,
         "sha256": null
       }
-    }
+    },
+    "label": "NemoChonk-Nano-95B-A7B oQ4e MTP (oMLX)"
   },
   "model_settings": {
     "mtp_enabled": true,

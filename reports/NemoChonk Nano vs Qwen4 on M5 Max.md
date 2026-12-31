@@ -30,8 +30,10 @@ launchers and the model pin: `benchmarks/m5-max-nemochonk/` and
   71%.
 - **Prefix caching works and survives a restart**, with a 223K prompt going from
   105 s cold to 8.5 s warm in RAM and 4.7 s from the SSD cache after a restart.
-- Qwen4 stays the macOS default. NemoChonk Nano is a viable second model on a
-  128 GiB machine for one or two sessions, not three.
+- At the time of this report Qwen4 stayed the macOS default. NemoChonk Nano is
+  a viable second model on a 128 GiB machine for one or two sessions, not three.
+  The owner has since made NemoChonk the default; see
+  `oMLX two-model serving on M5 Max 2026-12-31.md`.
 
 ## Setup
 
